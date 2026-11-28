@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="La baie">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Autour de la baie — Saint-Brieuc</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/vent.js"></script>
+<script src="../socle/soleil.js"></script>
+<script src="../socle/trace.js"></script>
+</head>
+<body>
+<script>
+(async function () {
+  /* Une carte pour Alban, à Saint-Brieuc : la baie (marée, estran, oiseaux), les champignons des bois alentour, et les
+     balades à vélo au départ de la maison. Les thèmes de la mer et des oiseaux reprennent ceux de la carte « marees »,
+     ceux des champignons ceux de « greolieres », avec les espèces et les forêts du pays. */
+  const app = await Socle.creer({
+    id: 'baie', racine: '../', titre: 'Autour de la baie', sousTitre: 'Saint-Brieuc : mer, oiseaux, champignons, vélo',
+    centre: [-2.7300, 48.5150], zoom: 11.6, pitch: 40, bearing: -10, pitch3d: 50, exageration: 2,
+    limites: [[-3.75, 48.10], [-1.65, 49.25]],
+    fondsEnPlus: ['littoral', 'photo1950', 'infrarouge'],
+    recherche: { centre: [-2.76, 48.51], rayonKm: 60 },
+    maison: { nom: 'Saint-Michel', centre: [-2.7571, 48.5186], zoom: 14.5 },   // le quartier, en attendant mieux
+    signets: [
+      { nom: 'Le fond de la baie', note: 'anse d\'Yffiniac, Hillion, grèves de Langueux', centre: [-2.6900, 48.5200], zoom: 12.6, pitch: 0, bearing: 0 },
+      { nom: 'Maison de la Baie, Hillion', note: 'les oiseaux à marée montante', centre: [-2.6746, 48.5172], zoom: 14, pitch: 0, bearing: 0 },
+      { nom: 'Port du Légué', centre: [-2.7410, 48.5255], zoom: 14, pitch: 0, bearing: 0 },
+      { nom: 'Pointe du Roselier', note: 'la vue sur toute la baie', centre: [-2.7156, 48.5557], zoom: 13.6, pitch: 45, bearing: 0 },
+      { nom: 'Plage des Rosaires', centre: [-2.7544, 48.5651], zoom: 13.6, pitch: 0, bearing: 0 },
+      { nom: 'Bois Boissel', note: 'le bois de la ville', centre: [-2.7743, 48.5241], zoom: 14.4, pitch: 0, bearing: 0 },
+      { nom: 'Bois de Plédran', centre: [-2.7362, 48.4577], zoom: 13.4, pitch: 0, bearing: 0 },
+      { nom: 'Chaos du Gouët', note: 'la vallée boisée du Gouët', centre: [-2.8418, 48.4384], zoom: 13.2, pitch: 45, bearing: 0 },
+      { nom: 'Forêt de Lorge', note: 'le grand massif, à 25 km', centre: [-2.8335, 48.3562], zoom: 12.4, pitch: 0, bearing: 0 },
+      { nom: 'Toute la baie', note: 'de Binic à Erquy', centre: [-2.6600, 48.5700], zoom: 10.4, pitch: 0, bearing: 0 }
+    ],
+    sources: 'Relief de l\'estran et petits fonds : RGE ALTI de l\'IGN (qui intègre le relevé Litto3D), lu à la volée. Hauteur de mer : modèle de marée d\'Open-Meteo, au point de référence le plus proche de la vue. Pour un jour hors de sa fenêtre (une semaine), la marée est calculée à partir d\'un an de ce modèle ; ce n\'est pas l\'annuaire du Shom, et l\'écart peut atteindre plusieurs dizaines de centimètres et de minutes, davantage par vent fort ou basse pression. Les hauteurs sont données par rapport au niveau des cartes terrestres (NGF), pas au zéro des cartes marines. Oiseaux : observations publiées sur GBIF.org (eBird, iNaturalist, suivis français) ; périmètres protégés : INPN. Carte de curiosité et de préparation : pour traverser un estran, se fier aux horaires officiels et garder une large marge. Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Binic à Erquy et jusqu\'à la forêt de Lorge, et lue à la volée plus loin. Pluie et température : Open-Meteo, 14 derniers jours. Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : en cas de doute, le faire vérifier par un pharmacien ou une société mycologique. La cueillette est réglementée, se renseigner sur place ; la plupart des bois sont privés. Trouvailles signalées : base ouverte GBIF. Vélo : itinéraires cyclables et calcul d\'itinéraire de l\'IGN (BD TOPO), vent Open-Meteo.'
+  });
+  const { map } = app;
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+
+  // ====================== La mer et les oiseaux ======================
+  await (async function () {
+  // Points de référence au large, pour le modèle de marée.
+  const REFS = [{ nom: 'Bréhat', p: [-2.95, 48.88] }, { nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy et Fréhel', p: [-2.40, 48.70] }];
+  const DECAL = 0.45;   // niveau moyen de la mer au-dessus du zéro NGF sur cette côte (ordre de grandeur, à affiner)
+  const series = new Map();
+  /* Marée d'un jour quelconque. On lit un an de hauteurs horaires du modèle, puis on y ajuste les ondes de marée
+     (moindres carrés sur 23 ondes) : la marée astronomique se prolonge alors à n'importe quelle date.
+     Contrôle fait sur 30 jours tenus à l'écart : écart type de 18 cm, 60 cm au pire. Dans la fenêtre du modèle
+     (jusqu'à une semaine devant), on garde ses valeurs, qui tiennent compte du temps qu'il fait. */
+  const ONDES = [28.9841042, 30, 28.4397295, 30.0821373, 15.0410686, 13.9430356, 14.9589314, 13.3986609, 57.9682084, 58.9841042, 57.4238337, 86.9523127,
+    29.5284789, 27.8953548, 27.9682084, 28.5125831, 29.9589333, 87.9682084, 43.4761563, 0.0410686, 0.0821373, 0.5443747, 1.0980331].map(v => v * Math.PI / 180);   // radians par heure
+  function ajuster(tt, hh) {
+    const n = 2 * ONDES.length + 1, A = Array.from({ length: n }, () => new Float64Array(n + 1)), ligne = new Float64Array(n), t0 = tt[0];
+    for (let k = 0; k < tt.length; k++) {
+      if (hh[k] !== hh[k]) continue; const x = (tt[k] - t0) / 36e5; ligne[0] = 1;
+      for (let o = 0; o < ONDES.length; o++) { ligne[1 + 2 * o] = Math.cos(ONDES[o] * x); ligne[2 + 2 * o] = Math.sin(ONDES[o] * x); }
+      for (let a = 0; a < n; a++) { const la = ligne[a], Aa = A[a]; for (let b = a; b < n; b++) Aa[b] += la * ligne[b]; Aa[n] += la * hh[k]; }
+    }
+    for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) A[a][b] = A[b][a];
+    for (let c = 0; c < n; c++) {   // élimination de Gauss avec pivot
+      let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+      [A[c], A[piv]] = [A[piv], A[c]]; const d = A[c][c]; if (Math.abs(d) < 1e-12) return null;
+      for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / d; if (f) for (let b = c; b <= n; b++) A[r][b] -= f * A[c][b]; }
+    }
+    return { t0, c: A.map((l, a) => l[n] / l[a]) };
+  }
+  function predire(m, t) { const x = (t - m.t0) / 36e5; let v = m.c[0]; for (let o = 0; o < ONDES.length; o++) v += m.c[1 + 2 * o] * Math.cos(ONDES[o] * x) + m.c[2 + 2 * o] * Math.sin(ONDES[o] * x); return v; }
+  const iso = d => d.toISOString().slice(0, 10);
+  async function maree() {
+    const c = map.getCenter(), ref = REFS.reduce((a, b) => app.distKm([c.lng, c.lat], a.p) < app.distKm([c.lng, c.lat], b.p) ? a : b);
+    if (!series.has(ref.nom)) {
+      app.occupe(true, 'Lecture de la marée…');
+      const j = await app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${ref.p[1]}&longitude=${ref.p[0]}&hourly=sea_level_height_msl&timezone=GMT&start_date=${iso(new Date(Date.now() - 365 * 864e5))}&end_date=${iso(new Date(Date.now() + 6 * 864e5))}`);
+      const v = j && j.hourly && j.hourly.sea_level_height_msl;
+      if (v && v.some(x => x != null)) {
+        const tt = j.hourly.time.map(s => Date.parse(s + ':00Z')), hh = v.map(x => x == null ? NaN : x + DECAL);
+        let fin = hh.length - 1; while (fin > 0 && hh[fin] !== hh[fin]) fin--;
+        series.set(ref.nom, { ref, t: tt, h: hh, fin: tt[fin], modele: ajuster(tt, hh) });
+      } else series.set(ref.nom, null);
+      app.occupe(false);
+    }
+    return series.get(ref.nom);
+  }
+  function niveau(s, t) {
+    const i = Math.floor((t - s.t[0]) / 36e5);
+    if (i < 1 || t > s.fin - 2 * 36e5 || !(s.h[i] === s.h[i])) return s.modele ? predire(s.modele, t) : NaN;   // hors de la fenêtre du modèle : marée calculée
+    const f = (t - s.t[i]) / 36e5, p0 = s.h[i - 1], p1 = s.h[i], p2 = s.h[i + 1], p3 = s.h[Math.min(s.h.length - 1, i + 2)];
+    return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f);   // courbe lissée passant par les valeurs horaires
+  }
+  const calculee = (s, t) => t > s.fin - 2 * 36e5 || t < s.t[1];
+  // Jour choisi au calendrier (aaaa-mm-jj), ou rien pour « maintenant ». Les thèmes de marée partent tous de cet instant.
+  let jourChoisi = null;
+  const depart = () => jourChoisi ? Socle.lumiere.instant('Europe/Paris', jourChoisi, 0).getTime() : Date.now();
+  const champJour = () => `<div class="ligne"><input type="date" class="jourm" value="${jourChoisi || Socle.lumiere.maintenant('Europe/Paris').jour}"><button class="nowm">Maintenant</button></div>`;
+  function brancherJour(c, apres) {
+    const ch = c.querySelector('.jourm'); if (!ch) return;
+    ch.onchange = () => { if (ch.value) { jourChoisi = ch.value === Socle.lumiere.maintenant('Europe/Paris').jour ? null : ch.value; apres(); } };
+    c.querySelector('.nowm').onclick = () => { jourChoisi = null; ch.value = Socle.lumiere.maintenant('Europe/Paris').jour; apres(); };
+  }
+  const mention = (s, t) => calculee(s, t) ? ' <span class="petit">Marée calculée pour cette date (sans le vent ni la pression) : compter ±20 cm, parfois 60.</span>' : '';
+  function extremes(s, t0, t1) {
+    const r = []; let av = niveau(s, t0), sens = 0;
+    for (let t = t0 + 6e5; t <= t1; t += 6e5) { const v = niveau(s, t), ns = Math.sign(v - av); if (sens && ns && ns !== sens) r.push({ t: t - 6e5, h: av, pm: sens > 0 }); if (ns) sens = ns; av = v; }
+    return r;
+  }
+  const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
+  const jour = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'Europe/Paris' });
+  const m = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + ' m';
+  const sansMaree = '<p>Le modèle de marée ne répond pas pour l\'instant. Le thème « Niveau » fonctionne sans lui.</p>';
+
+  const memo = {}, masquesEstran = new Set();
+  async function estran() {
+    const b = app.emprise(0), cle = b.map(v => v.toFixed(4)).join();
+    if (memo.cle !== cle) { app.occupe(true, 'Lecture de l\'estran…'); memo.g = await app.grille(b, 520, { couche: Socle.RGEALTI }); memo.cle = cle; app.occupe(false); }
+    return memo.g;
+  }
+  /* La mer couvre tout ce qui est sous le niveau ; au large, le relevé n'a pas de valeur : c'est la mer.
+     Le relief est relu entre les mailles (deux fois plus fin) et le bord de l'eau est fondu sur quelques centimètres
+     de hauteur : le trait de côte suit le relief au lieu de dessiner des marches. */
+  const toileMer = document.createElement('canvas');
+  function peindreMer(g, niv, bas, haut) {
+    const F = 2, W = g.w * F, H = g.h * F, z = g.z, w = g.w, h = g.h, FOND = niv - 12;
+    toileMer.width = W; toileMer.height = H;
+    const ctx = toileMer.getContext('2d'), im = ctx.createImageData(W, H), d = im.data, sable = bas != null;
+    for (let Y = 0; Y < H; Y++) {
+      const fy = Math.min(h - 1, Math.max(0, (Y + 0.5) / F - 0.5)), j0 = Math.min(h - 2, Math.floor(fy)), v = fy - j0;
+      for (let X = 0; X < W; X++) {
+        const fx = Math.min(w - 1, Math.max(0, (X + 0.5) / F - 0.5)), i0 = Math.min(w - 2, Math.floor(fx)), u = fx - i0, a = j0 * w + i0;
+        let z00 = z[a], z10 = z[a + 1], z01 = z[a + w], z11 = z[a + w + 1];
+        if (z00 !== z00) z00 = FOND; if (z10 !== z10) z10 = FOND; if (z01 !== z01) z01 = FOND; if (z11 !== z11) z11 = FOND;
+        const zz = (z00 * (1 - u) + z10 * u) * (1 - v) + (z01 * (1 - u) + z11 * u) * v, k = 4 * (Y * W + X);
+        let e = (niv - zz) / 0.1 + 0.5; e = e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e);   // part d'eau, fondue sur dix centimètres
+        const s = sable && zz < haut ? 105 : 0;
+        if (e === 0 && s === 0) continue;
+        const prof = Math.min(1, Math.max(0, (niv - zz) / 6)), moire = 0;
+        const ae = (150 + 60 * prof) * e, as = s * (1 - e), at = ae + as;
+        d[k] = ((50 - 20 * prof + moire) * ae + 214 * as) / at; d[k + 1] = ((140 - 45 * prof + moire) * ae + 190 * as) / at; d[k + 2] = ((190 - 30 * prof + moire) * ae + 140 * as) / at; d[k + 3] = at;
+      }
+    }
+    ctx.putImageData(im, 0, 0);
+    app.poser('mer', g, toileMer.toDataURL('image/png'));
+    app.map.setPaintProperty('mer', 'raster-resampling', 'linear');
+  }
+
+  // ---------- 1. La mer maintenant, et dans les heures qui viennent ----------
+  const q1 = {
+    plein: () => ({ bloc: '.horaire' }),
+    theme: 'Marée', libelle: 'Où est la mer maintenant ?',
+    aide: 'La mer couvre tout ce qui est plus bas que son niveau, sur le relevé de l\'estran de l\'IGN. Le niveau vient du modèle de marée d\'Open-Meteo ; pour un jour éloigné, il est calculé à partir d\'un an de ce modèle (écart type de 18 cm sur mon contrôle, 60 cm au pire). Ce n\'est pas l\'annuaire du Shom : compter plusieurs dizaines de centimètres et de minutes d\'écart possibles, davantage par vent fort.',
+    async ouvrir(app) {
+      const s = await maree(); if (!s) { app.repondre(q1.libelle, sansMaree); return; }
+      const c = app.repondre(q1.libelle, champJour() + `<p class="etat"></p><div class="ligne"><button class="anim">▶ Animer 24 h</button><input type="range" class="h" min="0" max="288" value="0" style="flex:1;min-width:120px"></div><p class="horaire petit"></p>
+        <div class="legende"><span><i style="background:#2c6aa8"></i>mer</span><span><i style="background:#d6be8c"></i>estran découvert</span></div>
+        <p class="petit">Choisis un jour, puis glisse pour avancer sur 48 heures. Référence : ${s.ref.nom}.</p>`);
+      const dessiner = async () => {
+        const g = await estran(); if (app.active !== q1) return;
+        if (!(niveau(s, depart()) === niveau(s, depart()))) { c.querySelector('.etat').textContent = 'La marée de ce jour ne peut pas être calculée pour l\'instant. Reviens à « Maintenant ».'; c.querySelector('.horaire').textContent = ''; return; }
+        const t0 = depart(), t = t0 + c.querySelector('.h').value * 6e5, niv = niveau(s, t), ex = extremes(s, t, t + 13 * 36e5), sens = niveau(s, t + 6e5) > niv;
+        const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
+        peindreMer(g, niv, bas, haut);
+        c.querySelector('.etat').innerHTML = `${jour(t)} à <span class="fort">${hhmm(t)}</span> : mer à <span class="fort">${m(niv)}</span>, elle ${sens ? 'monte' : 'descend'}. ${ex.slice(0, 2).map(e => `${e.pm ? 'Pleine' : 'Basse'} mer vers ${hhmm(e.t)} (${m(e.h)})`).join(', ')}.` + mention(s, t);
+        c.querySelector('.horaire').innerHTML = 'Horaire sur 24 h : ' + extremes(s, t0, t0 + 25 * 36e5).map(e => `${e.pm ? 'PM' : 'BM'} ${hhmm(e.t)} (${m(e.h)})`).join(' · ');
+      };
+      brancherJour(c, () => { c.querySelector('.h').value = 0; dessiner(); });
+      // Animation : la mer avance de 20 minutes par image, sur 24 heures, puis s'arrête.
+      const bAnim = c.querySelector('.anim'), arreter = () => { clearInterval(q1.minuterie); q1.minuterie = null; bAnim.textContent = '▶ Animer 24 h'; };
+      bAnim.onclick = () => {
+        if (q1.minuterie) { arreter(); return; }
+        const h = c.querySelector('.h'), d0 = +h.value; bAnim.textContent = '■ Arrêter';
+        q1.minuterie = setInterval(() => { if (app.active !== q1 || +h.value >= Math.min(288, d0 + 144)) { arreter(); return; } h.value = +h.value + 2; dessiner(); }, 220);
+      };
+      /* Au point touché, à l'heure du curseur : à sec ou sous combien d'eau, et quand la mer y arrive ou s'en retire
+         (cherché de dix minutes en dix minutes sur les treize heures qui suivent). */
+      q1.lire = async ll => {
+        const g = await estran(); if (app.active !== q1) return;
+        const k = app.indice(g, ll.lng, ll.lat), z = k >= 0 ? g.z[k] : NaN; if (!(z === z)) { app.bulle(ll, 'Hors de l\'estran relevé.'); return; }
+        const t = depart() + c.querySelector('.h').value * 6e5, niv = niveau(s, t); if (!(niv === niv)) return;
+        const eau = h => (h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)) + ' m';   // une épaisseur d'eau, sans signe
+        const sous = niv > z; let quand = null; for (let u = t + 6e5; u <= t + 13 * 36e5; u += 6e5) if ((niveau(s, u) > z) !== sous) { quand = u; break; }
+        app.bulle(ll, `<span class="fort">${sous ? 'Sous ' + eau(niv - z) + ' d\'eau' : 'À sec'}</span> à ${hhmm(t)}<small>sol à ${m(z)}, mer à ${m(niv)}</small><small>${quand ? (sous ? 'découvre vers ' : 'la mer y arrive vers ') + hhmm(quand) : sous ? 'reste sous l\'eau pendant les 13 heures qui suivent' : 'reste à sec pendant les 13 heures qui suivent'}</small>`);
+      };
+      q1.dernier = null;
+      c.querySelector('.h').oninput = () => { dessiner(); if (q1.dernier) q1.lire(q1.dernier); }; app.suivre(q1, dessiner); await dessiner();
+    },
+    toucher(app, ll) { if (q1.lire) { q1.dernier = ll; q1.lire(ll); } },
+    fermer(app) { clearInterval(q1.minuterie); q1.minuterie = null; q1.lire = null; q1.dernier = null; app.retirer('mer'); }
+  };
+
+  // ---------- 2. Hauteur libre ----------
+  let libre = 3;
+  const q2 = {
+    theme: 'Niveau', libelle: 'Et si la mer montait à… ?',
+    aide: 'Un niveau libre, sans marée : la carte montre ce qui serait sous l\'eau si la mer était à la hauteur choisie. Les hauteurs sont celles des cartes terrestres (NGF), pas le zéro des cartes marines.',
+    async ouvrir(app) {
+      const c = app.repondre(q2.libelle, `<p>Mer à <span class="fort niv"></span> <span class="petit">(niveau des cartes terrestres)</span></p><input type="range" class="h" min="-70" max="90" value="${libre * 10}">
+        <p class="etat petit">Repères sur cette côte : une basse mer de vive-eau descend vers −5,5 m, une pleine mer de vive-eau monte vers +6 m, et les plus grandes marées approchent +7 m. Au-delà, c'est une surcote de tempête.</p>
+        <div class="legende"><span><i style="background:#2c6aa8"></i>sous l'eau</span></div>`);
+      // Au point touché : la hauteur du sol, et ce qu'il y aurait d'eau dessus au niveau choisi.
+      q2.lire = async ll => {
+        const g = await estran(); if (app.active !== q2) return;
+        const k = app.indice(g, ll.lng, ll.lat), z = k >= 0 ? g.z[k] : NaN; if (!(z === z)) { app.bulle(ll, 'Hors de l\'estran relevé.'); return; }
+        const eau = h => (h < 10 ? h.toFixed(1).replace('.', ',') : Math.round(h)) + ' m';
+        app.bulle(ll, `<span class="fort">${libre > z ? 'Sous ' + eau(libre - z) + ' d\'eau' : 'Hors d\'eau'}</span><small>sol à ${m(z)}${libre > z ? '' : ', ' + eau(z - libre) + ' au-dessus de ce niveau'}</small><small>il faut une mer à ${m(z)} pour l'atteindre</small>`);
+      };
+      q2.dernier = null;
+      const dessiner = async () => { const g = await estran(); if (app.active !== q2) return; libre = c.querySelector('.h').value / 10; c.querySelector('.niv').textContent = m(libre); peindreMer(g, libre); if (q2.dernier) q2.lire(q2.dernier); };
+      c.querySelector('.h').oninput = dessiner; app.suivre(q2, dessiner); await dessiner();
+    },
+    toucher(app, ll) { if (q2.lire) { q2.dernier = ll; q2.lire(ll); } },
+    fermer(app) { q2.lire = null; q2.dernier = null; app.retirer('mer'); }
+  };
+
+  // ---------- 3. Durée d'émersion de l'estran ----------
+  const q3 = {
+    theme: 'Estran', libelle: 'Combien de temps à sec ?',
+    aide: 'Part du temps où chaque point de l\'estran est découvert sur les deux prochaines marées. C\'est ce qui sépare les vasières, les herbiers et le haut de plage.',
+    async ouvrir(app) {
+      const s = await maree(); if (!s) { app.repondre(q3.libelle, sansMaree); return; }
+      const c = app.repondre(q3.libelle, champJour() + `<p class="etat"></p>
+        <div class="legende"></div>
+        <p class="petit">Part du temps où chaque point de l'estran est découvert sur les deux prochaines marées (environ 25 heures). C'est ce qui sépare les vasières, les herbiers et le haut de plage. Touche un point pour ses heures de passage.</p>`);
+      const R = [[0, 29, 78, 137], [0.25, 79, 157, 142], [0.5, 233, 196, 106], [0.75, 244, 162, 97], [1, 241, 227, 192]];
+      const masques = app.legende(c, [{ cle: 'e', couleur: '#1d4e89', texte: 'toujours sous l\'eau' }, { cle: '1', couleur: '#4f9d8e', texte: 'à sec 25 % du temps' }, { cle: '2', couleur: '#e9c46a', texte: '50 %' }, { cle: '3', couleur: '#f4a261', texte: '75 %' }, { cle: '4', couleur: '#f1e3c0', texte: 'presque toujours à sec' }], () => dessiner(), masquesEstran);
+      const dessiner = async () => {
+        const g = await estran(); if (app.active !== q3) return;
+        const t0 = depart(), niv = []; for (let t = t0; t <= t0 + 25 * 36e5; t += 6e5) niv.push(niveau(s, t));
+        niv.sort((a, b) => a - b); const bas = niv[0], haut = niv[niv.length - 1];
+        let surf = 0;
+        app.poser('mer', g, app.peindre(g, k => {
+          const z = g.z[k]; if (!(z === z) || z <= bas) return masques.has('e') ? null : [29, 78, 137, 170]; if (z >= haut) return null;
+          let lo = 0, hi = niv.length; while (lo < hi) { const mi = (lo + hi) >> 1; if (niv[mi] < z) lo = mi + 1; else hi = mi; }
+          const f = lo / niv.length; surf++;
+          if (masques.has(f < 0.375 ? '1' : f < 0.625 ? '2' : f < 0.875 ? '3' : '4')) return null;
+          for (let i = 1; i < R.length; i++) if (f <= R[i][0]) { const a = R[i - 1], b2 = R[i], u = (f - a[0]) / (b2[0] - a[0]); return [a[1] + (b2[1] - a[1]) * u, a[2] + (b2[2] - a[2]) * u, a[3] + (b2[3] - a[3]) * u, 200]; }
+        }));
+        const km2 = surf * g.pas * g.pas / 1e6;
+        c.querySelector('.etat').innerHTML = `Sur ces deux marées, la mer va de <span class="fort">${m(bas)}</span> à <span class="fort">${m(haut)}</span> : <span class="fort">${km2 >= 1 ? km2.toFixed(1).replace('.', ',') + ' km²' : Math.round(km2 * 100) + ' ha'}</span> d'estran se découvrent dans la vue (${jour(t0)}).` + mention(s, t0);
+      };
+      brancherJour(c, dessiner);
+      app.suivre(q3, dessiner); await dessiner();
+    },
+    toucher(app, ll) { passage(ll, document.querySelector('.reponse .etat')); },
+    fermer(app) { app.retirer('mer', 'pointmer'); }
+  };
+
+  // ---------- 4. Heures de passage en un point ----------
+  /* Graphe de passage : la courbe de la marée sur 48 heures, la hauteur du point (trait plein) et la marge de sécurité
+     (tirets). Les créneaux où le point est à sec sont teintés ; un trait vertical marque l'instant présent. */
+  function courbe(s, t0, z, marge) {
+    const W = 330, H = 132, gx = 30, dx = 6, haut = 12, bas = 26, T = 48 * 36e5, pts = [];
+    for (let t = t0; t <= t0 + T; t += 6e5) pts.push([t, niveau(s, t)]);
+    const vals = pts.map(p => p[1]).filter(v => v === v); if (!vals.length) return '';
+    const lo = Math.floor(Math.min(...vals, z - marge) - 0.5), hi = Math.ceil(Math.max(...vals, z) + 0.5);
+    const X = t => gx + (W - gx - dx) * (t - t0) / T, Y = v => haut + (H - haut - bas) * (hi - v) / (hi - lo);
+    let d = ''; pts.forEach((p, i) => { if (p[1] === p[1]) d += (d ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); });
+    // créneaux à sec, avec la marge
+    let bandes = '', deb = null; const seuil = z - marge;
+    for (const p of pts) { const sec = p[1] < seuil; if (sec && deb == null) deb = p[0]; if ((!sec || p === pts[pts.length - 1]) && deb != null) { bandes += `<rect x="${X(deb).toFixed(1)}" y="${haut}" width="${Math.max(1, X(p[0]) - X(deb)).toFixed(1)}" height="${H - haut - bas}" fill="#2a9d8f" opacity="0.32"/><text x="${((X(deb) + X(p[0])) / 2).toFixed(1)}" y="${haut + 10}" font-size="8.5" fill="#bfeee6" text-anchor="middle">${hhmm(deb)}–${hhmm(p[0])}</text>`; deb = null; } }
+    // repères : toutes les six heures, et le changement de jour
+    let axes = ''; const d0 = new Date(t0); d0.setMinutes(0, 0, 0);
+    for (let t = d0.getTime(); t <= t0 + T; t += 36e5) { if (t < t0) continue; const hh = new Date(t).getHours(); if (hh % 6) continue; axes += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${haut}" y2="${H - bas}" stroke="currentColor" opacity="${hh ? 0.12 : 0.4}"/><text x="${X(t).toFixed(1)}" y="${H - bas + 10}" font-size="8.5" fill="currentColor" opacity="0.75" text-anchor="middle">${hh} h</text>${hh === 0 ? `<text x="${(X(t) + 3).toFixed(1)}" y="${H - 3}" font-size="9" fill="currentColor" opacity="0.9">${jour(t + 36e5)}</text>` : ''}`; }
+    const mt = Date.now(), ici = mt >= t0 && mt <= t0 + T ? `<line x1="${X(mt).toFixed(1)}" x2="${X(mt).toFixed(1)}" y1="${haut}" y2="${H - bas}" stroke="#b8963e" stroke-width="1.5"/><text x="${(X(mt) + 3).toFixed(1)}" y="${H - bas - 3}" font-size="8.5" fill="#b8963e">maintenant</text>` : '';
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Hauteur de la mer sur 48 heures et créneaux où le point est à sec" style="display:block;margin:6px 0 2px">
+      ${bandes}${axes}
+      <text x="2" y="${Y(hi) + 4}" font-size="8.5" fill="currentColor" opacity="0.75">${hi} m</text><text x="2" y="${Y(lo) + 2}" font-size="8.5" fill="currentColor" opacity="0.75">${lo} m</text>
+      <line x1="${gx}" x2="${W - dx}" y1="${Y(z).toFixed(1)}" y2="${Y(z).toFixed(1)}" stroke="#d6be8c" stroke-width="1.6"/><text x="${W - dx}" y="${(Y(z) - 3).toFixed(1)}" font-size="8.5" fill="#d6be8c" text-anchor="end">le point : ${m(z)}</text>
+      <line x1="${gx}" x2="${W - dx}" y1="${Y(seuil).toFixed(1)}" y2="${Y(seuil).toFixed(1)}" stroke="#d6be8c" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/><text x="${gx + 2}" y="${(Y(seuil) + 9).toFixed(1)}" font-size="8" fill="#d6be8c" opacity="0.85">avec 50 cm de marge</text>
+      <text x="${gx + 2}" y="${haut + 20}" font-size="8.5" fill="#6fb3e0">la mer</text>
+      <path d="${d}" fill="none" stroke="#6fb3e0" stroke-width="2" stroke-linejoin="round"/>${ici}</svg>
+      <p class="petit2" style="margin:0">Une seule courbe : la hauteur de la mer. Quand elle passe sous le trait en tirets, le point est à sec (bandes vertes).</p>`;
+  }
+  async function passage(ll, cible) {
+    const s = await maree(), g = memo.g; if (!s || !g || !cible) return;
+    const k = app.indice(g, ll.lng, ll.lat); if (k < 0) return;
+    const z = g.z[k], d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
+    if (map.getSource('pointmer')) map.getSource('pointmer').setData(d);
+    else { map.addSource('pointmer', { type: 'geojson', data: d }); map.addLayer({ id: 'pointmer', type: 'circle', source: 'pointmer', paint: { 'circle-radius': 7, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
+    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; return; }
+    const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
+    for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
+    if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
+    const suiv = plages.find(p => p[1] > Date.now()) || plages[0];
+    cible.innerHTML = `Ce point est à <span class="fort">${m(z)}</span>. ` + (plages.length
+      ? `Prochain créneau à sec : ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>.` + courbe(s, t0, z, MARGE)
+      : (niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures.' : 'Il reste sous l\'eau dans les 48 heures.'))
+      + ' <span class="petit">Un point à sec peut être coupé de la côte par un chenal plus bas : regarde tout le trajet, et vérifie les horaires officiels.</span>' + mention(s, t0);
+  }
+  const q4 = {
+    theme: 'Passage', libelle: 'Quand puis-je passer ici ?',
+    aide: 'Heures où le point touché est à sec, avec 50 cm de marge. Un point à sec peut être coupé de la côte par un chenal plus bas : le thème Traversée regarde tout un trajet. À vérifier avec les horaires officiels.',
+    async ouvrir(app) {
+      const s = await maree(); if (!s) { app.repondre(q4.libelle, sansMaree); return; }
+      const c = app.repondre(q4.libelle, champJour() + '<p class="etat">Touche un point de l\'estran : un rocher, un banc de sable, un passage à gué.</p>');
+      const suivre = async () => { const g = await estran(); if (app.active === q4) peindreMer(g, niveau(s, depart())); };
+      brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier, c.querySelector('.etat')); });
+      app.suivre(q4, suivre); await suivre();
+    },
+    toucher(app, ll) { q4.dernier = ll; passage(ll, document.querySelector('.reponse .etat')); },
+    fermer(app) { q4.dernier = null; app.retirer('mer', 'pointmer'); }
+  };
+  // ---------- 6. Oiseaux : où et quand ils ont été vus, et où la marée les met ----------
+  /* Observations ouvertes (GBIF : eBird, iNaturalist, suivis français) des oiseaux d'eau de l'estran, lues pour la vue
+     affichée, par espèce et par mois. La marée du moment est peinte dessous : la vasière découverte est leur zone
+     d'alimentation. Les noms des observateurs ne sont pas affichés. */
+  const OISEAUX = [[5232446, 'Bernache cravant', 'o'], [2498009, 'Tadorne de Belon', 'o'], [8000602, 'Canard siffleur', 'o'],
+    [7788295, 'Huîtrier pie', 'l'], [2481792, 'Courlis cendré', 'l'], [2481681, 'Barge rousse', 'l'], [2480327, 'Pluvier argenté', 'l'], [9566659, 'Grand Gravelot', 'l'],
+    [2481759, 'Bécasseau variable', 'l'], [2481765, 'Bécasseau maubèche', 'l'], [2481748, 'Bécasseau sanderling', 'l'], [2481714, 'Chevalier gambette', 'l'], [2481776, 'Tournepierre à collier', 'l'],
+    [2480876, 'Aigrette garzette', 'h']];
+  const NOMO = new Map(OISEAUX.map(o => [o[0], o])), MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const GBIF = 'https://api.gbif.org/v1/occurrence/search?hasCoordinate=true&hasGeospatialIssue=false';
+  /* Vignettes des oiseaux : une silhouette composée à partir de quelques traits (taille du bec et sa courbure, longueur
+     des pattes, couleurs du dos, du ventre et de la tête, marques). Elles aident à se repérer dans la liste ; ce ne sont
+     pas des planches d'identification. */
+  function dessinOiseau(o) {
+    const cou = o.cou || 0, hx = cou ? 30 : 28.5, hy = cou ? 8.5 : 13.5, L = o.b, by = hy + 0.4, bx = hx + 3.2;
+    const fin = [bx + L, by + (o.bc || 0) * L * 0.38], ctl = [bx + L * 0.55, by - (o.bc || 0) * L * 0.05];
+    const sol = 28 + o.p;
+    return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="${Math.min(36, sol)}" width="40" height="${40 - Math.min(36, sol)}" fill="#d9c79c"/>
+      <path d="M15.5 27.5V${sol}h2.2M21 27.5V${sol}h2.2" fill="none" stroke="${o.pk}" stroke-width="1.3" stroke-linecap="round"/>
+      ${cou ? `<path d="M24.5 19.5Q29 16 ${hx - 0.5} ${hy + 2}" fill="none" stroke="${o.nk || o.t || o.c}" stroke-width="3.6" stroke-linecap="round"/>` : ''}
+      <path d="M8.5 20.5L2.5 17.5 8 24.5z" fill="${o.c}"/><ellipse cx="17.5" cy="22" rx="10.5" ry="6.4" fill="${o.c}" transform="rotate(-8 17.5 22)"/>
+      ${o.v ? `<ellipse cx="18.5" cy="24.6" rx="8.6" ry="3.6" fill="${o.v}" transform="rotate(-8 18.5 24.6)"/>` : ''}
+      ${o.x || ''}<circle cx="${hx}" cy="${hy}" r="3.9" fill="${o.t || o.c}"/>${o.y || ''}
+      <path d="M${bx} ${by}Q${ctl[0]} ${ctl[1]} ${fin[0]} ${fin[1]}" fill="none" stroke="${o.bk}" stroke-width="${o.bw || 1.5}" stroke-linecap="round"/>
+      <circle cx="${hx + 1.1}" cy="${hy - 0.8}" r="0.75" fill="${o.oe || '#111'}"/></svg>`;
+  }
+  const TRAITS = {
+    5232446: { c: '#4b5056', v: '#9a9fa4', t: '#15171a', cou: 1, nk: '#15171a', b: 3, bw: 2.3, bk: '#15171a', p: 5, pk: '#15171a', oe: '#666', y: '<path d="M27 12.6h3.4" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/>' },
+    2498009: { c: '#f6f3ec', t: '#1f3d2e', cou: 1, nk: '#1f3d2e', b: 3.6, bw: 2.5, bk: '#d6322c', p: 5, pk: '#e58aa0', oe: '#ccc', x: '<path d="M21.5 16.5q3.5 4 1.5 9.5" stroke="#a5552a" stroke-width="3.2" fill="none" stroke-linecap="round"/>' },
+    8000602: { c: '#a9aeb3', v: '#f0eee8', t: '#a5552a', b: 3, bw: 2.3, bk: '#8fa6bf', p: 4, pk: '#5a6068', y: '<path d="M28.5 9.9q1.6-.6 2.6.8" stroke="#f0dca0" stroke-width="1.5" fill="none" stroke-linecap="round"/>' },
+    7788295: { c: '#16181b', v: '#ffffff', t: '#16181b', b: 8, bw: 1.9, bk: '#f07a1c', p: 6, pk: '#e58aa0', oe: '#d6322c' },
+    2481792: { c: '#9a7f5a', v: '#dccba8', t: '#9a7f5a', b: 11, bc: 1, bk: '#4a3b28', p: 8, pk: '#6f7b88' },
+    2481681: { c: '#a58a66', v: '#e8dabc', t: '#a58a66', b: 10, bc: -0.45, bk: '#5a3f2e', p: 8, pk: '#3c4248' },
+    2480327: { c: '#8f959b', v: '#ecebe7', t: '#9aa0a6', b: 3, bw: 1.8, bk: '#222', p: 6, pk: '#3c4248' },
+    9566659: { c: '#a8875f', v: '#ffffff', t: '#a8875f', b: 2.4, bw: 1.7, bk: '#f07a1c', p: 5, pk: '#f07a1c', x: '<path d="M23.5 17.5q2.5 2.5 1.5 6" stroke="#15171a" stroke-width="2.4" fill="none" stroke-linecap="round"/>', y: '<path d="M26 16.2q2.5 1.4 5 .2" stroke="#fff" stroke-width="1.2" fill="none"/>' },
+    2481759: { c: '#8f8576', v: '#f3f0e9', t: '#8f8576', b: 5.5, bc: 0.6, bk: '#222', p: 5, pk: '#222' },
+    2481765: { c: '#a3a7aa', v: '#eceae4', t: '#a3a7aa', b: 4, bw: 1.7, bk: '#222', p: 5, pk: '#7c8a5a' },
+    2481748: { c: '#dfe2e5', v: '#ffffff', t: '#e6e8ea', b: 3.6, bk: '#111', p: 5, pk: '#111' },
+    2481714: { c: '#8a7a66', v: '#e8e1d2', t: '#8a7a66', b: 6, bk: '#d6322c', p: 8, pk: '#e2452b' },
+    2481776: { c: '#8a5230', v: '#ffffff', t: '#3a2a20', b: 3, bw: 1.8, bk: '#222', p: 4.5, pk: '#f07a1c', x: '<path d="M22.5 17.5q3 3 1.5 7" stroke="#15171a" stroke-width="2.8" fill="none" stroke-linecap="round"/>' },
+    2480876: { c: '#ffffff', t: '#ffffff', cou: 1, nk: '#ffffff', b: 7, bk: '#111', p: 8, pk: '#111', y: '<path d="M26.5 8q-3 1-5.5 4" stroke="#fff" stroke-width="1" fill="none"/>' }
+  };
+  /* Fiche de chaque espèce : nom savant, taille, quand elle est dans la baie, ce qu'elle mange et comment, où la
+     chercher selon la marée, à quoi on la reconnaît. Des repères de terrain, courts ; pas une planche d'identification. */
+  const FICHES = {
+    5232446: { latin: 'Branta bernicla', taille: '55 à 62 cm', quand: 'd\'octobre à mars', mange: 'Broute les zostères (herbiers marins) et les algues vertes de l\'estran, parfois l\'herbe des prés salés.', ou: 'À marée basse sur les herbiers et la vasière, en bandes ; à marée haute posée sur l\'eau, près du bord.', signe: 'Petite oie sombre, tête et cou noirs avec un trait blanc au cou. Arrive de Sibérie pour l\'hiver, toujours en groupe, bavarde.' },
+    2498009: { latin: 'Tadorna tadorna', taille: '58 à 67 cm', quand: 'toute l\'année, plus nombreux en hiver', mange: 'Filtre la vase du bec, en balayant : petits escargots (hydrobies), vers, crustacés.', ou: 'Sur la vasière humide, au bord de l\'eau qui se retire.', signe: 'Gros canard blanc à tête vert sombre, bande rousse sur la poitrine, bec rouge. Niche dans des terriers, souvent ceux des lapins.' },
+    8000602: { latin: 'Mareca penelope', taille: '45 à 51 cm', quand: 'd\'octobre à mars', mange: 'Brouteur : zostères, algues, herbe des prés salés, souvent avec les bernaches.', ou: 'Sur l\'eau peu profonde et au bord de la vasière, en troupes serrées.', signe: 'Le mâle a la tête rousse au front crème et lance un sifflement clair, d\'où son nom.' },
+    7788295: { latin: 'Haematopus ostralegus', taille: '40 à 45 cm', quand: 'toute l\'année, plus nombreux en hiver', mange: 'Coques, moules, vers : il ouvre les coquillages en les martelant ou en glissant le bec entre les valves.', ou: 'Sur les bancs de coques et les rochers à moules à marée basse ; en reposoir serré sur les hauts de plage à marée haute.', signe: 'Noir et blanc, long bec orange vif, pattes roses. Cri perçant, répété.' },
+    2481792: { latin: 'Numenius arquata', taille: '50 à 60 cm', quand: 'surtout d\'août à mars', mange: 'Sonde la vase en profondeur : vers marins, crabes, coques.', ou: 'Dispersé sur la vasière à marée basse ; remonte vers les prés salés et les champs à marée haute.', signe: 'Le plus grand limicole d\'Europe, brun strié, très long bec courbé vers le bas. Chant flûté qui monte.' },
+    2481681: { latin: 'Limosa lapponica', taille: '37 à 41 cm', quand: 'd\'août à avril', mange: 'Enfonce le bec dans le sable vaseux : vers (arénicoles, néréis), petits coquillages.', ou: 'Au bord de l\'eau, qu\'elle suit à mesure que la mer descend ou monte.', signe: 'Long bec un peu retroussé, pattes plus courtes que la barge à queue noire. Niche dans l\'Arctique.' },
+    2480327: { latin: 'Pluvialis squatarola', taille: '27 à 30 cm', quand: 'd\'août à mai', mange: 'Chasse à vue : court, s\'arrête, pique. Vers, petits crustacés et coquillages.', ou: 'Isolé ou en petit nombre sur la vasière ; rejoint les reposoirs des autres limicoles à marée haute.', signe: 'Gris, trapu, bec court et fort. En vol, une tache noire à l\'aisselle le distingue de tous les autres.' },
+    9566659: { latin: 'Charadrius hiaticula', taille: '18 à 20 cm', quand: 'surtout aux passages et en hiver', mange: 'Chasse à vue sur le sable et la vase : petits vers, crustacés, insectes.', ou: 'Sur le sable et les grèves, souvent près des laisses de mer.', signe: 'Petit, collier noir, bec orange à pointe noire, pattes orange. Court par à-coups.' },
+    2481759: { latin: 'Calidris alpina', taille: '16 à 20 cm', quand: 'de septembre à avril', mange: 'Pique la vase à toute vitesse, comme une machine à coudre : petits vers, hydrobies.', ou: 'En grand nombre sur la vasière à marée basse ; à marée haute, en vols serrés qui virent ensemble.', signe: 'Le petit limicole le plus commun en hiver : gris-brun, ventre blanc, bec noir un peu courbé au bout.' },
+    2481765: { latin: 'Calidris canutus', taille: '23 à 25 cm', quand: 'd\'août à avril', mange: 'Petits coquillages (tellines) et hydrobies, avalés entiers et broyés dans le gésier.', ou: 'En groupes très denses sur la vasière sableuse ; reposoirs compacts à marée haute.', signe: 'Bécasseau trapu, gris en hiver, bec droit et court. Vient du haut Arctique.' },
+    2481748: { latin: 'Calidris alba', taille: '18 à 21 cm', quand: 'd\'août à mai', mange: 'Court devant les vagues et picore ce qu\'elles déposent : puces de mer, petits vers et crustacés.', ou: 'Sur les plages de sable, au ras de l\'eau, quelle que soit la marée.', signe: 'Très pâle en hiver, presque blanc, pattes et bec noirs. Ne tient pas en place.' },
+    2481714: { latin: 'Tringa totanus', taille: '27 à 29 cm', quand: 'toute l\'année, surtout aux passages et en hiver', mange: 'Picore et sonde la vase : petits crustacés, vers, coquillages.', ou: 'Dans les chenaux, les vasières et les prés salés.', signe: 'Pattes rouge orangé, base du bec rouge. Donne l\'alarme le premier, d\'un cri sonore.' },
+    2481776: { latin: 'Arenaria interpres', taille: '21 à 24 cm', quand: 'd\'août à mai', mange: 'Retourne galets et algues du bec : puces de mer, petits crabes, coquillages, et à peu près tout ce qu\'il trouve.', ou: 'Sur les rochers, les galets et les laisses de mer.', signe: 'Trapu, dos brun-roux écaillé, plastron sombre, pattes orange. Peu farouche.' },
+    2480876: { latin: 'Egretta garzetta', taille: '55 à 65 cm', quand: 'toute l\'année', mange: 'Pêche en marchant dans l\'eau peu profonde : petits poissons, crevettes, qu\'elle fait fuir en agitant un pied.', ou: 'Dans les flaques, les chenaux et les filières à marée basse.', signe: 'Petit héron tout blanc, bec noir, pattes noires aux doigts jaunes.' }
+  };
+  const ficheOiseau = (cle, courte) => { const f = FICHES[cle], o = NOMO.get(+cle); if (!f || !o) return ''; return courte ? `<span class="fort">${app.propre(o[1])}</span><small>${f.taille} · ${f.quand}</small><small>${f.mange}</small>` : `<div class="ficheo"><p style="margin:8px 0 2px"><span class="fort">${app.propre(o[1])}</span> <i style="color:var(--muted)">${f.latin}</i> · ${f.taille} · dans la baie ${f.quand}.</p><p class="petit2" style="margin:2px 0">${f.signe}</p><p class="petit2" style="margin:2px 0"><b>Ce qu'il mange</b> : ${f.mange}</p><p class="petit2" style="margin:2px 0"><b>Où le chercher</b> : ${f.ou}</p></div>`; };
+  const TOUS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="31" width="40" height="9" fill="#d9c79c"/>${[[8, 27, 1], [18, 22, 1.3], [29, 27, 1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="5" ry="3" fill="#5d6770"/><circle cx="4.5" cy="-3" r="1.9" fill="#5d6770"/><path d="M6 -3h4" stroke="#333" stroke-width="0.9"/><path d="M-1 3v3M2 3v3" stroke="#333" stroke-width="0.7"/></g>`).join('')}</svg>`;
+  let oiseau = 'tous', moisO = new Date().getMonth() + 1; const masquesO = new Set(); let perimetres = null;
+  // Empreinte MD5 d'un texte (ASCII) : le cache d'images de GBIF range chaque photo sous l'empreinte de son adresse.
+  function md5(texte) {
+    const r = [7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 7, 12, 17, 22, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 5, 9, 14, 20, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 4, 11, 16, 23, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21, 6, 10, 15, 21];
+    const k = Array.from({ length: 64 }, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) >>> 0);
+    const oct = Array.from(unescape(encodeURIComponent(texte)), c => c.charCodeAt(0)), n = oct.length;
+    oct.push(128); while (oct.length % 64 !== 56) oct.push(0);
+    for (let i = 0; i < 8; i++) oct.push(i < 4 ? (n * 8 >>> (8 * i)) & 255 : 0);
+    let a0 = 0x67452301, b0 = 0xefcdab89, c0 = 0x98badcfe, d0 = 0x10325476;
+    for (let o = 0; o < oct.length; o += 64) {
+      const m = Array.from({ length: 16 }, (_, i) => oct[o + 4 * i] | oct[o + 4 * i + 1] << 8 | oct[o + 4 * i + 2] << 16 | oct[o + 4 * i + 3] << 24);
+      let a = a0, b = b0, c = c0, d = d0;
+      for (let i = 0; i < 64; i++) {
+        let f, g;
+        if (i < 16) { f = (b & c) | (~b & d); g = i; } else if (i < 32) { f = (d & b) | (~d & c); g = (5 * i + 1) % 16; } else if (i < 48) { f = b ^ c ^ d; g = (3 * i + 5) % 16; } else { f = c ^ (b | ~d); g = (7 * i) % 16; }
+        f = (f + a + k[i] + m[g]) >>> 0; a = d; d = c; c = b; b = (b + ((f << r[i]) | (f >>> (32 - r[i])))) >>> 0;
+      }
+      a0 = (a0 + a) >>> 0; b0 = (b0 + b) >>> 0; c0 = (c0 + c) >>> 0; d0 = (d0 + d) >>> 0;
+    }
+    return [a0, b0, c0, d0].map(v => Array.from({ length: 4 }, (_, i) => ((v >>> (8 * i)) & 255).toString(16).padStart(2, '0')).join('')).join('');
+  }
+  /* Photographies d'une espèce : observations iNaturalist validées (« research grade ») faites en France, dont la photo
+     est sous licence Creative Commons sans clause « pas de modification ». L'image passe par le cache de GBIF. */
+  const INAT = '50c9509d-22c7-4a22-a47d-8c48425ef4a7', memoPhotos = new Map();
+  const licence = u => { const m = /creativecommons\.org\/(publicdomain\/zero|licenses\/([a-z-]+))/.exec(u || ''); return !m ? null : m[2] ? (m[2].includes('nd') ? null : 'CC ' + m[2].toUpperCase()) : 'CC0'; };
+  async function photosEspece(cle) {
+    if (memoPhotos.has(cle)) return memoPhotos.get(cle);
+    const liste = [], auteurs = new Set();
+    try {
+      const j = await (await fetch(`https://api.gbif.org/v1/occurrence/search?taxonKey=${cle}&mediaType=StillImage&datasetKey=${INAT}&country=FR&limit=40`)).json();
+      for (const r of j.results || []) {
+        const md = (r.media || [])[0], lic = md && licence(md.license), auteur = md && (md.rightsHolder || md.creator); if (!md || !md.identifier || !lic || !auteur || auteurs.has(auteur)) continue;
+        auteurs.add(auteur);   // un auteur par photo : des prises de vue différentes
+        liste.push({ url: `https://api.gbif.org/v1/image/cache/300x/occurrence/${r.key}/media/${md5(md.identifier)}`, auteur, lic, lien: 'https://www.gbif.org/occurrence/' + r.key });
+        if (liste.length === 3) break;
+      }
+    } catch (e) { /* pas de photo : les silhouettes restent */ }
+    memoPhotos.set(cle, liste); return liste;
+  }
+  // Cercle de rayon r (km) autour d'un point, pour montrer la zone d'un site.
+  const cercle = (ll, r) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 49 }, (_, i) => { const a = i / 48 * 2 * Math.PI; return [ll.lng + r / (111.2 * Math.cos(ll.lat * Math.PI / 180)) * Math.sin(a), ll.lat + r / 111.2 * Math.cos(a)]; })] } });
+  const q6 = {
+    plein: () => ({ bloc: '.fiche', rangees: ['.esp'] }),
+    theme: 'Oiseaux', libelle: 'Où voir des oiseaux, et quand ?',
+    aide: 'Chaque point est un signalement publié en données ouvertes (base GBIF, qui rassemble eBird, iNaturalist et des suivis français), pour quatorze espèces d\'oiseaux d\'eau de l\'estran. Un point dit où se tenait l\'observateur, ou le lieu qu\'il a déclaré, pas où était l\'oiseau : les points se serrent autour des observatoires, des sentiers et de la Maison de la Baie. La carte ne répond donc pas à « où sont les oiseaux » mais à « où aller pour en voir » : un endroit où beaucoup de monde a noté beaucoup d\'espèces est un bon poste. Touche la carte : dans un cercle autour du point, elle donne la part de chaque espèce dans les signalements du mois choisi, toutes années confondues, et les mois où l\'on y signale le plus. Une part n\'est pas une chance de voir : elle compare les espèces entre elles, ce qui gomme en bonne partie le poids des observateurs, mais janvier reste gonflé par les comptages d\'hiver, et un mois sans signalement ne veut pas dire sans oiseau. Quand une espèce est choisie, trois photographies la montrent : elles viennent d\'observations iNaturalist validées, sous licence Creative Commons, choisies automatiquement, donc de qualité inégale ; leur auteur est cité. Les vignettes de la liste restent des silhouettes dessinées. Le fond bleu et sable est la marée du moment : les limicoles se nourrissent sur la vasière découverte et se replient en haut d\'estran à marée haute, d\'où le créneau d\'affût conseillé avant la pleine mer (règle d\'observateur, à adapter au site). Les contours sont la réserve naturelle nationale et les zones de protection spéciale des oiseaux (Natura 2000). Dans la réserve, rester sur les sentiers et à distance : un envol fait perdre aux oiseaux l\'énergie de leur hivernage.',
+    async ouvrir(app) {
+      const c = app.repondre(q6.libelle, `<div class="vignettes esp"><button data-k="tous" aria-pressed="${oiseau === 'tous'}">${TOUS_SVG}<span>Toutes</span></button>${OISEAUX.map(o => `<button data-k="${o[0]}" aria-pressed="${String(o[0]) === String(oiseau)}">${dessinOiseau(TRAITS[o[0]])}<span>${o[1]}</span></button>`).join('')}</div><div class="photos"></div><div class="fiche"></div>
+        <div class="ligne"><label>Mois</label><button class="annee" aria-pressed="${moisO === 0}" style="padding:4px 10px;font-size:12px">Toute l'année</button></div>
+        <div class="hist" style="display:flex;gap:2px;align-items:flex-end;height:64px;margin:6px 0 2px"></div>
+        <p class="etat"></p><div class="site"></div><p class="maree"></p><div class="legende"></div>`);
+      q6._c = c;
+      const m2 = map, vide = { type: 'FeatureCollection', features: [] };
+      // De loin, les observations voisines se regroupent en une pastille qui porte leur nombre ; elle se défait en zoomant.
+      m2.addSource('oiseaux', { type: 'geojson', data: vide, cluster: true, clusterRadius: 42, clusterMaxZoom: 13 });
+      m2.addLayer({ id: 'oiseaux-groupes', type: 'circle', source: 'oiseaux', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 50, 22, 200, 27], 'circle-color': '#f3ead2', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.94 } });
+      m2.addLayer({ id: 'oiseaux-nombre', type: 'symbol', source: 'oiseaux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#1a2e4a' } });
+      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 14, 6.5], 'circle-color': ['match', ['get', 'g'], 'o', '#2a6fdb', 'h', '#ffffff', '#f08a24'], 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.2, 'circle-opacity': 0.85 } });
+      // périmètres protégés, lus une fois pour toute la côte
+      if (!perimetres) {
+        const lire = async tn => { try { return await (await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${tn}&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=-3.15,48.45,-2.2,48.95,CRS:84&COUNT=30`)).json(); } catch (e) { return vide; } };
+        perimetres = { rnn: await lire('patrinat_rnn:rnn'), zps: await lire('patrinat_zps:zps') };
+      }
+      if (app.active !== q6) return;
+      m2.addSource('zps', { type: 'geojson', data: perimetres.zps }); m2.addSource('rnn', { type: 'geojson', data: perimetres.rnn });
+      m2.addLayer({ id: 'zps', type: 'line', source: 'zps', paint: { 'line-color': '#7a4fb5', 'line-width': 2, 'line-dasharray': [3, 2] } }, 'oiseaux');
+      m2.addLayer({ id: 'rnn', type: 'line', source: 'rnn', paint: { 'line-color': '#1f8a4c', 'line-width': 3 } }, 'oiseaux');
+      const visibilite = () => {
+        m2.setLayoutProperty('rnn', 'visibility', masquesO.has('rnn') ? 'none' : 'visible'); m2.setLayoutProperty('zps', 'visibility', masquesO.has('zps') ? 'none' : 'visible');
+        // Un groupe d'espèces masqué sort aussi des pastilles : on redonne à la carte les seules observations visibles.
+        if (q6.feats && m2.getSource('oiseaux')) m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: q6.feats.filter(f => !masquesO.has(f.properties.g)) });
+        if (m2.getLayer('mer')) m2.setLayoutProperty('mer', 'visibility', masquesO.has('mer') ? 'none' : 'visible');
+      };
+      app.legende(c, [{ cle: 'l', couleur: '#f08a24', texte: 'limicoles' }, { cle: 'o', couleur: '#2a6fdb', texte: 'oies et canards' }, { cle: 'h', couleur: '#ffffff', texte: 'aigrette' }, { cle: 'rnn', couleur: '#1f8a4c', texte: 'réserve naturelle' }, { cle: 'zps', couleur: '#7a4fb5', texte: 'zone de protection des oiseaux' }, { cle: 'mer', couleur: '#2c6aa8', texte: 'mer et vasière du moment' }], visibilite, masquesO);
+      let tour = 0;
+      const charger = async () => {
+        const moi = ++tour, b = app.emprise(0.05), cles = oiseau === 'tous' ? OISEAUX.map(o => o[0]) : [+oiseau];
+        const base = `${GBIF}&${cles.map(k => 'taxonKey=' + k).join('&')}&decimalLatitude=${b[1].toFixed(4)},${b[3].toFixed(4)}&decimalLongitude=${b[0].toFixed(4)},${b[2].toFixed(4)}`;
+        app.occupe(true, 'Lecture des observations…');
+        try {
+          // saisonnalité : nombre d'observations par mois, toutes années confondues, dans la vue
+          const f = await (await fetch(base + '&limit=0&facet=month&facetLimit=12')).json(); if (moi !== tour || app.active !== q6) return;
+          const parMois = new Array(13).fill(0); ((f.facets || [])[0] || { counts: [] }).counts.forEach(x => { parMois[+x.name] = x.count; });
+          const max = Math.max(1, ...parMois);
+          c.querySelector('.hist').innerHTML = MOIS.map((n, i) => `<button data-m="${i + 1}" aria-pressed="${moisO === i + 1}" title="${n} : ${parMois[i + 1]}" style="flex:1;padding:0;border-radius:3px;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%"><span style="display:block;background:${moisO === i + 1 ? '#b8963e' : '#4a90c2'};border-radius:2px 2px 0 0;height:${Math.round(46 * parMois[i + 1] / max) + 2}px"></span><small style="font-size:9px;color:${moisO === i + 1 ? '#b8963e' : '#9aa8bb'};font-weight:${moisO === i + 1 ? 700 : 400}">${n.charAt(0).toUpperCase()}</small></button>`).join('');
+          // observations du mois choisi (jusqu'à 900 points)
+          const feats = []; let total = 0;
+          for (let page = 0; page < 3; page++) {
+            const r = await (await fetch(base + (moisO ? '&month=' + moisO : '') + '&limit=300&offset=' + page * 300)).json(); if (moi !== tour || app.active !== q6) return;
+            total = r.count; for (const o of r.results) { const e = NOMO.get(o.speciesKey) || NOMO.get(o.taxonKey); feats.push({ type: 'Feature', properties: { nom: e ? e[1] : (o.species || 'Oiseau'), g: e ? e[2] : 'l', an: o.year || 0, mois: o.month || 0, jour: o.day || 0, nb: o.individualCount || 0, src: (o.datasetName || '').slice(0, 60) }, geometry: { type: 'Point', coordinates: [o.decimalLongitude, o.decimalLatitude] } }); }
+            if (r.endOfRecords) break;
+          }
+          m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: feats.filter(f => !masquesO.has(f.properties.g)) }); q6.feats = feats;
+          const quoi = oiseau === 'tous' ? 'des quatorze espèces' : 'de ' + NOMO.get(+oiseau)[1].toLowerCase();
+          c.querySelector('.etat').innerHTML = total ? `<span class="fort">${total}</span> observation${total > 1 ? 's' : ''} ${quoi} dans la vue ${moisO ? 'en ' + MOIS[moisO - 1] : 'sur l\'année'}${total > feats.length ? `, dont ${feats.length} affichées (zoome pour les voir toutes)` : ''}. Ce sont des lieux d'observation : touche la carte pour savoir quelles espèces on signale à cet endroit.` : `Aucune observation ${quoi} publiée dans la vue ${moisO ? 'en ' + MOIS[moisO - 1] : ''}. Essaie un autre mois dans le graphique.`;
+        } catch (e) { if (moi === tour) c.querySelector('.etat').textContent = 'La base d\'observations ne répond pas pour l\'instant.'; }
+        app.occupe(false);
+        // la marée du moment, dessous
+        try {
+          const s = await maree(); if (!s || moi !== tour || app.active !== q6) return;
+          const g = await estran(); if (moi !== tour || app.active !== q6) return;
+          const t0 = depart(), niv = niveau(s, t0), jr = extremes(s, t0 - 7 * 36e5, t0 + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
+          peindreMer(g, niv, bas, haut); visibilite();
+          const pm = extremes(s, t0, t0 + 13 * 36e5).find(e => e.pm), monte = niveau(s, t0 + 6e5) > niv;
+          c.querySelector('.maree').innerHTML = `${jour(t0)} ${hhmm(t0)} : mer à ${m(niv)}, elle ${monte ? 'monte' : 'descend'}.` + (pm ? ` Créneau d'affût conseillé : de <span class="fort">${hhmm(pm.t - 2.5 * 36e5)}</span> à <span class="fort">${hhmm(pm.t - 36e5)}</span>, avant la pleine mer de ${hhmm(pm.t)}, quand la mer montante rapproche les oiseaux du bord.` : '');
+        } catch (e) { /* la marée est un complément : les observations restent affichées */ }
+      };
+      const montrerPhotos = async () => {
+        const cible = c.querySelector('.photos'), cle = oiseau; c.querySelector('.fiche').innerHTML = cle === 'tous' ? '' : ficheOiseau(+cle);
+        if (cle === 'tous') { cible.innerHTML = ''; return; }
+        const ph = await photosEspece(+cle); if (oiseau !== cle || app.active !== q6) return;
+        cible.innerHTML = ph.length ? `<div style="display:flex;gap:6px;margin:8px 0 2px">${ph.map(x => `<a href="${x.lien}" target="_blank" rel="noopener" style="flex:1;min-width:0;color:inherit;text-decoration:none"><img src="${x.url}" alt="${app.propre(NOMO.get(+cle)[1])}" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;background:#16233a"><small style="display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${app.propre(x.auteur)} · ${x.lic}</small></a>`).join('')}</div><p class="petit2" style="margin:0">${app.propre(NOMO.get(+cle)[1])} : photos d'observations iNaturalist, via GBIF.</p>` : '';
+      };
+      c.querySelector('.esp').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; oiseau = b.dataset.k; c.querySelectorAll('.esp button').forEach(x => x.setAttribute('aria-pressed', x === b)); charger(); montrerPhotos(); if (q6.dernier) q6.site(app, q6.dernier); };
+      montrerPhotos();
+      const actif = c.querySelector('.esp button[aria-pressed="true"]'); if (actif) actif.scrollIntoView({ inline: 'center', block: 'nearest' });
+      c.querySelector('.hist').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; moisO = +b.dataset.m; c.querySelector('.annee').setAttribute('aria-pressed', 'false'); charger(); if (q6.dernier) q6.site(app, q6.dernier); };
+      c.querySelector('.annee').onclick = e => { moisO = moisO === 0 ? new Date().getMonth() + 1 : 0; e.target.setAttribute('aria-pressed', moisO === 0); charger(); if (q6.dernier) q6.site(app, q6.dernier); };
+      app.suivre(q6, charger); await charger();
+    },
+    toucher(app, ll) {
+      q6.dernier = ll;
+      // Un signalement touché : qui a été vu là, quand, et la fiche de l'espèce en trois lignes.
+      const pt = map.project(ll), f = map.getLayer('oiseaux') ? map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: ['oiseaux'] })[0] : null;
+      if (f) { const pr = f.properties, e = OISEAUX.find(o => o[1] === pr.nom), quand = pr.an ? `${pr.jour ? pr.jour + ' ' : ''}${pr.mois ? MOIS[pr.mois - 1] + ' ' : ''}${pr.an}` : ''; app.bulle(ll, (e ? ficheOiseau(e[0], true) : `<span class="fort">${app.propre(pr.nom)}</span>`) + `<small>Signalé ici${quand ? ' le ' + quand : ''}${pr.nb > 1 ? ', ' + pr.nb + ' oiseaux' : ''}.</small>`); }
+      else app.sansBulle();
+      q6.site(app, ll);
+    },
+    /* Fiche d'un site : dans un cercle autour du point touché, la part de chaque espèce dans les signalements du mois
+       choisi, toutes années confondues, et les mois où l'on y signale le plus. Deux requêtes à GBIF, sans rien télécharger
+       que des décomptes. Le rayon suit l'échelle (une cinquantaine de pixels, de quoi couvrir une pastille), entre 400 m et 3 km. */
+    async site(app, ll) {
+      const c = q6._c, cible = c.querySelector('.site'), moi = q6.tourSite = (q6.tourSite || 0) + 1;
+      const r = Math.max(0.4, Math.min(3, 40075 * Math.cos(ll.lat * Math.PI / 180) / (512 * Math.pow(2, map.getZoom())) * 48)), dLat = r / 111.2, dLon = dLat / Math.cos(ll.lat * Math.PI / 180);
+      const zone = { type: 'FeatureCollection', features: [cercle(ll, r)] };
+      if (map.getSource('oiseaux-site')) map.getSource('oiseaux-site').setData(zone);
+      else { map.addSource('oiseaux-site', { type: 'geojson', data: zone }); map.addLayer({ id: 'oiseaux-site', type: 'line', source: 'oiseaux-site', paint: { 'line-color': '#b8963e', 'line-width': 2.5, 'line-dasharray': [2, 1.5] } }); }
+      cible.innerHTML = '<p class="petit2">Lecture du site…</p>';
+      const base = `${GBIF}&${OISEAUX.map(o => 'taxonKey=' + o[0]).join('&')}&decimalLatitude=${(ll.lat - dLat).toFixed(4)},${(ll.lat + dLat).toFixed(4)}&decimalLongitude=${(ll.lng - dLon).toFixed(4)},${(ll.lng + dLon).toFixed(4)}&limit=0`;
+      try {
+        const [a, b] = await Promise.all([fetch(base + '&facet=speciesKey&facetLimit=30' + (moisO ? '&month=' + moisO : '')).then(x => x.json()), fetch(base + '&facet=month&facetLimit=12').then(x => x.json())]);
+        if (moi !== q6.tourSite || app.active !== q6) return;
+        const total = a.count || 0, quand = moisO ? 'en ' + MOIS[moisO - 1] : 'sur l\'année', rayon = r < 1 ? Math.round(r * 100) * 10 + ' m' : r.toFixed(1).replace('.', ',') + ' km';
+        const parMois = ((b.facets || [])[0] || { counts: [] }).counts.map(x => [+x.name, x.count]).sort((x, y) => y[1] - x[1]);
+        const meilleurs = parMois.slice(0, 3).filter(x => x[1] > 0).map(x => MOIS[x[0] - 1]);
+        if (total < 5) {
+          cible.innerHTML = `<p style="margin:6px 0 2px"><span class="fort">Dans ${rayon} autour du point</span>, ${quand} : ${total ? 'seulement ' + total + ' signalement' + (total > 1 ? 's' : '') : 'aucun signalement'} des quatorze espèces. Trop peu pour en tirer quelque chose.${meilleurs.length ? ` On y signale surtout en ${meilleurs.join(', ')}.` : ' Essaie une pastille, là où les observateurs se tiennent.'}</p>`;
+          return;
+        }
+        const esp = ((a.facets || [])[0] || { counts: [] }).counts.map(x => [NOMO.get(+x.name), x.count]).filter(x => x[0]).sort((x, y) => y[1] - x[1]);
+        const max = esp.length ? esp[0][1] : 1, teinte = { o: '#2a6fdb', l: '#f08a24', h: '#ffffff' };
+        cible.innerHTML = `<p style="margin:6px 0 4px"><span class="fort">Dans ${rayon} autour du point</span>, ${quand}, toutes années confondues : <span class="fort">${total} signalements</span> de ${esp.length} des quatorze espèces. Part de chacune :</p>
+          <div style="display:grid;grid-template-columns:auto 1fr auto;gap:3px 8px;align-items:center;font-size:12.5px">${esp.slice(0, 8).map(x => `<span${String(x[0][0]) === String(oiseau) ? ' class="fort"' : ''}>${app.propre(x[0][1])}</span><span style="height:8px;border-radius:4px;background:rgba(255,255,255,0.08)"><i style="display:block;height:8px;border-radius:4px;width:${Math.max(3, Math.round(100 * x[1] / max))}%;background:${teinte[x[0][2]]}"></i></span><span style="color:var(--muted)">${Math.round(100 * x[1] / total)} %</span>`).join('')}</div>
+          <p class="petit2" style="margin:5px 0 0">${meilleurs.length ? `Ici, on signale le plus en ${meilleurs.join(', ')}. ` : ''}Une part compare les espèces entre elles : ce n'est pas une chance de les voir.</p>`;
+      } catch (e) { if (moi === q6.tourSite) cible.innerHTML = '<p class="petit2">Le site n\'a pas pu être lu (la base d\'observations ne répond pas).</p>'; }
+    },
+    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
+  };
+    [q1, q3, q4, q2].forEach(q => famille('Mer', q));
+    app.question(q6);
+  })();
+
+  // ====================== Les champignons ======================
+  await (async function () {
+
+  /* Règles par champignon. arbres : poids de chaque type de peuplement (0 à 1). alt : plage d'altitude habituelle.
+     temp : plage de température moyenne de l'air favorable. mois : saison. pluie : cumul utile sur 14 jours (mm). frais : préfère les versants frais. */
+  /* Les champignons du pays de Saint-Brieuc : bois de feuillus mêlés (chênes, châtaigniers, hêtres) sur sol acide,
+     plantations de résineux (épicéa de Sitka, douglas, pins) et landes. Le relief ne dépasse pas 340 m : l'altitude
+     ne trie presque rien ici, c'est le type de bois, la fraîcheur du versant et la pluie qui comptent. */
+  const CHAMPIGNONS = {
+    cepe: { gbif: 5954958, nom: 'Cèpe de Bordeaux', mois: [8, 9, 10, 11], alt: [0, 400], temp: [9, 18], pluie: 30, frais: 0.3,
+      arbres: { chene: 1, hetre: 1, feuillus: 0.9, mixte_f: 0.9, mixte_c: 0.8, sapin: 0.7, coniferes: 0.6, pin: 0.6 }, mot: 'Chênes, châtaigniers, hêtres, mais aussi épicéas : lisières, talus, bords de chemin ; pousse une dizaine de jours après une bonne pluie, tant que le sol reste doux.' },
+    bai: { gbif: 7832732, nom: 'Bolet bai', mois: [9, 10, 11], alt: [0, 400], temp: [7, 16], pluie: 30, frais: 0.4,
+      arbres: { sapin: 1, coniferes: 1, pin: 0.9, mixte_c: 0.9, mixte_f: 0.6, chene: 0.4, feuillus: 0.4, hetre: 0.4 }, mot: 'Le bolet des plantations de résineux, sur sol acide : chapeau brun châtaigne, pores qui bleuissent au toucher. Abondant en automne quand le cèpe se fait rare.' },
+    girolle: { gbif: 5249504, nom: 'Girolle', mois: [6, 7, 8, 9, 10, 11], alt: [0, 400], temp: [11, 20], pluie: 30, frais: 0.5,
+      arbres: { chene: 1, hetre: 1, feuillus: 0.9, mixte_f: 0.9, mixte_c: 0.7, sapin: 0.6, coniferes: 0.5, pin: 0.6 }, mot: 'Talus moussus, bois de chênes et de châtaigniers, sur sol acide et frais ; revient aux mêmes endroits d\'une année à l\'autre.' },
+    mouton: { gbif: 2554716, nom: 'Pied-de-mouton', mois: [9, 10, 11, 12], alt: [0, 400], temp: [4, 14], pluie: 25, frais: 0.6,
+      arbres: { hetre: 1, chene: 0.9, feuillus: 0.8, mixte_f: 0.8, mixte_c: 0.7, sapin: 0.6, pin: 0.5, coniferes: 0.5 }, mot: 'Feuillus et conifères mêlés, en lignes ou en ronds ; tardif, il tient jusqu\'aux premières gelées.' },
+    trompette: { gbif: 2554662, nom: 'Trompette de la mort', mois: [9, 10, 11, 12], alt: [0, 400], temp: [5, 15], pluie: 40, frais: 0.7,
+      arbres: { hetre: 1, chene: 0.9, feuillus: 0.8, mixte_f: 0.7, mixte_c: 0.3 }, mot: 'Hêtraies et chênaies humides, en troupes dans les feuilles mortes, souvent dans les creux et les bas de pente.' },
+    tube: { gbif: 2554536, nom: 'Chanterelle en tube', mois: [10, 11, 12, 1], alt: [0, 400], temp: [2, 12], pluie: 30, frais: 0.7,
+      arbres: { sapin: 1, coniferes: 1, mixte_c: 1, pin: 0.8, mixte_f: 0.6, hetre: 0.4, feuillus: 0.3 }, mot: 'Sous épicéas et pins, dans la mousse et le bois pourri, par centaines ; le champignon de fin de saison.' },
+    piedbleu: { gbif: 5242048, nom: 'Pied bleu', mois: [10, 11, 12, 1], alt: [0, 400], temp: [2, 12], pluie: 25, frais: 0.3,
+      arbres: { feuillus: 1, mixte_f: 1, chene: 0.9, hetre: 0.9, mixte_c: 0.8, sapin: 0.7, coniferes: 0.7, pin: 0.6 }, mot: 'Dans les litières épaisses de feuilles ou d\'aiguilles, en ronds, tard en saison et jusqu\'en hiver ; lames et pied lilas. À bien cuire.' },
+    coulemelle: { gbif: 8914748, nom: 'Coulemelle', mois: [8, 9, 10, 11], alt: [0, 400], temp: [9, 19], pluie: 25, frais: 0.1,
+      arbres: { ouvert: 1, feuillus: 0.6, chene: 0.6, mixte_f: 0.5, pin: 0.5, coniferes: 0.4, mixte_c: 0.4 }, mot: 'Lépiote élevée : landes, lisières, prés et bords de chemin, en pleine lumière ; grande, avec un anneau qui coulisse sur le pied. Les petites lépiotes sont dangereuses : ne garder que les grandes.' }
+  };
+  // Vignettes : un dessin simple par espèce, qui en rappelle la silhouette et la couleur (ce n'est pas un guide d'identification).
+  const V = (corps) => `<svg viewBox="0 0 40 40" aria-hidden="true">${corps}</svg>`;
+  const DESSINS = {
+    cepe: V('<rect x="15" y="19" width="10" height="16" rx="5" fill="#f1e6cf"/><path d="M5 21a15 13 0 0 1 30 0z" fill="#8a5a2b"/>'),
+    girolle: V('<path d="M17 36l3-16 3 16z" fill="#f2b632"/><path d="M6 14c6-5 22-5 28 0-3 8-9 11-14 11S9 22 6 14z" fill="#f6c443"/><path d="M12 16l6 8M20 15v10M28 16l-6 8" stroke="#d99a1e" stroke-width="1.2"/>'),
+    trompette: V('<path d="M17 36c0-10-8-16-11-24 6-4 22-4 28 0-3 8-11 14-11 24z" fill="#3b3a3f"/><ellipse cx="20" cy="12" rx="14" ry="4" fill="#57555c"/>'),
+    mouton: V('<rect x="16" y="20" width="8" height="15" rx="4" fill="#f4ead8"/><path d="M5 20a15 11 0 0 1 30 0z" fill="#ecd9b0"/><path d="M9 20v4M13 20v5M17 20v4M23 20v4M27 20v5M31 20v4" stroke="#cdb685" stroke-width="1.6" stroke-linecap="round"/>'),
+    tube: V('<path d="M19 36c0-7-1-12 1-17 2 5 1 10 1 17z" fill="#e0a92c"/><path d="M8 15c5-5 19-5 24 0-3 6-8 8-12 8s-9-2-12-8z" fill="#7a5a34"/><ellipse cx="20" cy="15" rx="4" ry="1.6" fill="#5e4326"/>'),
+    lactaire: V('<rect x="16" y="20" width="8" height="15" rx="4" fill="#f0b07a"/><path d="M5 20a15 9 0 0 1 30 0z" fill="#e8823a"/><path d="M9 19a11 6 0 0 1 22 0M13 18a7 4 0 0 1 14 0" fill="none" stroke="#c9632a" stroke-width="1.3"/>'),
+    petitgris: V('<rect x="17" y="20" width="6" height="15" rx="3" fill="#ece8e1"/><path d="M6 21a14 11 0 0 1 28 0z" fill="#6f6e6c"/><path d="M12 20a8 7 0 0 1 16 0" fill="none" stroke="#4d4c4a" stroke-width="1.2"/>'),
+    coulemelle: V('<rect x="18.5" y="14" width="3" height="22" rx="1.5" fill="#e9dcc3"/><rect x="16" y="20" width="8" height="2.4" rx="1.2" fill="#b89b72"/><path d="M4 15a16 8 0 0 1 32 0z" fill="#e2cfa8"/><circle cx="20" cy="9" r="2.6" fill="#8a6a43"/><circle cx="12" cy="12" r="1.2" fill="#8a6a43"/><circle cx="28" cy="12" r="1.2" fill="#8a6a43"/><circle cx="16" cy="10" r="1" fill="#8a6a43"/><circle cx="24.5" cy="10" r="1" fill="#8a6a43"/>'),
+    cepenoir: V('<rect x="14" y="19" width="12" height="16" rx="6" fill="#d9c7a3"/><path d="M5 21a15 13 0 0 1 30 0z" fill="#3b2a1e"/>'),
+    bai: V('<rect x="15" y="19" width="10" height="16" rx="5" fill="#d8b98a"/><path d="M5 21a15 12 0 0 1 30 0z" fill="#6b3a1f"/><path d="M8 21h24" stroke="#c9d06a" stroke-width="2"/>'),
+    piedbleu: V('<rect x="16" y="19" width="8" height="16" rx="4" fill="#a99ad6"/><path d="M5 20a15 10 0 0 1 30 0z" fill="#8a78b8"/><path d="M11 20v3M16 20v4M20 20v4M24 20v4M29 20v3" stroke="#6b5a9a" stroke-width="1.2"/>'),
+    sanguin: V('<rect x="16" y="20" width="8" height="15" rx="4" fill="#e2a37c"/><path d="M5 20a15 9 0 0 1 30 0z" fill="#c9653f"/><path d="M9 19a11 6 0 0 1 22 0M13 18a7 4 0 0 1 14 0" fill="none" stroke="#8e2f2a" stroke-width="1.3"/><circle cx="26" cy="27" r="1.6" fill="#8e1f2a"/>'),
+    morille: V('<rect x="16" y="24" width="8" height="12" rx="4" fill="#f1e6cf"/><path d="M20 4c7 0 10 9 9 16-1 5-17 5-18 0C10 13 13 4 20 4z" fill="#9a7a4a"/><path d="M16 9l3 3-3 3 3 3M22 8l3 3-3 3 3 3-2 3M19 12l3 3-3 3" fill="none" stroke="#5f4826" stroke-width="1.3"/>')
+  };
+  const LIB = { feuillus: 'feuillus', hetre: 'hêtre', chene: 'chêne', mixte_f: 'feuillus et conifères', mixte_c: 'conifères et feuillus', sapin: 'sapin ou épicéa', coniferes: 'conifères', pin: 'pin', ouvert: 'lande ou pelouse' };
+  const TEINTE = { feuillus: '#7fb069', hetre: '#a7c957', chene: '#c2603f', mixte_f: '#5fa8a0', mixte_c: '#3d8b8b', sapin: '#2f6690', coniferes: '#3a7ca5', pin: '#c9a227', ouvert: '#8d7b68' };
+  const CODES = Object.keys(LIB);
+
+  /* Forêts : de Binic à Erquy et jusqu'à la forêt de Lorge, elles sont fournies avec la page (affichage immédiat) ; plus loin,
+     les peuplements de la vue sont lus auprès de l'IGN. */
+  const foretLocale = await (await fetch('foret.geojson')).json(); let foret = foretLocale;
+  /* l'emprise des forêts fournies avec la page (relais/baie.py) */ const SEMNOZ = [-3.05, 48.27, -2.42, 48.70]; let cleForet = 'semnoz';
+  const groupe = pr => { const e = pr.essence || '', t = pr.tfv || ''; return /feuillus prépondérants/.test(t) ? 'mixte_f' : /conifères prépondérants/.test(t) ? 'mixte_c' : e === 'Hêtre' ? 'hetre' : /^Chênes décidus/.test(e) ? 'chene' : e === 'Sapin, épicéa' ? 'sapin' : /^Pin/.test(e) ? 'pin' : e === 'Mixte' ? 'mixte_f' : /Conifères|Mélèze|Douglas/.test(e) ? 'coniferes' : /NC|NR/.test(e) || !e ? 'ouvert' : 'feuillus'; };
+  async function foretDeLaVue() {
+    const b = app.emprise(0.05), ct = map.getCenter(), M = 0.04;
+    // Tant que le centre de la vue reste dans le secteur fourni avec la page, on s'en sert : la lecture à la volée
+    // rapporte des dizaines de mégaoctets de contours détaillés, et c'est elle qui faisait attendre.
+    if (ct.lng >= SEMNOZ[0] + M && ct.lat >= SEMNOZ[1] + M && ct.lng <= SEMNOZ[2] - M && ct.lat <= SEMNOZ[3] - M) {
+      if (cleForet !== 'semnoz') { foret = foretLocale; cleForet = 'semnoz'; map.getSource('foret').setData(foret); memo.cle = null; }
+      return;
+    }
+    const cle = b.map(v => v.toFixed(2)).join(); if (cle === cleForet) return;
+    if (map.getZoom() < 11) return;   // trop large : on garde ce qui est chargé
+    app.occupe(true, 'Lecture des forêts…');
+    try {
+      const r = await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=LANDCOVER.FORESTINVENTORY.V2:formation_vegetale&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=${b.join(',')},CRS:84&COUNT=4000&PROPERTYNAME=essence,tfv,geom`);
+      const j = await r.json(); j.features.forEach(f => { f.properties = { g: groupe(f.properties), t: f.properties.tfv }; });
+      foret = j; cleForet = cle; map.getSource('foret').setData(foret); memo.cle = null;
+    } catch (e) { /* on garde les forêts déjà chargées */ }
+    app.occupe(false);
+  }
+  map.addSource('foret', { type: 'geojson', data: foret });
+  map.addLayer({ id: 'foret', type: 'fill', source: 'foret', layout: { visibility: 'none' }, paint: { 'fill-color': ['match', ['get', 'g'], ...CODES.flatMap(c => [c, TEINTE[c]]), '#888'], 'fill-opacity': 0.55 } }, 'analyses');
+
+  // ---------- Météo des 14 derniers jours, ramenée à l'altitude ----------
+  const REF = { lat: 48.5, lon: -2.8, alt: 100 };
+  let passe = null, clePasse = null;
+  async function meteoPassee() {
+    // météo du secteur regardé (au dixième de degré), ramenée à 100 m
+    const ct = map.getCenter(), cle = ct.lat.toFixed(1) + ',' + ct.lng.toFixed(1);
+    if (passe && cle === clePasse) return passe;
+    REF.lat = +ct.lat.toFixed(1); REF.lon = +ct.lng.toFixed(1); clePasse = cle; passe = null;
+    const j = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${REF.lat}&longitude=${REF.lon}&elevation=${REF.alt}&timezone=Europe%2FParis&past_days=14&forecast_days=1&daily=precipitation_sum,temperature_2m_mean,temperature_2m_min`);
+    passe = resumer(j, REF.alt);
+    return passe;
+  }
+  function resumer(j, alt) {
+    if (!j || !j.daily) return null;
+    const d = j.daily, n = d.time.length, som = (a, i0, i1) => a.slice(i0, i1).reduce((s, v) => s + (v || 0), 0);
+    return { d, alt, pluie14: som(d.precipitation_sum, 0, n), pluie5: som(d.precipitation_sum, n - 5, n), pluieAv: som(d.precipitation_sum, Math.max(0, n - 14), n - 4),
+      t7: som(d.temperature_2m_mean, n - 7, n) / 7, tmin3: Math.min(...d.temperature_2m_min.slice(n - 3).filter(v => v != null)) };
+  }
+  // Météo d'un point touché : la maille du modèle qui contient ce point, à l'altitude que le modèle lui donne.
+  async function meteoAuPoint(ll) {
+    const j = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${ll.lat.toFixed(3)}&longitude=${ll.lng.toFixed(3)}&timezone=Europe%2FParis&past_days=14&forecast_days=1&daily=precipitation_sum,temperature_2m_mean,temperature_2m_min`);
+    return resumer(j, j && j.elevation != null ? Math.round(j.elevation) : null);
+  }
+  const tempA = (p, alt) => p.t7 - 6.5 * (alt - REF.alt) / 1000;   // gradient moyen de 6,5 °C par 1 000 m
+
+  // ---------- Grille : altitude, pente, exposition et type de forêt par maille ----------
+  const memo = {};
+  async function terrain() {
+    await foretDeLaVue();
+    const b = app.emprise(0), cle = b.map(v => v.toFixed(4)).join();
+    if (memo.cle === cle) return memo;
+    app.occupe(true, 'Lecture du relief…'); const g = await app.grille(b, 420); const a = app.pentes(g);
+    // Les polygones de forêt sont dessinés dans une image aux dimensions de la grille : un code de couleur par type.
+    const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; const ctx = c.getContext('2d', { willReadFrequently: true });
+    const X = lon => (app.versMerc(lon, 0)[0] - g.x0) / (g.x1 - g.x0) * g.w, Y = lat => (g.y1 - app.versMerc(0, lat)[1]) / (g.y1 - g.y0) * g.h;
+    for (const f of foret.features) {
+      ctx.fillStyle = `rgb(${(CODES.indexOf(f.properties.g) + 1) * 20},0,0)`; ctx.beginPath();
+      for (const poly of (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)) for (const an of poly) { an.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); }
+      ctx.fill('evenodd');
+    }
+    const px = ctx.getImageData(0, 0, g.w, g.h).data, type = new Uint8Array(g.w * g.h);
+    for (let k = 0; k < type.length; k++) type[k] = Math.round(px[4 * k] / 20);
+    // Position dans le relief : un point plus bas que ses alentours (creux, bas de pente) garde mieux l'humidité.
+    const creux = new Float32Array(g.w * g.h), D = Math.max(3, Math.round(60 / g.pas));
+    for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+      const k = j * g.w + i, z = g.z[k]; let som = 0, n = 0;
+      for (const [di, dj] of [[D, 0], [-D, 0], [0, D], [0, -D]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.w || jj >= g.h) continue; const v = g.z[jj * g.w + ii]; if (v === v) { som += v; n++; } }
+      creux[k] = (z === z && n) ? Math.max(0, Math.min(1, 0.5 + (som / n - z) / 30)) : 0.5;
+    }
+    Object.assign(memo, { cle, g, a, type, creux }); app.occupe(false); return memo;
+  }
+
+  // ---------- 1. Où chercher tel champignon ----------
+  let choisi = 'cepe', obsActif = false, sentActif = false;
+  const seuils = {}, obs = { cle: '', liste: null };
+  const masquesNotes = new Set(), masquesForet = new Set();   // niveaux masqués, gardés d'une ouverture à l'autre
+  const q1 = {
+    theme: 'Champignons', libelle: 'Où chercher ?',
+    aide: 'Les classes sont relatives à chaque espèce : le « meilleur » est le dixième le plus favorable de la forêt regardée en vue d\'ensemble, avec un plancher qui évite d\'annoncer un meilleur quand rien n\'est vraiment favorable. C\'est un potentiel d\'habitat, pas une garantie de cueillette. Les observations viennent de la base ouverte GBIF (iNaturalist, inventaires) : peu nombreuses, concentrées près des chemins, et les bons coins sont rarement partagés. Les sentiers sont ceux de la BD TOPO de l\'IGN. Pour le champignon choisi, chaque maille reçoit une note : le type de forêt qui lui convient, multiplié par l\'altitude où la température de la semaine lui va, et par la fraîcheur du versant (nord et est favorisés, davantage par temps sec). Les préférences de chaque espèce sont des règles de cueilleur simplifiées, pas des mesures : la carte désigne des secteurs plausibles, pas des coins sûrs. Les dessins rappellent une silhouette, ils ne servent pas à identifier un champignon.',
+    async ouvrir(app) {
+      const c = app.repondre(q1.libelle, `<div class="vignettes esp">${Object.entries(CHAMPIGNONS).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === choisi}">${DESSINS[k]}<span>${v.nom}</span></button>`).join('')}</div>
+        <p class="mot"></p><p class="etat"></p>
+        <div class="legende"></div>
+        <div class="puces" style="margin-top:6px"><button class="bobs" aria-pressed="false" title="Les trouvailles publiées de cette espèce (base GBIF) : des points datés sur la carte">Trouvailles signalées</button><button class="bsent" aria-pressed="false" title="Les sentiers, et en turquoise ceux qui longent une zone « meilleur »">Sentiers</button></div>
+        <p class="obs petit2"></p><p class="sent petit2"></p>
+        <p class="petit">Note de chaque maille : type de forêt × altitude où la température de la semaine convient × fraîcheur du versant × creux du relief. Les classes sont relatives à l'espèce : « le meilleur » est le dixième le plus favorable de la forêt regardée, « très bon » les deux dixièmes suivants. C'est un potentiel d'habitat, pas une garantie de cueillette. Touche les niveaux de la légende pour n'en garder qu'un : il ressort alors en teinte vive.</p>`);
+      /* Classes relatives : chaque espèce est classée par rapport à elle-même. Le « meilleur » est le dixième le plus
+         favorable de la forêt regardée, le « très bon » les deux dixièmes suivants. Un plancher absolu évite d'annoncer un
+         « meilleur » quand rien n'est vraiment favorable. Les seuils sont pris sur une vue d'ensemble et gardés en zoomant. */
+      const COUL = { p: [59, 47, 99, 150], b: [181, 68, 110, 195], t: [244, 162, 97, 220], m: [255, 243, 176, 238] };
+      const VIF = { p: [124, 92, 214, 255], b: [222, 52, 118, 255], t: [255, 140, 36, 255], m: [255, 226, 64, 255] };
+      const classe = v => { const S = seuils[choisi]; return v < 0.05 || !S ? null : v >= S.m ? 'm' : v >= S.t ? 't' : v >= S.b ? 'b' : 'p'; };
+      const peindreNotes = (eclat) => {
+        const g = memo.g, notes = memo.notes; if (!g || !notes || app.active !== q1) return;
+        const visibles = ['p', 'b', 't', 'm'].filter(k => !masques.has(k)), seul = visibles.length === 1 ? visibles[0] : null, w = g.w, h = g.h;
+        const cl = new Array(w * h); for (let k = 0; k < cl.length; k++) cl[k] = classe(notes[k]);
+        memo.classes = cl;
+        app.poser('note', g, app.peindre(g, k => {
+          const c0 = cl[k];
+          if (!seul) return c0 && !masques.has(c0) ? COUL[c0] : null;
+          // Une seule classe gardée : teinte vive et pleine, contour sombre, fond de carte assombri autour.
+          if (c0 !== seul) return [12, 18, 30, 125];
+          const i = k % w, j = (k - i) / w;
+          if ((i > 0 && cl[k - 1] !== seul) || (i < w - 1 && cl[k + 1] !== seul) || (j > 0 && cl[k - w] !== seul) || (j < h - 1 && cl[k + w] !== seul)) return [22, 16, 28, 255];
+          return VIF[seul];
+        }));
+        // Repères sur les petites zones, qui disparaissent en vue large : un anneau au centre de chaque pavé peu rempli.
+        const fc = { type: 'FeatureCollection', features: [] };
+        if (seul) {
+          const B = 28, nbx = Math.ceil(w / B), nby = Math.ceil(h / B), cpt = new Int32Array(nbx * nby), sx = new Float64Array(nbx * nby), sy = new Float64Array(nbx * nby);
+          for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (cl[j * w + i] === seul) { const b = Math.floor(j / B) * nbx + Math.floor(i / B); cpt[b]++; sx[b] += i; sy[b] += j; }
+          const petit = B * B * 0.04;
+          for (let bj = 0; bj < nby && fc.features.length < 30; bj++) for (let bi = 0; bi < nbx; bi++) {
+            const b = bj * nbx + bi; if (!cpt[b] || cpt[b] >= petit) continue;
+            let seule = true; for (let dj = -1; dj <= 1 && seule; dj++) for (let di = -1; di <= 1; di++) { if (!di && !dj) continue; const ii = bi + di, jj = bj + dj; if (ii >= 0 && jj >= 0 && ii < nbx && jj < nby && cpt[jj * nbx + ii] >= petit) { seule = false; break; } }
+            if (seule) fc.features.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: app.versGeo(g.x0 + (sx[b] / cpt[b] + 0.5) / w * (g.x1 - g.x0), g.y1 - (sy[b] / cpt[b] + 0.5) / h * (g.y1 - g.y0)) } });
+          }
+        }
+        if (map.getSource('reperes')) map.getSource('reperes').setData(fc);
+        else { map.addSource('reperes', { type: 'geojson', data: fc }); map.addLayer({ id: 'reperes', type: 'circle', source: 'reperes', maxzoom: 13.6, paint: { 'circle-radius': 9, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2.5 } }); }
+        // Un bref éclat au moment où l'on change le filtre, sans clignotement ensuite.
+        if (eclat && map.getLayer('note')) { map.setPaintProperty('note', 'raster-opacity-transition', { duration: 0 }); map.setPaintProperty('note', 'raster-opacity', 0.25); setTimeout(() => { if (map.getLayer('note')) { map.setPaintProperty('note', 'raster-opacity-transition', { duration: 550 }); map.setPaintProperty('note', 'raster-opacity', 1); } }, 70); }
+        if (obsActif) verifier();
+      };
+      const masques = app.legende(c, [{ cle: 'p', couleur: '#3b2f63', texte: 'possible' }, { cle: 'b', couleur: '#b5446e', texte: 'bon' }, { cle: 't', couleur: '#f4a261', texte: 'très bon' }, { cle: 'm', couleur: '#fff3b0', texte: 'le meilleur' }], () => peindreNotes(true), masquesNotes);
+      // Observations réelles (GBIF) : des points datés, et un contrôle du modèle.
+      const verifier = () => {
+        const cible = c.querySelector('.obs'), g = memo.g, cl = memo.classes; if (!cible || !g || !cl) return;
+        if (!obs.liste) { cible.textContent = 'Lecture des observations…'; return; }
+        const nf = (obs.floues || []).length, reste = obs.total - obs.liste.length - nf;
+        const flou = (nf ? ` ; ${nf} autre${nf > 1 ? 's' : ''} en cercle pâle, placée${nf > 1 ? 's' : ''} à plusieurs kilomètres près (souvent floutées exprès)` : '') + (reste > 0 ? ` ; ${reste} trop imprécise${reste > 1 ? 's' : ''} pour être montrée${reste > 1 ? 's' : ''}` : '');
+        if (!obs.liste.length) { cible.innerHTML = nf ? `Aucune trouvaille localisée précisément dans cette vue${flou}.` : obs.autour ? `<span class="fort">Aucune trouvaille publiée dans cette vue.</span> Il y en a ${obs.autour} aux alentours : dézoome pour les voir. Peu de gens publient leurs coins.` : 'Aucune trouvaille publiée de cette espèce ici ni aux alentours. Peu de gens publient leurs coins : cela ne dit rien de sa présence.'; return; }
+        let dans = 0, haut = 0, surf = 0, surfHaut = 0;
+        for (const o of obs.liste) { const k = app.indice(g, o.lon, o.lat); if (k < 0) continue; dans++; if (cl[k] === 'm' || cl[k] === 't') haut++; }
+        for (let k = 0; k < cl.length; k++) if (cl[k]) { surf++; if (cl[k] === 'm' || cl[k] === 't') surfHaut++; }
+        cible.innerHTML = `<span class="fort">${obs.liste.length} trouvaille${obs.liste.length > 1 ? 's' : ''}</span> localisée${obs.liste.length > 1 ? 's' : ''} précisément dans cette vue (points blancs cerclés)${flou}${dans ? ` : ${haut} sur ${dans} tombent en « meilleur » ou « très bon », des classes qui couvrent ${surf ? Math.round(100 * surfHaut / surf) : 0} % de la forêt notée` : ''}. Peu de points, souvent pris au bord des chemins : c'est un indice, pas une preuve.`;
+      };
+      const chargerObs = async () => {
+        if (!obsActif) { app.retirer('obs-nombre', 'obs-groupes', 'obs-mois', 'obs'); c.querySelector('.obs').textContent = ''; return; }
+        const b = app.emprise(0.1), cle = choisi + b.map(v => v.toFixed(2)).join();
+        if (obs.cle !== cle) {
+          obs.cle = cle; obs.liste = null; verifier();
+          try {
+            const r = await fetch(`https://api.gbif.org/v1/occurrence/search?hasCoordinate=true&hasGeospatialIssue=false&limit=300&taxonKey=${CHAMPIGNONS[choisi].gbif}&decimalLatitude=${b[1].toFixed(3)},${b[3].toFixed(3)}&decimalLongitude=${b[0].toFixed(3)},${b[2].toFixed(3)}`);
+            const j = await r.json(); if (obs.cle !== cle) return;
+            obs.total = j.count || 0; const lire = o => ({ lon: o.decimalLongitude, lat: o.decimalLatitude, mois: o.month, an: o.year, flou: o.coordinateUncertaintyInMeters > 1000 ? Math.round(o.coordinateUncertaintyInMeters / 1000) : 0 });
+            obs.liste = (j.results || []).filter(o => !(o.coordinateUncertaintyInMeters > 1000)).map(lire);
+            // Les trouvailles localisées à plus d'un kilomètre près (souvent floutées exprès) : montrées à part, en cercles pâles, jusqu'à 10 km de flou.
+            obs.floues = (j.results || []).filter(o => o.coordinateUncertaintyInMeters > 1000 && o.coordinateUncertaintyInMeters <= 10000).map(lire);
+            // Rien dans la vue : y en a-t-il aux alentours (une vue sept fois plus large) ?
+            obs.autour = 0;
+            if (!obs.liste.length && !obs.floues.length) { try { const g = app.emprise(3), a = await (await fetch(`https://api.gbif.org/v1/occurrence/search?hasCoordinate=true&hasGeospatialIssue=false&limit=0&taxonKey=${CHAMPIGNONS[choisi].gbif}&decimalLatitude=${g[1].toFixed(3)},${g[3].toFixed(3)}&decimalLongitude=${g[0].toFixed(3)},${g[2].toFixed(3)}`)).json(); if (obs.cle !== cle) return; obs.autour = a.count || 0; } catch (e) { obs.autour = 0; } }
+          } catch (e) { obs.liste = null; obs.cle = ''; c.querySelector('.obs').textContent = 'Les observations n\'ont pas pu être lues (la base GBIF ne répond pas).'; return; }
+        }
+        if (app.active !== q1 || !obsActif) return;
+        // En plein écran, le texte du panneau ne se voit pas : un mot bref dit ce que la carte vient de poser (ou de ne pas trouver).
+        if (obs.dit !== obs.cle) { obs.dit = obs.cle; const n = obs.liste.length, nf = (obs.floues || []).length; app.occupe(true, n || nf ? `${n + nf} trouvaille${n + nf > 1 ? 's' : ''} dans cette vue${nf ? ` (${nf} à plusieurs km près)` : ''}` : obs.autour ? `Aucune trouvaille ici, ${obs.autour} aux alentours : dézoome` : 'Aucune trouvaille publiée ici'); setTimeout(() => app.occupe(false), 2600); }
+        const MOIS = ['', 'janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+        const fc = { type: 'FeatureCollection', features: obs.liste.concat(obs.floues || []).map(o => ({ type: 'Feature', properties: { flou: o.flou ? 1 : 0, t: (MOIS[o.mois] || '') + (o.an ? ' ' + o.an : '') + (o.flou ? ` · à ${o.flou} km près` : '') }, geometry: { type: 'Point', coordinates: [o.lon, o.lat] } })) };
+        if (map.getSource('obs')) map.getSource('obs').setData(fc);
+        // De loin, les trouvailles voisines se regroupent en une pastille qui porte leur nombre.
+        else { map.addSource('obs', { type: 'geojson', data: fc, cluster: true, clusterRadius: 34, clusterMaxZoom: 10 }); }
+        if (!map.getLayer('obs')) {
+          // Précise : un point blanc bien cerclé, qui ressort sur toutes les teintes de la carte. Floue : un grand cercle pâle.
+          map.addLayer({ id: 'obs-groupes', type: 'circle', source: 'obs', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 12, 5, 15, 20, 19], 'circle-color': '#ffffff', 'circle-stroke-color': '#10192a', 'circle-stroke-width': 2.5 } });
+          map.addLayer({ id: 'obs-nombre', type: 'symbol', source: 'obs', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12.5, 'text-allow-overlap': true }, paint: { 'text-color': '#10192a' } });
+          map.addLayer({ id: 'obs', type: 'circle', source: 'obs', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['case', ['==', ['get', 'flou'], 1], 13, 7.5], 'circle-color': ['case', ['==', ['get', 'flou'], 1], 'rgba(255,255,255,0.22)', '#ffffff'], 'circle-stroke-color': ['case', ['==', ['get', 'flou'], 1], '#ffffff', '#10192a'], 'circle-stroke-width': ['case', ['==', ['get', 'flou'], 1], 1.5, 3] } });
+          map.addLayer({ id: 'obs-mois', type: 'symbol', source: 'obs', filter: ['!', ['has', 'point_count']], minzoom: 10.5, layout: { 'text-field': ['get', 't'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 11, 'text-offset': [0, 1], 'text-anchor': 'top' }, paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
+        }
+        verifier();
+      };
+      /* Sentiers et chemins, et tronçons qui passent à moins de 100 m d'une zone « meilleur ». De près (niveau 15 et plus), ceux
+         de la BD TOPO, qui dit lesquels sont privés ; de plus loin (dès le niveau 13), ceux du Plan IGN, sans ce détail. */
+      const chargerSentiers = () => {
+        const cible = c.querySelector('.sent');
+        if (!sentActif) { app.retirer('sentiers-bons', 'sentiers', 'sentiers-bord', 'sentiers-loin', 'sentiers-loin-bord'); if (map.getSource('sentiers-bons')) map.removeSource('sentiers-bons'); cible.textContent = ''; return; }
+        const filtre = ['in', ['get', 'nature'], ['literal', ['Sentier', 'Chemin']]], filtreLoin = ['in', ['get', 'symbo'], ['literal', ['SENTIER', 'CHEMIN']]];
+        if (!map.getLayer('sentiers')) {
+          map.addSource('sentiers-bons', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+          map.addLayer({ id: 'sentiers-bons', type: 'line', source: 'sentiers-bons', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#19e3c8', 'line-width': 9, 'line-opacity': 0.9 } });
+          if (map.getSource('plan_ign')) {
+            map.addLayer({ id: 'sentiers-loin-bord', type: 'line', source: 'plan_ign', 'source-layer': 'routier_chemin', minzoom: 13, maxzoom: 15, filter: filtreLoin, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 2.6, 15, 4.5], 'line-opacity': 0.9 } });
+            map.addLayer({ id: 'sentiers-loin', type: 'line', source: 'plan_ign', 'source-layer': 'routier_chemin', minzoom: 13, maxzoom: 15, filter: filtreLoin, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#10192a', 'line-width': ['interpolate', ['linear'], ['zoom'], 13, 1.2, 15, 2], 'line-dasharray': ['literal', [2, 1.5]] } });
+          }
+          map.addLayer({ id: 'sentiers-bord', type: 'line', source: 'bdtopo', 'source-layer': 'troncon_de_route', minzoom: 15, filter: filtre, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 4.5, 'line-opacity': 0.9 } });
+          map.addLayer({ id: 'sentiers', type: 'line', source: 'bdtopo', 'source-layer': 'troncon_de_route', minzoom: 15, filter: filtre, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['case', ['==', ['get', 'prive'], true], '#b3261e', '#10192a'], 'line-width': 2, 'line-dasharray': ['literal', [2, 1.5]] } });
+        }
+        const pres15 = map.getZoom() >= 15, loin = !pres15 && !!map.getLayer('sentiers-loin');
+        if (map.getZoom() < 13 || (!pres15 && !loin)) { cible.textContent = 'Approche-toi un peu : les sentiers s\'affichent à partir de l\'échelle d\'un vallon (niveau 13).'; map.getSource('sentiers-bons').setData({ type: 'FeatureCollection', features: [] }); return; }
+        const g = memo.g, cl = memo.classes; if (!g || !cl) return;
+        const r = Math.max(1, Math.round(100 / g.pas)), pas = Math.max(1, Math.round(r / 6));
+        const pres = (lon, lat) => { const k = app.indice(g, lon, lat); if (k < 0) return false; const i0 = k % g.w, j0 = (k - i0) / g.w; for (let dj = -r; dj <= r; dj += pas) for (let di = -r; di <= r; di += pas) { if (di * di + dj * dj > r * r) continue; const i = i0 + di, j = j0 + dj; if (i >= 0 && j >= 0 && i < g.w && j < g.h && cl[j * g.w + i] === 'm') return true; } return false; };
+        const bons = [], vus = new Set(); let nb = 0, km = 0;
+        for (const f of (pres15 ? map.querySourceFeatures('bdtopo', { sourceLayer: 'troncon_de_route', filter: filtre }) : map.querySourceFeatures('plan_ign', { sourceLayer: 'routier_chemin', filter: filtreLoin }))) {
+          const id = (f.properties.cleabs || f.properties.symbo) + '|' + JSON.stringify(f.geometry.coordinates[0]).slice(0, 40); if (vus.has(id)) continue; vus.add(id);
+          for (const ligne of (f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates)) for (let n = 1; n < ligne.length; n++) {
+            const a = ligne[n - 1], b = ligne[n]; if (pres((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) { bons.push([a, b]); km += app.distKm(a, b); }
+          }
+          nb++;
+        }
+        map.getSource('sentiers-bons').setData({ type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: bons } });
+        cible.innerHTML = nb ? `<span class="fort">Surlignés en turquoise</span> : ${km >= 0.05 ? `<span class="fort">${km.toFixed(1).replace('.', ',')} km</span> de sentiers` : 'aucun sentier'} à moins de 100 m d'une zone « meilleur » — par où passer pour longer les bons coins. En pointillé, les sentiers et chemins de l'IGN${pres15 ? ' (en rouge : signalés privés)' : ' (de plus près, les chemins privés passent en rouge)'}. Un chemin de la carte peut avoir disparu ou traverser une propriété.` : 'Aucun sentier de l\'IGN dans cette vue.';
+      };
+      let p = await meteoPassee();
+      const dessiner = async () => {
+        const { g, a, type } = await terrain(); if (app.active !== q1) return;
+        p = await meteoPassee();
+        const ch = CHAMPIGNONS[choisi], mois = new Date().getMonth() + 1, sec = p ? p.pluie14 < ch.pluie * 0.6 : false;
+        const note = k => {
+          const z = g.z[k], t = CODES[type[k] - 1]; if (!(z === z) || !t) return 0;
+          let n = ch.arbres[t] || 0; if (!n) return 0;
+          // altitude : plage habituelle, resserrée par la température de la semaine si on la connaît
+          let fa = z < ch.alt[0] - 150 || z > ch.alt[1] + 150 ? 0 : (z < ch.alt[0] || z > ch.alt[1]) ? 0.4 : 1;
+          if (p) { const T = tempA(p, z), [t0, t1] = ch.temp; fa *= T < t0 - 3 || T > t1 + 3 ? 0.15 : T < t0 ? 0.55 : T > t1 ? 0.55 : 1; }
+          // fraîcheur : versants nord et est, pentes modérées ; elle compte davantage par temps sec
+          const e = a.expo[k], pe = a.pente[k], nord = e === e ? (Math.cos(e * Math.PI / 180) + 1) / 2 : 0.5, poids = Math.min(1, ch.frais + (sec ? 0.3 : 0));
+          const ff = (1 - poids) + poids * nord, fp = pe > 40 ? 0.3 : pe > 30 ? 0.7 : 1;
+          const fh = 1 + 0.35 * ch.frais * (2 * memo.creux[k] - 1);   // creux humides favorisés pour les espèces qui aiment le frais
+          return Math.min(1, n * fa * ff * fp * fh);
+        };
+        const notes = new Float32Array(g.w * g.h); let max = 0; for (let k = 0; k < notes.length; k++) { notes[k] = note(k); if (notes[k] > max) max = notes[k]; }
+        memo.notes = notes; memo.max = max;
+        if (map.getZoom() < 12.7 || !seuils[choisi]) {
+          const vals = []; for (let k = 0; k < notes.length; k++) if (notes[k] >= 0.05) vals.push(notes[k]); vals.sort((x, y) => x - y);
+          const q = f => vals.length ? vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] : 1;
+          seuils[choisi] = { m: Math.max(q(0.9), 0.5), t: Math.max(q(0.7), 0.35), b: Math.max(q(0.4), 0.2), max };
+        }
+        peindreNotes(); if (obsActif) chargerObs(); if (sentActif) setTimeout(chargerSentiers, 400);
+        c.querySelector('.mot').textContent = ch.mot;
+        let avis = !ch.mois.includes(mois) ? `<span class="fort">Hors saison</span> (elle va de ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[0] - 1]} à ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[ch.mois.length - 1] - 1]}) : la carte montre les secteurs, pas une pousse en cours.` : '';
+        if (p) {
+          const zBas = Math.round((REF.alt + (p.t7 - ch.temp[1]) / 6.5 * 1000) / 50) * 50, zHaut = Math.round((REF.alt + (p.t7 - ch.temp[0]) / 6.5 * 1000) / 50) * 50;
+          const lo = Math.max(ch.alt[0], zBas), hi = Math.min(ch.alt[1], zHaut);
+          avis += ` Cette semaine, la température lui convient ${lo <= ch.alt[0] && hi >= ch.alt[1] ? '<span class="fort">partout ici</span>' : lo < hi ? `entre <span class="fort">${lo} et ${hi} m</span>` : (zHaut < ch.alt[0] ? 'nulle part : il fait trop froid, même en bas' : 'nulle part : il fait trop chaud, même en haut')}. Pluie des 14 derniers jours : <span class="fort">${Math.round(p.pluie14)} mm</span>${sec ? ', trop peu : les versants frais sont favorisés' : ', suffisant'}${p.tmin3 < -1 ? '. Il a gelé ces trois derniers jours, ce qui arrête la plupart des pousses' : ''}.`;
+        } else avis += ' La météo des derniers jours ne répond pas : la note ne tient compte que de la forêt, de l\'altitude et du versant.';
+        if (max < 0.5) avis += ' <span class="fort">Rien n\'atteint le niveau « meilleur »</span> dans cette zone en ce moment : la carte ne montre que du possible ou du bon.';
+        c.querySelector('.etat').innerHTML = avis;
+      };
+      c.querySelector('.bobs').onclick = e => { obsActif = !obsActif; e.target.setAttribute('aria-pressed', obsActif); chargerObs(); };
+      c.querySelector('.bsent').onclick = e => { sentActif = !sentActif; e.target.setAttribute('aria-pressed', sentActif); chargerSentiers(); };
+      c.querySelector('.bobs').setAttribute('aria-pressed', obsActif); c.querySelector('.bsent').setAttribute('aria-pressed', sentActif);
+      c.querySelector('.esp').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; choisi = b.dataset.k; c.querySelectorAll('.esp button').forEach(x => x.setAttribute('aria-pressed', x === b)); dessiner(); };
+      const actif = c.querySelector('.esp button[aria-pressed="true"]'); if (actif) actif.scrollIntoView({ inline: 'center', block: 'nearest' });
+      app.suivre(q1, dessiner); await dessiner();
+    },
+    toucher(app, ll) {
+      const { g, a, type, notes } = memo; const k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !notes) return;
+      const t = CODES[type[k] - 1], e = a.expo[k];
+      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, ${t ? LIB[t] : 'hors forêt'}, pente de ${Math.round(a.pente[k])}° tournée vers ${['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(e / 45) % 8]}${passe ? `, environ ${Math.round(tempA(passe, g.z[k]))} °C de moyenne cette semaine` : ''}. Note : <span class="fort">${Math.round(notes[k] * 100)} / 100</span> pour ${CHAMPIGNONS[choisi].nom.toLowerCase()}${memo.classes && memo.classes[k] ? `, classe « ${{ p: 'possible', b: 'bon', t: 'très bon', m: 'le meilleur' }[memo.classes[k]]} »` : ''}.`;
+    },
+    fermer(app) { app.retirer('note', 'reperes', 'obs-nombre', 'obs-groupes', 'obs-mois', 'obs', 'sentiers-bons', 'sentiers', 'sentiers-bord', 'sentiers-loin', 'sentiers-loin-bord'); }
+  };
+
+  // ---------- 2. Pluie et température ----------
+  const q2 = {
+    plein: () => ({ bloc: '.pluie' }),
+    theme: 'Pluie', libelle: 'A-t-il assez plu ?',
+    aide: 'Pluie et température des quatorze derniers jours, d\'après le modèle Open-Meteo. Sans point touché, ce sont celles du centre de la carte (arrondi au dixième de degré, soit une dizaine de kilomètres), ramenées à 100 m. En touchant la carte, ce sont celles de l\'endroit touché, à son altitude. Dans les deux cas la valeur est celle d\'une maille du modèle, de quelques kilomètres de côté : elle ne distingue pas deux vallons voisins. La règle retenue : environ 25 mm de pluie, puis 5 à 14 jours sans gel. C\'est un modèle météo, pas un pluviomètre : un orage local peut lui échapper.',
+    async ouvrir(app) {
+      const pt = q2.point;
+      app.occupe(true, 'Météo…'); const p = pt ? await meteoAuPoint(pt) : await meteoPassee(); app.occupe(false);
+      if (app.active !== q2 || pt !== q2.point) return;
+      const ct = map.getCenter(), altTxt = p && p.alt != null ? p.alt.toLocaleString('fr-FR') + ' m' : 'l\'altitude du point';
+      const ou = pt ? `<span class="fort">Au point touché</span> (${altTxt}), sur une maille de quelques kilomètres.`
+        : `<span class="fort">Secteur du centre de la carte</span> (une dizaine de kilomètres), ramené à 100 m. Touche un endroit pour sa pluie.`;
+      if (pt && p) app.bulle(pt, `<b>${Math.round(p.pluie14)} mm</b> en 14 jours`);
+      if (!p) { app.repondre(q2.libelle, '<p>La météo des derniers jours ne répond pas pour l\'instant. Réessaie dans un moment.</p>'); return; }
+      const max = Math.max(5, ...p.d.precipitation_sum.map(v => v || 0));
+      // Une barre par jour, sur une échelle en millimètres (graduée à mi-hauteur et au maximum) ; sous chaque barre, le jour du mois.
+      const haut = Math.ceil(max / 5) * 5;
+      const barres = p.d.time.map((t, i) => `<div title="${t} : ${(p.d.precipitation_sum[i] || 0).toFixed(1)} mm" style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:84px"><div style="width:70%;background:#4a90c2;border-radius:2px 2px 0 0;height:${Math.round(70 * (p.d.precipitation_sum[i] || 0) / haut)}px"></div><small style="font-size:9px;color:#9aa8bb;height:14px;line-height:14px">${+t.slice(8)}</small></div>`).join('');
+      const graphique = `<div class="pluie"><p class="petit2" style="margin:0 0 4px">Pluie par jour, en millimètres — les 14 derniers jours (jour du mois dessous)</p>
+        <div style="display:flex;gap:4px"><div style="display:flex;flex-direction:column;justify-content:space-between;height:70px;font-size:9px;color:#9aa8bb;text-align:right;min-width:30px"><span>${haut} mm</span><span>${haut / 2}</span><span>0</span></div>
+        <div style="flex:1;display:flex;gap:1px;align-items:flex-end;background:linear-gradient(#ffffff22,#ffffff22) 0 0/100% 1px no-repeat, linear-gradient(#ffffff22,#ffffff22) 0 35px/100% 1px no-repeat, linear-gradient(#ffffff44,#ffffff44) 0 70px/100% 1px no-repeat">${barres}</div></div></div>`;
+      const pousse = p.pluieAv >= 25 && p.t7 > 5 && p.tmin3 > -1;
+      const c2 = app.repondre(q2.libelle, `<p class="etat" style="margin:0 0 8px">${ou}</p>${graphique}${pt ? '<p style="margin:6px 0"><button class="centre" style="padding:4px 11px;font-size:12.5px">Revenir au secteur du centre de la carte</button></p>' : ''}
+        <p><span class="fort">${Math.round(p.pluie14)} mm</span> en 14 jours, dont ${Math.round(p.pluie5)} mm sur les 5 derniers. À ${altTxt} : <span class="fort">${p.t7.toFixed(0)} °C</span> de moyenne sur 7 jours, minimum de ${p.tmin3.toFixed(0)} °C ces 3 derniers jours.</p>
+        <p>${pousse ? '<span class="fort">Conditions de pousse réunies</span> : une pluie franche il y a 5 à 14 jours, puis de la douceur.' : p.tmin3 <= -1 ? 'Le gel de ces derniers jours a sans doute arrêté la pousse au-dessus de ' + Math.round(((p.alt != null ? p.alt : REF.alt) - (0 - p.tmin3) / 6.5 * 1000) / 100) * 100 + ' m.' : p.pluieAv < 25 ? 'Pas assez de pluie il y a une à deux semaines : la pousse, s\'il y en a une, sera dans les fonds humides et les versants nord.' : 'Trop froid pour une pousse franche.'}</p>
+        <p class="petit">Règle de cueilleur : il faut environ 25 mm de pluie, puis 5 à 14 jours sans gel. Chaque barre est un jour (millimètres de pluie).</p>`);
+      const bc = c2 && c2.querySelector('.centre'); if (bc) bc.onclick = () => { q2.point = null; app.sansBulle(); q2.ouvrir(app); };
+      if (!pt && !q2.suivi) { q2.suivi = true; app.suivre(q2, () => { const c = map.getCenter(); if (!q2.point && c.lat.toFixed(1) + ',' + c.lng.toFixed(1) !== clePasse) q2.ouvrir(app); }); }   // on ne relit que si le secteur a changé
+    },
+    toucher(app, ll) { q2.point = ll; q2.ouvrir(app); },
+    fermer(app) { q2.point = null; q2.suivi = false; app.sansBulle(); }
+  };
+
+  // ---------- 3. Quelle forêt ici ----------
+  const q3 = {
+    theme: 'Forêt', libelle: 'Quelle forêt ici ?',
+    aide: 'Peuplements de la BD Forêt de l\'IGN. Elle décrit des types de forêt, pas des arbres un par un, et ne détaille pas les essences dans les mélanges.',
+    async ouvrir(app) {
+      q3.fondAvant = app.fond; if (app.fond !== 'ombrage') app.mettreFond('ombrage');
+      map.setLayoutProperty('foret', 'visibility', 'visible');
+      app.suivre(q3, foretDeLaVue); foretDeLaVue();
+      const c3 = app.repondre(q3.libelle, `<p class="etat">Touche une forêt pour connaître son peuplement, ou un type de la légende pour le masquer.</p><div class="legende"></div>
+        <p class="petit">La BD Forêt décrit des peuplements, pas des arbres : autour de Saint-Brieuc, les « feuillus » sont surtout des chênes pédonculés et des châtaigniers, avec du hêtre dans les grands massifs (forêt de Lorge) ; les conifères sont des plantations d'épicéa de Sitka, de douglas et de pins.</p>`);
+      const filtrer = m => map.setFilter('foret', m.size ? ['!', ['in', ['get', 'g'], ['literal', [...m]]]] : null);
+      app.legende(c3, CODES.map(c => ({ cle: c, couleur: TEINTE[c], texte: LIB[c] })), filtrer, masquesForet); filtrer(masquesForet);
+    },
+    toucher(app, ll) {
+      const f = map.queryRenderedFeatures(map.project(ll), { layers: ['foret'] })[0];
+      document.querySelector('.reponse .etat').innerHTML = f ? `<span class="fort">${app.propre(Socle.foretLisible ? Socle.foretLisible(f.properties.t) : f.properties.t)}</span>. Champignons qui s'y plaisent : ${Object.values(CHAMPIGNONS).filter(c => (c.arbres[f.properties.g] || 0) >= 0.8).map(c => c.nom.toLowerCase()).join(', ') || 'aucun de la liste'}.` : 'Ce point n\'est pas en forêt.';
+    },
+    fermer(app) { map.setLayoutProperty('foret', 'visibility', 'none'); if (q3.fondAvant && q3.fondAvant !== app.fond) app.mettreFond(q3.fondAvant); }
+  };
+    [q1, q2, q3].forEach(q => famille('Champignons', q));
+  })();
+
+  // ---------- Vélo : une balade tracée au doigt, ses pentes, sa durée, et le vent sur le trajet ----------
+  /* Le tracé suit les routes et les chemins de la BD TOPO (calcul d'itinéraire piéton de l'IGN : il prend les voies
+     vertes et les petites routes, mais peut aussi proposer un sentier ou des marches). Allure d'une balade en famille.
+     Deux lectures propres au vélo : les côtes (à partir de 5 % on le sent, à 8 % les enfants poussent) et le vent,
+     pris à l'heure qu'il est, comparé au cap de chaque morceau du trajet. */
+  const veloRoutes = await (await fetch('velo.geojson')).json();
+  const CAPS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+  async function analyseVelo(app, d) {
+    const n = d.z.length, km = v => (v / 1000).toFixed(v < 9950 ? 1 : 0).replace('.', ',') + ' km';
+    // Pente par morceaux d'une centaine de mètres : en dessous, le grain du relevé donne des pentes qui n'existent pas.
+    let i0 = 0, cote5 = 0, cote8 = 0, pire = 0, ouPire = 0;
+    for (let i = 1; i < n; i++) if (d.dist[i] - d.dist[i0] >= 100 || i === n - 1) {
+      const l = d.dist[i] - d.dist[i0], p = l > 20 ? 100 * (d.z[i] - d.z[i0]) / l : 0;
+      if (p >= 5) cote5 += l; if (p >= 8) cote8 += l; if (p > pire) { pire = p; ouPire = (i0 + i) >> 1; }
+      i0 = i;
+    }
+    let html = `<p style="margin:6px 0 4px"><span class="fort">Côtes</span> : ${cote5 < 50 ? 'aucune de plus de 5 %, c\'est roulant' : `${km(cote5)} à plus de 5 %${cote8 >= 50 ? `, dont ${km(cote8)} à plus de 8 % (on met pied à terre avec des enfants)` : ''} ; la plus raide fait ${Math.round(pire)} %`}.</p>`;
+    if (pire >= 5) { d.repere = d.xy[ouPire]; d.repereNom = 'côte de ' + Math.round(pire) + ' %'; }
+    // Vent : celui de l'heure en cours au départ du tracé.
+    const dep = d.xy[0], j = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${dep[1].toFixed(3)}&longitude=${dep[0].toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
+    const c = j && j.current;
+    if (!c || c.wind_speed_10m == null) return html + '<p class="petit2">Le vent n\'a pas pu être lu pour l\'instant.</p>';
+    const V = c.wind_speed_10m, dir = c.wind_direction_10m, cap = CAPS[Math.round(dir / 45) % 8];
+    let face = 0, dos = 0, s1 = 0, s2 = 0;
+    for (let i = 1; i < n; i++) {
+      const a = d.xy[i - 1], b = d.xy[i], l = d.dist[i] - d.dist[i - 1]; if (!(l > 0)) continue;
+      const route = Math.atan2((b[0] - a[0]) * Math.cos(a[1] * Math.PI / 180), b[1] - a[1]) * 180 / Math.PI;   // cap suivi, en degrés depuis le nord
+      const k = Math.cos((route - dir) * Math.PI / 180);   // 1 : on roule droit vers d'où vient le vent
+      if (k > 0.5) face += l; else if (k < -0.5) dos += l;
+      if (d.dist[i] < d.total / 2) s1 += k * l; else s2 += k * l;
+    }
+    const boucle = app.distKm(d.xy[0], d.xy[n - 1]) < 0.5;
+    // Aller-retour par le même chemin : le point à telle distance du départ et celui à la même distance de l'arrivée se confondent.
+    let memes = 0; const ia = s => { let i = 0; while (i < n - 1 && d.dist[i] < s) i++; return i; };
+    for (const f of [0.15, 0.25, 0.35, 0.45]) if (app.distKm(d.xy[ia(f * d.total)], d.xy[ia((1 - f) * d.total)]) < 0.12) memes++;
+    const allerRetour = boucle && memes >= 3, rafales = c.wind_gusts_10m != null ? `, rafales à ${Math.round(c.wind_gusts_10m)}` : '';
+    let conseil;
+    if (V < 12) conseil = 'Vent faible : le sens de la balade importe peu.';
+    else if (!boucle) conseil = s1 + s2 > 0.15 * d.total ? 'Ce trajet se fait surtout face au vent : le retour sera plus facile.' : s1 + s2 < -0.15 * d.total ? 'Ce trajet se fait surtout vent dans le dos : garder des forces pour le retour, qui sera face au vent.' : 'Le vent vient surtout de côté sur ce trajet.';
+    else if (allerRetour) conseil = s2 - s1 > 0.2 * d.total / 2 ? 'Aller vent dans le dos, <span class="fort">retour face au vent</span> : garder des forces, ou faire demi-tour plus tôt.' : s1 - s2 > 0.2 * d.total / 2 ? '<span class="fort">Aller face au vent, retour vent dans le dos</span> : le bon ordre.' : 'Le vent vient surtout de côté, à l\'aller comme au retour.';
+    else if (s2 - s1 > 0.2 * d.total / 2) conseil = '<span class="fort">Mieux vaut faire la boucle dans l\'autre sens</span> : ainsi tracée, elle finit face au vent, quand les jambes sont fatiguées.';
+    else if (s1 - s2 > 0.2 * d.total / 2) conseil = '<span class="fort">Bon sens</span> : face au vent d\'abord, retour vent dans le dos.';
+    else conseil = 'Le vent se partage à peu près entre l\'aller et le retour : le sens importe peu.';
+    return html + `<p style="margin:4px 0"><span class="fort">Vent</span> en ce moment : ${Math.round(V)} km/h ${/^[eo]/.test(cap) ? 'd\'' : 'de '}${cap}${rafales}. De face sur ${km(face)}, dans le dos sur ${km(dos)}. ${conseil}</p>`;
+  }
+  const qVelo = Socle.trace({
+    cle: 'baie-velo', nom: 'Balade à vélo', theme: 'Vélo', libelle: 'Où rouler ?', sentiers: true, seuilPente: false, allure: { plat: 13, montee: 400, descente: 2000 },
+    aide: 'Balade tracée au doigt : entre deux points, la carte suit les routes, les voies vertes et les chemins de la BD TOPO, par le calcul d\'itinéraire piéton de l\'IGN. Il n\'existe pas de calcul propre au vélo dans les données de l\'IGN : le tracé peut emprunter un sentier ou des marches, à vérifier sur la carte. La durée est celle d\'une balade tranquille, 13 km/h sur le plat, plus lente en côte, pauses non comptées. Les côtes sont mesurées par morceaux de cent mètres sur le relief de l\'IGN. Le vent est celui de l\'heure en cours au point de départ (modèle Open-Meteo), comparé au cap de chaque morceau du trajet ; il ne tient pas compte des haies et des vallées, qui abritent. En vert, les itinéraires cyclables balisés que connaît la BD TOPO : la Vélomaritime, la voie 8 vers Lorient et le Hentig Glas.',
+    intro: 'Touche la carte pour poser le départ (la maison, par exemple), puis chaque étape, et reviens au départ pour une boucle. En vert : les itinéraires cyclables balisés.',
+    pied: 'Tracé calculé sur les routes et chemins de la BD TOPO (calcul piéton de l\'IGN).', analyse: analyseVelo
+  });
+  {
+    const ouvrir = qVelo.ouvrir, fermer = qVelo.fermer;
+    qVelo.ouvrir = async app => {
+      if (!map.getSource('velo')) {
+        map.addSource('velo', { type: 'geojson', data: veloRoutes });
+        map.addLayer({ id: 'velo-bord', type: 'line', source: 'velo', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0e1622', 'line-width': 6, 'line-opacity': 0.55 } });
+        map.addLayer({ id: 'velo', type: 'line', source: 'velo', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5fd18a', 'line-width': 3.2 } });
+        map.addLayer({ id: 'velo-nom', type: 'symbol', source: 'velo', minzoom: 10.5, layout: { 'symbol-placement': 'line', 'symbol-spacing': 420, 'text-field': ['get', 'nom'], 'text-size': 12, 'text-font': ['Source Sans Pro Regular'] }, paint: { 'text-color': '#d9f7e3', 'text-halo-color': '#0e1622', 'text-halo-width': 1.6 } });
+      }
+      return ouvrir.call(qVelo, app);
+    };
+    qVelo.fermer = app => { app.retirer('velo-nom', 'velo', 'velo-bord'); return fermer.call(qVelo, app); };
+  }
+
+  app.question(qVelo);
+  famille('Vent', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Au sol', unite: 'kmh' }));
+  famille('Vent', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'En altitude' }));
+})();
+</script>
+</body>
+</html>
