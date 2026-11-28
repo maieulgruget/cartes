@@ -1,6 +1,7 @@
 /* Thèmes « Drone » : ce que la caméra d'un drone verra depuis un point, à une hauteur et une orientation données,
    drapé sur le relief ; jusqu'où voler sans dépasser 120 m au-dessus du sol ni perdre le drone de vue ; le vent en altitude.
-   Les prises de vue se rangent en plan de vol, exportable en KML et au format CSV de Litchi.
+   Les prises de vue se rangent en plan de vol : toucher le point d'une prise la reprend, un bilan montre ce qu'elles
+   voient ensemble, et le plan s'exporte en KML, au format CSV de Litchi ou en fiche à imprimer.
    Tout est calculé dans la page, sur le relief de l'IGN. La carte ne dit pas où le vol est autorisé. */
 (function () {
   'use strict';
@@ -252,6 +253,7 @@
     const garderPlan = () => garde.ecrire(clePlan(opts.cle || 'defaut'), plan);
     let d = null, tour = 0, viser = false, apercu = null, masques = new Set(), dernier = null, pil = null;
     let reprise = -1;   // rang de la prise du plan que l'on est en train de reprendre (-1 : une prise nouvelle)
+    let bil = null;     // bilan du plan affiché : { g, nb, cad, surf, cadre, vue, multi, cache, txt }
     const vu = {};   // ce qui a déjà été réglé une fois : les consignes du plein écran ne se répètent pas
 
     function curseur(cls, lib, min, max, pas, val, unite) {
@@ -260,6 +262,7 @@
 
     async function calculer(app, c) {
       const moi = ++tour;
+      if (bil) quitterBilan(app, c);
       c.querySelector('.pose').hidden = !d;
       if (!d) { c.querySelector('.etat').innerHTML = 'Choisis ton drone, puis <span class="fort">touche la carte là où il décolle</span> : la carte s\'y rapproche et les réglages (hauteur, cap, nacelle) se posent autour du point.'; if (pil) pil.maj(); return; }
       const a = angles(etat.diag), t = etat.nacelle;
@@ -319,6 +322,100 @@
       app.poser('dronevue', g, url, 0.9);
     }
 
+    /* ---------- Bilan du plan : tout ce que voient les prises ensemble ----------
+       Une seule grille de relief couvre toutes les prises ; chacune y est projetée comme dans la vue d'une prise, et
+       l'on compte pour chaque maille le nombre de prises qui la voient. Doré : une prise ; vert : plusieurs ; bleu
+       sombre : dans un cadre mais derrière le relief. Calculé à la demande (quelques secondes sur un téléphone). Les
+       surfaces peuvent différer un peu de celles d'une prise seule, calculée sur une grille plus fine. */
+    const aire = m2 => m2 >= 1e6 ? (m2 / 1e6).toFixed(m2 >= 1e7 ? 0 : 1).replace('.', ',') + ' km²' : m2 >= 1e4 ? (m2 / 1e4).toFixed(m2 >= 1e5 ? 0 : 1).replace('.', ',') + ' ha' : Math.round(m2 / 10) * 10 + ' m²';
+    const itemsLegende = () => bil ? [{ cle: 'vu', couleur: '#e0b85c', texte: 'vu par une prise' }, { cle: 'multi', couleur: 'rgb(42,157,143)', texte: 'vu par plusieurs prises' }, { cle: 'cache', couleur: '#28345a', texte: 'dans un cadre, caché par le relief' }]
+      : [{ cle: 'vu', couleur: '#e0b85c', texte: 'vu par la caméra' }, { cle: 'cache', couleur: '#28345a', texte: 'caché par le relief' }];
+    const repeindre = app => { if (bil) peindreBilan(app); else if (d && d.g) peindre(app, d.g, d.cls, recalcDist(d), dmaxDe(d)); };
+    const legender = (app, c) => { masques = app.legende(c, itemsLegende(), () => repeindre(app), masques); };
+    function peindreBilan(app) {
+      const { g, nb, cad } = bil;
+      app.poser('dronevue', g, app.peindre(g, k => {
+        if (nb[k] > 1) return masques.has('multi') ? undefined : [42, 157, 143, 150];
+        if (nb[k] === 1) return masques.has('vu') ? undefined : [226, 184, 98, 140];
+        if (cad[k] && !masques.has('cache')) return [40, 52, 86, 130];
+      }), 0.9);
+    }
+    const boutonsBilan = (c, oui) => document.querySelectorAll('.dbilan').forEach(b => { b.setAttribute('aria-pressed', String(oui)); b.textContent = oui ? 'Fermer le bilan' : 'Bilan'; });
+    function quitterBilan(app, c) {
+      if (!bil) return; bil = null; boutonsBilan(c, false); legender(app, c);
+      if (!d) app.retirer('dronevue');
+    }
+    async function bilan(app, c) {
+      if (!plan.length) return;
+      if (apercu) vueCamera(app, c);
+      const moi = ++tour, a = angles(etat.diag);
+      // Portée de chaque prise : jusqu'où porte le haut de son image, bornée à 3 km (au-delà, les mailles deviennent trop grosses).
+      const port = plan.map(p => { const haut = p.nacelle + a.v / 2; return haut >= -3 ? 3000 : Math.min(3000, Math.max(400, (p.h + 300) / Math.tan(-haut * RAD) * 1.3)); }), R = Math.max(...port);
+      let o = Infinity, su = Infinity, e = -Infinity, n = -Infinity;
+      for (const p of plan) { o = Math.min(o, p.lon); e = Math.max(e, p.lon); su = Math.min(su, p.lat); n = Math.max(n, p.lat); }
+      const latM = (su + n) / 2, dlat = R / 111200, dlon = R / (111200 * Math.cos(latM * RAD));
+      const bornes = [o - dlon, su - dlat, e + dlon, n + dlat], forme = (bornes[2] - bornes[0]) * Math.cos(latM * RAD) / (bornes[3] - bornes[1]);
+      app.occupe(true, 'Lecture du relief…');
+      let g; try { g = await app.grille(bornes, Math.round(440 * Math.min(1, forme))); } catch (err) { app.occupe(false); if (moi === tour) c.querySelector('.etat').textContent = 'Le relief ne répond pas pour l\'instant. Réessaie dans un moment.'; return; }
+      for (let k = 0; k < g.z.length; k++) if (g.z[k] !== g.z[k]) g.z[k] = 0;   // hors relevé : la mer
+      const nM = g.w * g.h, nb = new Uint8Array(nM), cad = new Uint8Array(nM), surf = [], pas = g.pas, pas2 = pas * pas;
+      for (let ip = 0; ip < plan.length; ip++) {
+        app.occupe(true, `Bilan : prise ${ip + 1} sur ${plan.length}…`);
+        await new Promise(res => setTimeout(res, 0));   // laisse l'écran afficher l'avancement
+        if (moi !== tour || app.active !== q) { app.occupe(false); return; }
+        const p = plan[ip], [ci, cj] = position(g, p.lon, p.lat), zc = alt(g, ci, cj) + p.h, t = p.nacelle, r2 = port[ip] * port[ip];
+        const sA = Math.sin(p.cap * RAD), cA = Math.cos(p.cap * RAD), sT = Math.sin(t * RAD), cT = Math.cos(t * RAD);
+        const f = [sA * cT, cA * cT, sT], rg = [cA, -sA, 0], up = [-sA * sT, -cA * sT, cT]; let vus = 0;
+        for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+          const k = j * g.w + i, x = (i - ci) * pas, y = (cj - j) * pas; if (x * x + y * y > r2) continue;
+          const z = g.z[k] - zc, zf = x * f[0] + y * f[1] + z * f[2]; if (zf <= 1) continue;
+          const xr = (x * rg[0] + y * rg[1]) / zf, yu = (x * up[0] + y * up[1] + z * up[2]) / zf;
+          if (Math.abs(xr) > a.th || Math.abs(yu) > a.tv) continue;
+          if (aVue(g, i, j, g.z[k] + 0.5, ci, cj, zc, 0.5)) { if (nb[k] < 255) nb[k]++; vus++; } else cad[k] = 1;
+        }
+        surf.push(vus * pas2);
+      }
+      app.occupe(false);
+      let vue = 0, multi = 0, cache = 0, ia = g.w, ib = -1, ja = g.h, jb = -1;
+      for (let k = 0; k < nM; k++) {
+        if (nb[k]) { vue++; if (nb[k] > 1) multi++; const i = k % g.w, j = (k - i) / g.w; if (i < ia) ia = i; if (i > ib) ib = i; if (j < ja) ja = j; if (j > jb) jb = j; }
+        else if (cad[k]) cache++;
+      }
+      // Cadrage : le sol vu et les points des prises, avec un peu d'air autour.
+      const air = 120 / 111200; let cadre = [o - air, su - air, e + air, n + air];
+      if (ib >= 0) { const [lo, ha] = S.versGeo(g.x0 + ia / g.w * (g.x1 - g.x0), g.y1 - ja / g.h * (g.y1 - g.y0)), [ld, ba] = S.versGeo(g.x0 + (ib + 1) / g.w * (g.x1 - g.x0), g.y1 - (jb + 1) / g.h * (g.y1 - g.y0)); cadre = [Math.min(cadre[0], lo), Math.min(cadre[1], ba), Math.max(cadre[2], ld), Math.max(cadre[3], ha)]; }
+      const np = plan.length;
+      let txt = `Bilan : ${np > 1 ? `les ${np} prises montrent` : 'la prise montre'} <span class="fort">${aire(vue * pas2)}</span> de terrain`;
+      if (np > 1) txt += multi ? `, dont <span class="fort">${aire(multi * pas2)}</span> (${Math.round(100 * multi / (vue || 1))} %) vus par plusieurs prises` : ', sans recouvrement entre elles';
+      txt += '.'; if (cache > vue * 0.05) txt += ' Une partie des cadres est cachée derrière le relief (en bleu sombre).';
+      bil = { g, nb, cad, surf, cadre, vue: vue * pas2, multi: multi * pas2, cache: cache * pas2, txt };
+      legender(app, c); peindreBilan(app); boutonsBilan(c, true);
+      c.querySelector('.etat').innerHTML = txt; if (pil) { pil.basculerFeuille(false); pil.maj(); }
+      app.map.fitBounds([[cadre[0], cadre[1]], [cadre[2], cadre[3]]], { padding: app.marges({ top: 150, bottom: 110, left: 24, right: 24 }), maxZoom: 17, pitch: 0, duration: 900 });
+    }
+    // Fiche à imprimer ou à partager : la carte cadrée sur le plan (avec le bilan s'il est affiché) et le tableau des prises.
+    async function fiche(app, c) {
+      if (!plan.length) return;
+      if (apercu) vueCamera(app, c);
+      const map = app.map, ce = map.getCenter(), vue = { center: [ce.lng, ce.lat], zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() };
+      app.occupe(true, 'Préparation de la fiche…');
+      let o = Infinity, su = Infinity, e = -Infinity, n = -Infinity;
+      for (const p of plan) { o = Math.min(o, p.lon); e = Math.max(e, p.lon); su = Math.min(su, p.lat); n = Math.max(n, p.lat); }
+      const dlat = 400 / 111200, dlon = 400 / (111200 * Math.cos(su * RAD)), cadre = bil ? bil.cadre : [o - dlon, su - dlat, e + dlon, n + dlat];
+      map.fitBounds([[cadre[0], cadre[1]], [cadre[2], cadre[3]]], { padding: 40, pitch: 0, bearing: 0, maxZoom: 17, duration: 0 });
+      await Promise.race([new Promise(r => map.once('idle', r)), new Promise(r => setTimeout(r, 7000))]);
+      const image = await new Promise(r => { map.once('render', () => { try { r(map.getCanvas().toDataURL('image/jpeg', 0.85)); } catch (err) { r(''); } }); map.triggerRepaint(); });
+      map.jumpTo(vue); app.occupe(false);
+      let f = document.getElementById('fiche'); if (!f) { f = document.createElement('div'); f.id = 'fiche'; document.body.append(f); }
+      const lignes = plan.map((p, i) => `<tr><td>${i + 1}</td><td>${p.lat.toFixed(6)}</td><td>${p.lon.toFixed(6)}</td><td>${Math.round(p.zSol)} m</td><td>${Math.round(p.h)} m</td><td>${Math.round(p.zSol + p.h)} m</td><td>${Math.round(p.cap)}° ${cap8(p.cap)}</td><td>${Math.round(p.nacelle)}°</td><td>${bil && bil.surf[i] != null ? aire(bil.surf[i]) : '–'}</td></tr>`).join('');
+      f.innerHTML = `<h1>${app.propre(opts.nom || 'Plan de vol')}</h1><p class="sous">${app.propre(modele().nom)} · ${plan.length} prise${plan.length > 1 ? 's' : ''} · fiche préparée le ${new Date().toLocaleDateString('fr-FR')}</p>
+        ${image ? `<img src="${image}" alt="Carte du plan de vol" style="width:100%">` : ''}
+        <table><thead><tr><th>Prise</th><th>Latitude</th><th>Longitude</th><th>Sol</th><th>Hauteur</th><th>Altitude de vol</th><th>Cap</th><th>Nacelle</th><th>Sol vu</th></tr></thead><tbody>${lignes}</tbody></table>
+        ${bil ? `<p>Ensemble des prises : <b>${aire(bil.vue)}</b> de terrain vus${plan.length < 2 ? '' : bil.multi ? `, dont ${aire(bil.multi)} par plusieurs prises` : ', sans recouvrement entre les prises'}.</p>` : '<p>La colonne « Sol vu » se remplit quand le bilan du plan est affiché au moment de préparer la fiche.</p>'}
+        <p class="pied">Hauteurs comptées au-dessus du point de décollage de chaque prise ; nacelle : 0° à l'horizon, −90° à la verticale. Relief : IGN, sans arbres ni bâtiments. Calculs faits dans la page, à vérifier sur le terrain. Cette fiche ne dit pas où le vol est autorisé.</p>`;
+      setTimeout(() => window.print(), 150);
+    }
+
     async function vueCamera(app, c) {
       if (!d || !d.zSol) return;
       const map = app.map, b = c.querySelector('.apercu');
@@ -375,6 +472,7 @@
         synchro(c); if (q._majVisee) q._majVisee(); pil.basculerFeuille(false);
         app.map.easeTo({ center: [p.lon, p.lat], duration: 500 }); calculer(app, c); pil.maj();
       }
+      q._reprendre = reprendre;
       function enregistrer() {
         if (!d || d.zSol == null) return;
         if (reprise >= 0 && plan[reprise]) {
@@ -403,8 +501,10 @@
           { texte: () => reprise >= 0 ? `Mettre à jour la prise ${reprise + 1}` : 'Enregistrer la prise', action: enregistrer },
           { texte: () => `Plan (${plan.length})`, visible: () => plan.length > 0, actif: () => !!pil && pil.feuilleOuverte, action: () => { majFeuille(); pil.basculerFeuille(); } }],
         feuille: {
-          html: `<div class="pl-liste"></div><div class="puces"><button class="pl-kml">KML</button><button class="pl-csv">Litchi (CSV)</button><button class="pl-raz">Tout effacer</button><button class="pl-fin">Fermer</button></div>`,
+          html: `<div class="pl-liste"></div><div class="puces"><button class="dbilan pl-bilan" aria-pressed="false">Bilan</button><button class="pl-fiche">Fiche</button><button class="pl-kml">KML</button><button class="pl-csv">Litchi (CSV)</button><button class="pl-raz">Tout effacer</button><button class="pl-fin">Fermer</button></div>`,
           lier(div) {
+            div.querySelector('.pl-bilan').onclick = () => q._bilan();
+            div.querySelector('.pl-fiche').onclick = () => { pil.basculerFeuille(false); fiche(app, c); };
             div.querySelector('.pl-kml').onclick = () => c.querySelector('.kml').click();
             div.querySelector('.pl-csv').onclick = () => c.querySelector('.csv').click();
             div.querySelector('.pl-raz').onclick = () => { c.querySelector('.raz').click(); reprise = -1; enregistree = null; pil.basculerFeuille(false); pil.maj(); };
@@ -419,6 +519,7 @@
         // Une consigne à la fois, dans l'ordre où l'on règle une prise ; une fois le tour fait, les valeurs.
         etat: () => apercu ? 'Glisse sur l\'écran pour regarder autour · « Vue caméra » pour revenir à la carte'
           : viser ? 'Touche le point que la caméra doit viser'
+          : bil ? bil.txt + ' <small>· « Plan » puis « Fermer le bilan » pour revenir aux prises</small>'
           : !d ? `Touche la carte là où le drone décolle <small>· ${modele().nom}, à changer dans « Visée »</small>`
           : reprise >= 0 && plan[reprise] ? `<span class="fort">Prise ${reprise + 1} reprise</span> — règle-la, puis « Mettre à jour la prise ${reprise + 1} » ; toucher ailleurs pose une prise nouvelle`
           : enregistree && enregistree.lon === d.lon && enregistree.lat === d.lat ? `<span class="fort">Prise ${enregistree.n} ${enregistree.maj ? 'mise à jour' : 'enregistrée'}.</span> Touche la carte pour la suivante · « Plan (${plan.length}) » pour revoir, retirer ou exporter.`
@@ -426,7 +527,7 @@
           : !vu.cap ? '<span class="fort">2 · Cap</span> — fais tourner la poignée dorée autour du point'
           : !vu.visee ? '<span class="fort">3 · Visée</span> — incline la nacelle, ou regarde l\'image avec « Vue caméra »'
           : `<span class="fort">${Math.round(etat.h)} m</span>${d.zSol != null ? ` (${Math.round(d.zSol + etat.h)} m d'altitude)` : ''} · cap ${Math.round(etat.cap)}° · nacelle ${Math.round(etat.nacelle)}° — « Enregistrer la prise » quand le cadre te convient`,
-        surFin: () => { if (apercu) vueCamera(app, c); pil = null; reprise = -1; }
+        surFin: () => { if (apercu) vueCamera(app, c); pil = null; reprise = -1; q._reprendre = null; }
       });
     }
     function quitterApercu(app) {
@@ -456,10 +557,10 @@
           <div class="puces"><button class="viser" aria-pressed="false">Viser un point</button><button class="apercu" aria-pressed="false">Vue caméra</button><button class="ajout">Ajouter la prise</button></div>
           </div>
           <p class="petit2 nplan" style="margin-top:8px"></p>
-          <div class="puces exports"><button class="exp undo">Retirer la dernière</button><button class="exp kml">KML</button><button class="exp csv">Litchi (CSV)</button><button class="exp raz">Effacer</button></div>
+          <div class="puces exports"><button class="exp undo">Retirer la dernière</button><button class="exp dbilan" aria-pressed="false" title="Ce que toutes les prises voient ensemble, et leur recouvrement">Bilan</button><button class="exp kml">KML</button><button class="exp csv">Litchi (CSV)</button><button class="exp dfiche" title="Carte du plan et tableau des prises, à imprimer">Fiche</button><button class="exp raz">Effacer</button></div>
           <p class="petit">Le format Litchi est celui que je connais de leurs missions : à ouvrir dans Litchi Mission Hub et à contrôler avant tout vol.</p>`);
         q._c = c;
-        masques = app.legende(c, [{ cle: 'vu', couleur: '#e0b85c', texte: 'vu par la caméra' }, { cle: 'cache', couleur: '#28345a', texte: 'caché par le relief' }], () => { if (d && d.g) peindre(app, d.g, d.cls, recalcDist(d), dmaxDe(d)); }, masques);
+        bil = null; legender(app, c);
         const relancer = (() => { let t; return () => { clearTimeout(t); t = setTimeout(() => { retenirReglages(); calculer(app, c); }, 220); }; })();
         q._relancer = relancer;
         const lier = (cls, cle, unite) => { const inp = c.querySelector('.' + cls); inp.oninput = () => { etat[cle] = +inp.value; c.querySelector('.v-' + cls).textContent = Math.round(etat[cle]) + unite; if (apercu) { quitterApercu(app); c.querySelector('.apercu').textContent = 'Vue caméra'; c.querySelector('.apercu').setAttribute('aria-pressed', 'false'); } relancer(); }; };
@@ -469,7 +570,9 @@
         c.querySelector('.apercu').onclick = () => vueCamera(app, c);
         c.querySelector('.ajout').onclick = () => { if (!d || d.zSol == null) return; plan.push({ lon: +d.lon.toFixed(7), lat: +d.lat.toFixed(7), zSol: +d.zSol.toFixed(1), h: etat.h, cap: etat.cap, nacelle: etat.nacelle }); garderPlan(); majPlan(app, c); if (pil) pil.maj(); };
         c.querySelector('.undo').onclick = () => { plan.pop(); reprise = -1; garderPlan(); majPlan(app, c); };
-        c.querySelector('.raz').onclick = () => { plan = []; garderPlan(); majPlan(app, c); };
+        c.querySelector('.raz').onclick = () => { plan = []; garderPlan(); if (bil) { quitterBilan(app, c); if (d) calculer(app, c); } majPlan(app, c); };
+        const basculerBilan = q._bilan = () => { if (bil) { quitterBilan(app, c); if (d) calculer(app, c); else if (pil) pil.maj(); } else bilan(app, c); };
+        c.querySelector('.dbilan').onclick = basculerBilan; c.querySelector('.dfiche').onclick = () => fiche(app, c);
         c.querySelector('.kml').onclick = () => plan.length && exporter((opts.cle || 'drone') + '-plan.kml', 'application/vnd.google-earth.kml+xml', kml(plan, opts.nom || 'Plan de vol'));
         c.querySelector('.csv').onclick = () => plan.length && exporter((opts.cle || 'drone') + '-litchi.csv', 'text/csv', litchi(plan));
         majPlan(app, c);
@@ -489,13 +592,17 @@
           c.querySelector('.nac').value = etat.nacelle; c.querySelector('.v-nac').textContent = etat.nacelle + '°';
           viser = false; c.querySelector('.viser').setAttribute('aria-pressed', 'false'); retenirReglages();
         } else {
+          // Toucher le point d'une prise du plan (à moins de 22 points d'écran) la reprend, au lieu d'en poser une nouvelle à côté.
+          const pe = app.map.project(ll); let proche = -1, dmin = 22;
+          plan.forEach((p, i) => { const pp = app.map.project([p.lon, p.lat]), dd = Math.hypot(pp.x - pe.x, pp.y - pe.y); if (dd < dmin && i !== reprise) { dmin = dd; proche = i; } });
+          if (proche >= 0) { if (!pil) pleinEcran(app, c); if (q._reprendre) { q._reprendre(proche); return; } }
           d = { lon: ll.lng, lat: ll.lat }; reprise = -1; garde.ecrire(clePlan(opts.cle || 'defaut') + '.point', d);
           if (!pil) { pleinEcran(app, c); approcher(app); }
           if (!garde.lire('cartes.drone.reglages', null)) { etat.cap = ((Math.round(app.map.getBearing() / 5) * 5) % 360 + 360) % 360; c.querySelector('.cap').value = etat.cap; c.querySelector('.v-cap').textContent = etat.cap + '°'; }
         }
         calculer(app, c); if (pil) pil.maj();
       },
-      fermer(app) { tour++; if (pil) pil.fermer(); quitterApercu(app); viser = false; app.retirer('dronevue', ...couchesDrone, ...couchesPlan); for (const s of ['drone', 'droneplan']) if (app.map.getSource(s)) app.map.removeSource(s); matCourant = null; }
+      fermer(app) { tour++; bil = null; if (pil) pil.fermer(); quitterApercu(app); viser = false; app.retirer('dronevue', ...couchesDrone, ...couchesPlan); for (const s of ['drone', 'droneplan']) if (app.map.getSource(s)) app.map.removeSource(s); matCourant = null; }
     };
     // Distances gardées implicitement : on les recalcule pour repeindre après une bascule de légende.
     function recalcDist(dd) { const g = dd.g, [ci, cj] = position(g, dd.lon, dd.lat), out = new Float32Array(g.w * g.h); for (let k = 0; k < out.length; k++) if (dd.cls[k] === 1) { const i = k % g.w, j = (k - i) / g.w; out[k] = Math.hypot(i - ci, j - cj) * g.pas; } dd._dist = out; return out; }
