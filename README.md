@@ -121,3 +121,11 @@ Quatre fonds ne sont proposés que sur les cartes qui les demandent (`fondsEnPlu
 
 Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bilan** (toutes les prises projetées sur une même grille de relief : doré, vu par une prise ; vert, par plusieurs ; bleu sombre, dans un cadre mais caché ; surface totale et part de recouvrement) et **Fiche** (carte du plan et tableau des prises, à imprimer ; la colonne « Sol vu » se remplit quand le bilan est affiché). Toucher le point d'une prise du plan la reprend, au lieu d'en poser une nouvelle à côté.
 
+### La baie – Saint-Brieuc (`baie/`)
+
+Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
+
+- **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN (il n'y a pas de calcul vélo dans la Géoplateforme : le tracé peut prendre un sentier ou des marches). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent de l'heure en cours comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
+- **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
+- **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
+
