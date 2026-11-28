@@ -116,3 +116,12 @@ Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions
 ### Fonds par activité
 
 Quatre fonds ne sont proposés que sur les cartes qui les demandent (`fondsEnPlus` dans la configuration de la carte) : `pentes` (pentes de plus de 30° de l'IGN sur la carte au 1/25 000 — Tarentaise), `littoral` (carte littorale Shom-IGN — Voile, Saint-Brieuc), `infrarouge` (BD ORTHO en infrarouge — champignons) et `photo1950` (photos aériennes 1950-1965 — Saint-Brieuc, La Réunion). Les cartes de plongée ne prennent pas la carte littorale : leur propre dessin des fonds recouvre la mer.
+
+### La baie – Saint-Brieuc (`baie/`)
+
+Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
+
+- **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN (il n'y a pas de calcul vélo dans la Géoplateforme : le tracé peut prendre un sentier ou des marches). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent de l'heure en cours comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
+- **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
+- **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
+
