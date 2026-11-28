@@ -9,9 +9,11 @@
   const classe = h => { let j = 0; while (j < CLASSES.length - 1 && h >= CLASSES[j + 1][0]) j++; return j; };
 
   // Cimes d'une grille de hauteurs de couvert : sommets locaux d'au moins 3 m, plus hauts que leur entourage.
-  function reperer(mns, mnt, pente) {
+  // bati : masque des emprises de bâtiments sur la même grille (facultatif). Un toit à deux pans a une faîtière qui
+  // ressemble à une cime pour le laser : sous une emprise de la BD TOPO, la hauteur du couvert est mise à zéro.
+  function reperer(mns, mnt, pente, bati) {
     const { w, h, pas } = mns, n = w * h, brut = new Float32Array(n), c = new Float32Array(n);
-    for (let k = 0; k < n; k++) { const d = mns.z[k] - mnt.z[k]; brut[k] = d > 0 && d < 70 ? d : 0; }
+    for (let k = 0; k < n; k++) { const d = mns.z[k] - mnt.z[k]; brut[k] = !(bati && bati[k]) && d > 0 && d < 70 ? d : 0; }
     // moyenne sur neuf points : une cime est une forme, pas un retour isolé du laser
     for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i; c[k] = (brut[k - w - 1] + brut[k - w] + brut[k - w + 1] + brut[k - 1] + brut[k] + brut[k + 1] + brut[k + w - 1] + brut[k + w] + brut[k + w + 1]) / 9; }
     const cimes = [];
@@ -30,6 +32,35 @@
       cimes.push({ lon, lat, h: brut[k] > v ? brut[k] : v, sol: mnt.z[k] });
     }
     return cimes;
+  }
+
+  /* Emprises des bâtiments de la BD TOPO, rastérisées sur la grille du LiDAR (règle pair-impair, les cours intérieures
+     restent ouvertes), puis élargies d'environ 1,5 m : débords de toit et léger décalage entre le relevé et l'emprise. */
+  function masquer(features, g) {
+    const { w, h } = g, m = new Uint8Array(w * h), sx = w / (g.x1 - g.x0), sy = h / (g.y1 - g.y0);
+    for (const f of features) {
+      const geo = f.geometry; if (!geo) continue;
+      const polys = geo.type === 'Polygon' ? [geo.coordinates] : geo.type === 'MultiPolygon' ? geo.coordinates : [];
+      for (const poly of polys) {
+        const anneaux = poly.map(r => r.map(p => { const [x, y] = S.versMerc(p[0], p[1]); return [(x - g.x0) * sx, (g.y1 - y) * sy]; }));
+        let jmin = Infinity, jmax = -Infinity;
+        for (const r of anneaux) for (const p of r) { if (p[1] < jmin) jmin = p[1]; if (p[1] > jmax) jmax = p[1]; }
+        for (let j = Math.max(0, Math.floor(jmin)); j <= Math.min(h - 1, Math.ceil(jmax)); j++) {
+          const yc = j + 0.5, xs = [];
+          for (const r of anneaux) for (let a = 0; a < r.length - 1; a++) { const [x1, y1] = r[a], [x2, y2] = r[a + 1]; if ((y1 <= yc) !== (y2 <= yc)) xs.push(x1 + (yc - y1) * (x2 - x1) / (y2 - y1)); }
+          xs.sort((a, b) => a - b);
+          for (let q = 0; q + 1 < xs.length; q += 2) for (let i = Math.max(0, Math.ceil(xs[q] - 0.5)); i <= Math.min(w - 1, Math.floor(xs[q + 1] - 0.5)); i++) m[j * w + i] = 1;
+        }
+      }
+    }
+    const d = Math.max(1, Math.round(1.5 / g.pas)), out = new Uint8Array(w * h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) if (m[j * w + i]) for (let dj = -d; dj <= d; dj++) for (let di = -d; di <= d; di++) { const jj = j + dj, ii = i + di; if (jj >= 0 && ii >= 0 && jj < h && ii < w) out[jj * w + ii] = 1; }
+    return out;
+  }
+  async function bati(bb, g) {
+    const r = await fetch(`${S.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=BDTOPO_V3:batiment&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=${bb.join(',')},CRS:84&COUNT=5000&PROPERTYNAME=geometrie`);
+    if (!r.ok) throw new Error('BD TOPO ' + r.status);
+    return masquer((await r.json()).features || [], g);
   }
 
   /* Silhouette d'un arbre : un tronc mince, puis un houppier en fuseau fait de sept tranches à dix côtés, étroit en bas,
@@ -69,8 +100,10 @@
     async function lire(i, j) {
       const b = [i * pasLon, j * pasLat, (i + 1) * pasLon, (j + 1) * pasLat], mx = pasLon * MARGE / COTE, my = pasLat * MARGE / COTE, bb = [b[0] - mx, b[1] - my, b[2] + mx, b[3] + my];
       const [mns, mnt] = await Promise.all([app.grille(bb, COTE + 2 * MARGE, { surface: true }), app.grille(bb, COTE + 2 * MARGE)]);
+      // Sans les emprises (service muet), le carré est dessiné quand même, mais relu au prochain relevé.
+      let masque = null; try { masque = await bati(bb, mns); } catch (e) { console.warn('Bâtiments non lus, toits non écartés', e); }
       // lu avec une marge, pour que les cimes du bord soient vues ; on ne garde que celles du carré
-      return { b, arbres: reperer(mns, mnt, app.pentes(mnt).pente).filter(a => a.lon >= b[0] && a.lon < b[2] && a.lat >= b[1] && a.lat < b[3]), vu: 0 };
+      return { b, arbres: reperer(mns, mnt, app.pentes(mnt).pente, masque).filter(a => a.lon >= b[0] && a.lon < b[2] && a.lat >= b[1] && a.lat < b[3]), vu: 0, sansBati: !masque };
     }
     function dessiner() {
       c.arbres = [].concat(...[...carres.values()].map(k => k.arbres));
@@ -100,7 +133,7 @@
       async relever() {
         const moi = ++tour;
         if (m.getZoom() < ZMIN) { if (!c.arbres.length) { c.message = 'Zoome de plus près (un hameau, une ravine) : les arbres se dresseront autour du centre de la vue.'; prevenir(); } return; }
-        const l = voulus(), manquent = l.filter(([i, j]) => !carres.has(i + '/' + j));
+        const l = voulus(), manquent = l.filter(([i, j]) => { const k = carres.get(i + '/' + j); return !k || k.sansBati; });
         for (const [i, j] of l) { const k = carres.get(i + '/' + j); if (k) k.vu = ++horloge; }
         if (!manquent.length) return;
         app.occupe(true, 'Relevé des arbres…');
@@ -141,7 +174,7 @@
         <g stroke="#6b5744" stroke-width="2.5"><path d="M62 86v22M170 70v30M268 88v6"/></g>
         <path d="M170 34 V100" stroke="#e63946" stroke-width="1.4"/><path d="M165 34h10M165 100h10" stroke="#e63946" stroke-width="1.4"/>
         <text x="180" y="62" style="fill:#e63946">hauteur</text><text x="6" y="50" style="fill:#7fb069">surface (laser)</text><text x="6" y="126" style="fill:#b8963e">sol nu</text></svg>`,
-      aide: 'Autour du centre de la vue, la carte lit le LiDAR HD deux fois (la surface, puis le sol nu) : la différence est la hauteur du couvert. Chaque sommet de ce couvert est pris pour une cime, et dressé en arbre à sa hauteur : la silhouette est la même pour tous, seule la taille est mesurée. Le relevé suit la carte, par carrés de 400 m, et garde les huit derniers carrés vus. Dans une forêt serrée, plusieurs arbres peuvent n\'en faire qu\'un, et un grand houppier en donner deux ; un pylône, un rocher isolé peuvent passer pour un arbre. Le relevé a quelques années : un arbre a pu pousser ou tomber. Pour un vol, garder une marge. Les arbres restent sur la carte quand on change de thème, jusqu\'à « Retirer les arbres ».',
+      aide: 'Autour du centre de la vue, la carte lit le LiDAR HD deux fois (la surface, puis le sol nu) : la différence est la hauteur du couvert. Chaque sommet de ce couvert est pris pour une cime, et dressé en arbre à sa hauteur : la silhouette est la même pour tous, seule la taille est mesurée. Le relevé suit la carte, par carrés de 400 m, et garde les huit derniers carrés vus. Dans une forêt serrée, plusieurs arbres peuvent n\'en faire qu\'un, et un grand houppier en donner deux ; les bâtiments de la BD TOPO sont écartés, mais un bâtiment récent qu\'elle ne connaît pas encore, un pylône, un rocher isolé peuvent passer pour un arbre. Le relevé a quelques années : un arbre a pu pousser ou tomber. Pour un vol, garder une marge. Les arbres restent sur la carte quand on change de thème, jusqu\'à « Retirer les arbres ».',
       async ouvrir(app) {
         ctl = couche(app);
         const c = app.repondre(q.libelle, `<p class="etat">Relevé des arbres…</p>
@@ -164,6 +197,6 @@
     };
     return q;
   }
-  S.arbres = { cimes, couche, reperer };
+  S.arbres = { cimes, couche, reperer, masquer };
 
 })();
