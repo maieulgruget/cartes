@@ -793,7 +793,7 @@
         }
         reponse.querySelector('h2 .oeil').onclick = e => { masque = !masque; e.target.setAttribute('aria-pressed', !masque); appliquerMasque(); };
         // Les explications (ce qui est calculé, comment, avec quelle fiabilité) se rangent sous un seul intitulé.
-        const corps = reponse.querySelector('.corps'), notes = [...corps.querySelectorAll(':scope > p.petit')], q = app.active;
+        const corps = reponse.querySelector('.corps'), notes = [...corps.querySelectorAll(':scope > p[class="petit"]')]   /* seulement les paragraphes d'explication purs : un paragraphe que le thème remplit ensuite (« horaire petit », « etat petit ») reste dans le panneau */, q = app.active;
         /* Le panneau ne porte que la réponse. Tout ce qui explique (ce que la carte calcule, comment, avec quelle fiabilité)
            sort du panneau et s'ouvre en fenêtre par le bouton « ? » : un schéma s'il y en a un (q.schema), l'explication
            du thème phrase par phrase, puis les précisions propres à la vue affichée. */
