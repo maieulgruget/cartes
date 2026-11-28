@@ -122,6 +122,10 @@ body.libre .outils button.fond { opacity: 0.85; }
   #fiche { display: block; padding: 0; font-family: "Source Sans 3", Arial, sans-serif; font-size: 11pt; line-height: 1.4; color: #111; }
   #fiche h1 { font-family: "Source Serif 4", Georgia, serif; font-size: 20pt; margin: 0; color: #1a2e4a; }
   #fiche .sous { color: #555; margin: 2px 0 8px; }
+  #fiche table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; font-variant-numeric: tabular-nums; }
+  #fiche th, #fiche td { text-align: right; padding: 3px 5px; border-bottom: 1px solid #ccc; }
+  #fiche th { color: #555; font-weight: 600; }
+  #fiche th:first-child, #fiche td:first-child { text-align: left; }
   #fiche img { width: 100%; max-height: 105mm; object-fit: cover; border: 1px solid #ccc; }
   #fiche svg { color: #1a2e4a; max-height: 48mm; }
   #fiche .fort { font-weight: 700; color: #1a2e4a; }

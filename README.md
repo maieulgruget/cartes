@@ -117,6 +117,10 @@ Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions
 
 Quatre fonds ne sont proposés que sur les cartes qui les demandent (`fondsEnPlus` dans la configuration de la carte) : `pentes` (pentes de plus de 30° de l'IGN sur la carte au 1/25 000 — Tarentaise), `littoral` (carte littorale Shom-IGN — Voile, Saint-Brieuc), `infrarouge` (BD ORTHO en infrarouge — champignons) et `photo1950` (photos aériennes 1950-1965 — Saint-Brieuc, La Réunion). Les cartes de plongée ne prennent pas la carte littorale : leur propre dessin des fonds recouvre la mer.
 
+### Drone : bilan du plan et fiche
+
+Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bilan** (toutes les prises projetées sur une même grille de relief : doré, vu par une prise ; vert, par plusieurs ; bleu sombre, dans un cadre mais caché ; surface totale et part de recouvrement) et **Fiche** (carte du plan et tableau des prises, à imprimer ; la colonne « Sol vu » se remplit quand le bilan est affiché). Toucher le point d'une prise du plan la reprend, au lieu d'en poser une nouvelle à côté.
+
 ### La baie – Saint-Brieuc (`baie/`)
 
 Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
