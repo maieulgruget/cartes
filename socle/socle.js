@@ -650,13 +650,12 @@
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
     const attente = el('div', { class: 'attente', hidden: '' }, 'Calcul…');
-    const direct = el('div', { class: 'direct', hidden: '' });
     const menu = el('div', { class: 'menu', hidden: '' });
     const bCartes = el('button', { class: 'cartes', 'aria-label': 'Revenir à toutes les cartes', title: 'Toutes les cartes' }, '‹');
     bCartes.onclick = () => { location.href = cfg.racine; };
     // Repère de la carte libre : le seul bouton qui reste, avec celui des fonds, quand tout le reste est rangé.
     const bRepere = el('button', { class: 'repere', 'aria-label': 'Faire revenir les boutons et le panneau', hidden: '' }, '☰');
-    document.body.append(bCartes, bTitre, outils, bas, attente, direct, menu, bRepere);
+    document.body.append(bCartes, bTitre, outils, bas, attente, menu, bRepere);
 
     /* Ordinateur (et tablette couchée) : dès que la fenêtre est assez grande, les thèmes et la réponse quittent le bas
        de l'écran pour une colonne à gauche, de la largeur d'un téléphone : chaque panneau s'y lit comme il a été dessiné.
@@ -806,8 +805,8 @@
       get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
       occupe(oui, texte) { attente.textContent = texte || 'Calcul…'; attente.hidden = !oui; },
       // Remplace le sous-titre sous le nom de la carte (la mer du moment, par exemple) ; rien : le sous-titre d'origine.
-      // En carte libre (le titre caché), le même texte reste lisible dans une étiquette en haut à gauche.
-      sousTitre(t) { bTitre.querySelector('span').innerHTML = propre(t == null ? cfg.sousTitre || '' : t) + '<i class="m"> · menu ▾</i>'; direct.textContent = t || ''; direct.hidden = !t; },
+      // Le grand écran garde le sous-titre d'origine ; la carte libre n'en montre aucun.
+      sousTitre(t) { bTitre.querySelector('span').innerHTML = (t == null ? propre(cfg.sousTitre || '') : `<span class="st-moment">${propre(t)}</span><span class="st-orig">${propre(cfg.sousTitre || '')}</span>`) + '<i class="m"> · menu ▾</i>'; },
       // Emprise de la vue courante, élargie d'une marge (fraction), bornée pour rester raisonnable en vue inclinée.
       emprise(marge) {
         const b = map.getBounds(), c = map.getCenter(); let o = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
