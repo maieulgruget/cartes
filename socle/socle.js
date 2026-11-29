@@ -16,7 +16,6 @@
      celle du matériau des murs (premier chiffre du code des fichiers fonciers ; l'enduit blanc cassé par défaut). */
   const COULEUR_USAGE = ['match', ['get', 'usage_1'], 'Résidentiel', '#e8dcc2', 'Commercial et services', '#7aa6c2', 'Industriel', '#9a8fb5', 'Agricole', '#c9b458', 'Religieux', '#c97b63', 'Sportif', '#7fb069', 'Annexe', '#cfcfcf', '#d6d2c8'];
   const COULEUR_MATERIAU = ['match', ['slice', ['to-string', ['coalesce', ['get', 'materiaux_des_murs'], '0']], 0, 1], '1', '#b9ad9c', '2', '#c8a878', '3', '#d6d2ca', '4', '#a8553e', '5', '#ece6da', '6', '#9b7653', '#e6dfd2'];
-  const LEGENDE_USAGE = [['Habitat', '#e8dcc2'], ['Commerce, services', '#7aa6c2'], ['Industrie', '#9a8fb5'], ['Agricole', '#c9b458'], ['Culte', '#c97b63'], ['Sport', '#7fb069'], ['Annexe', '#cfcfcf']];
 
   // ---------- Géométrie ----------
   const versMerc = (lon, lat) => [lon * R / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * R / Math.PI];
@@ -567,8 +566,6 @@
     if (cfg.sansNoms) style.layers = style.layers.filter(l => !(l.type === 'symbol' && cfg.sansNoms.includes(l['source-layer'])));
     const textes = style.layers.filter(l => l.type === 'symbol').map(l => l.id);
     style.layers.splice(style.layers.findIndex(l => l.id === 'analyses') + 1, 0,
-      // Bâtiments à plat, colorés par usage (réglage « Par usage » sans volumes).
-      { id: 'batiments2d', type: 'fill', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15, layout: { visibility: 'none' }, paint: { 'fill-color': COULEUR_USAGE, 'fill-opacity': 0.75, 'fill-outline-color': 'rgba(60, 60, 60, 0.35)' } },
       { id: 'batiments3d', type: 'fill-extrusion', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15, layout: { visibility: 'none' },
         paint: { 'fill-extrusion-height': ['coalesce', ['get', 'hauteur'], 4], 'fill-extrusion-opacity': 0.8, 'fill-extrusion-vertical-gradient': true, 'fill-extrusion-color': COULEUR_MATERIAU } });
 
@@ -601,14 +598,13 @@
     /* D'office : en volume sur le fond gris, et sur la photo là où la carte a ses bâtiments LoD2 (cfg.lod2) ; plats ailleurs.
        Style d'office : réaliste sur la photo (toits photo, murs selon le matériau), par usage sur le gris et les autres
        fonds ; sur le Plan HD, un style propre (toits de la couleur du plan, murs gris), sans autre choix. */
-    let batiments = null, couleursBat = null;   // null : le choix d'office ; couleursBat : 'reel' ou 'usage'
+    let batiments = null;   // null : le choix d'office
     function batOn() { return batiments === null ? fond === 'gris' || (!!cfg.lod2 && surPhoto()) : batiments; }
-    function couleurs() { return fond === 'plan' ? 'plan' : couleursBat || (surPhoto() ? 'reel' : 'usage'); }   // sur le Plan HD, un seul style
+    function couleurs() { return fond === 'plan' ? 'plan' : surPhoto() ? 'reel' : 'usage'; }
     const majBatiments = () => {
       const v = relief3d && batOn() && sourceRelief !== 'surface';
       map.setLayoutProperty('batiments3d', 'visibility', v ? 'visible' : 'none');
-      map.setPaintProperty('batiments3d', 'fill-extrusion-color', couleurs() === 'usage' ? COULEUR_USAGE : couleurs() === 'plan' ? '#c4c4c4' : COULEUR_MATERIAU);
-      map.setLayoutProperty('batiments2d', 'visibility', !v && couleursBat === 'usage' ? 'visible' : 'none');   // à plat, l'usage seulement si on l'a demandé
+      map.setPaintProperty('batiments3d', 'fill-extrusion-color', couleurs() === 'usage' ? COULEUR_USAGE : couleurs() === 'plan' ? '#efe3c2' : COULEUR_MATERIAU);
       if (lod2) { lod2.couleurs(couleurs()); lod2.maj(v); }
     };
     map.on('zoomend', () => { if (lod2) majBatiments(); });
@@ -675,17 +671,19 @@
        dessus (0 : aucun). La carte géologique et les cartes anciennes ne couvrent que la métropole : une carte peut en
        écarter (cfg.geologie = false, cfg.fondsExclus = ['etatmajor', …]). À l'inverse, les fonds marqués « enPlus » ne sont
        proposés que sur les cartes qui les demandent (cfg.fondsEnPlus = ['pentes', …]) : chacun sert une activité, pas toutes. */
+    /* L'ordre est celui de la liste, rangée par usage : se repérer (plan, gris, photo), pour l'activité (randonnée, ski,
+       mer), lire le terrain (relief, géologie, végétation), puis les cartes anciennes. */
     const FONDS = {
-      plan: { nom: 'Plan HD', note: 'Plan IGN HD, drapé sur le relief', calques: ['plan'], estompe: 0 },
-      scan25: { nom: 'Carte 25', note: 'carte de randonnée au 1/25 000 (SCAN 25)', calques: ['scan25'], estompe: 0, sansNoms: true },
-      pentes: { nom: 'Pentes', note: 'pentes de plus de 30° sur la carte au 1/25 000 : jaune 30°, orange 35°, rouge 40°, violet 45°', calques: ['scan25', 'pentes'], estompe: 0, sansNoms: true, enPlus: true },
-      littoral: { nom: 'Carte marine', note: 'carte littorale Shom-IGN : sondes, dangers, balisage, estran', calques: ['littoral'], estompe: 0, sansNoms: true, enPlus: true },
-      gris: { nom: 'Gris', note: 'fond sobre, bâtiments en volume de près', calques: [], estompe: 0.4 },
-      ortho: { nom: 'Photo', note: 'photographie aérienne, la plus fine disponible de près', calques: ['ortho', 'orthothr'], estompe: 0.12 },
-      recent: { nom: 'Photo 2025', note: 'ortho-express 2025 là où elle existe : plus récente, moins soignée', calques: ['ortho', 'orthorecent', 'orthothr'], estompe: 0.12, photo: true },
-      infrarouge: { nom: 'Infrarouge', note: 'photo en infrarouge : feuillus rouge vif, résineux rouge sombre, sol nu et roche gris-bleu', calques: ['infrarouge'], estompe: 0.12, enPlus: true },
-      ombrage: { nom: 'Relief', note: 'ombrage du LiDAR HD', calques: ['ombrage'], estompe: 0 },
-      geologie: { nom: 'Géologie', note: 'cartes géologiques du BRGM, trois échelles', calques: ['geol1m', 'geol250', 'geologie'], estompe: 0.25 },
+      plan: { groupe: 'reperer', nom: 'Plan HD', note: 'Plan IGN HD, drapé sur le relief', calques: ['plan'], estompe: 0 },
+      gris: { groupe: 'reperer', nom: 'Gris', note: 'fond sobre, bâtiments en volume de près', calques: [], estompe: 0.4 },
+      ortho: { groupe: 'reperer', nom: 'Photo', note: 'photographie aérienne, la plus fine disponible de près', calques: ['ortho', 'orthothr'], estompe: 0.12 },
+      recent: { groupe: 'reperer', nom: 'Photo 2025', note: 'ortho-express 2025 là où elle existe : plus récente, moins soignée', calques: ['ortho', 'orthorecent', 'orthothr'], estompe: 0.12, photo: true },
+      scan25: { groupe: 'activite', nom: 'Carte 25', note: 'carte de randonnée au 1/25 000 (SCAN 25)', calques: ['scan25'], estompe: 0, sansNoms: true },
+      pentes: { groupe: 'activite', nom: 'Pentes', note: 'pentes de plus de 30° sur la carte au 1/25 000 : jaune 30°, orange 35°, rouge 40°, violet 45°', calques: ['scan25', 'pentes'], estompe: 0, sansNoms: true, enPlus: true },
+      littoral: { groupe: 'activite', nom: 'Carte marine', note: 'carte littorale Shom-IGN : sondes, dangers, balisage, estran', calques: ['littoral'], estompe: 0, sansNoms: true, enPlus: true },
+      ombrage: { groupe: 'terrain', nom: 'Relief', note: 'ombrage du LiDAR HD', calques: ['ombrage'], estompe: 0 },
+      geologie: { groupe: 'terrain', nom: 'Géologie', note: 'cartes géologiques du BRGM, trois échelles', calques: ['geol1m', 'geol250', 'geologie'], estompe: 0.25 },
+      infrarouge: { groupe: 'terrain', nom: 'Infrarouge', note: 'photo en infrarouge : feuillus rouge vif, résineux rouge sombre, sol nu et roche gris-bleu', calques: ['infrarouge'], estompe: 0.12, enPlus: true },
       photo1950: { nom: 'Photo 1950', note: 'photographies aériennes de 1950 à 1965', calques: ['photo1950'], estompe: 0.12, ancien: true, enPlus: true },
       carte1950: { nom: 'Carte 1950', note: 'carte topographique des années 1950', calques: ['carte1950'], estompe: 0.12, ancien: true },
       etatmajor: { nom: 'État-major', note: 'carte de l\'état-major, 1820-1866', calques: ['etatmajor'], estompe: 0.12, ancien: true },
@@ -699,7 +697,7 @@
     let fond = 'gris', nomsEteints = false;
     const surFond = [];   // fonctions prévenues à chaque changement de fond
     function mettreFond(f) {
-      batiments = null; couleursBat = null;
+      batiments = null;
       if (!FONDS[f]) f = 'plan';
       fond = f; bFond.setAttribute('aria-label', 'Fond de carte : ' + FONDS[f].nom); bFond.title = 'Fond : ' + FONDS[f].nom;
       if ((f === 'gris') !== grisAllume) { grisAllume = f === 'gris'; for (const id of dessinGris) map.setLayoutProperty(id, 'visibility', grisAllume ? 'visible' : 'none'); }
@@ -719,20 +717,16 @@
     function ouvrirFonds() {
       const ligne = f => `<button data-f="${f}" aria-pressed="${f === fond}">${FONDS[f].nom}<small>${FONDS[f].note}</small></button>`;
       const anciens = fonds.filter(f => FONDS[f].ancien);
-      const puce = (cl, oui, t) => `<span class="${cl}" role="button" aria-pressed="${oui}">${t}</span>`;
-      listeFonds.innerHTML = `<p>Bâtiments</p><div class="reglebat">${puce('b-plats', !batOn(), 'Plats')}${puce('b-volume', batOn(), 'En volume')}</div>`
-        + (fond === 'plan' ? '' : `<div class="reglebat">${puce('b-reel', couleurs() !== 'usage', 'Réalistes')}${puce('b-usage', couleurs() === 'usage', 'Par usage')}</div>`)
-        + (couleurs() === 'usage' ? `<div class="legbat">${LEGENDE_USAGE.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>` : '')
-        + `<small class="notebat">${batOn() ? (cfg.lod2 ? 'Toits en pente (LiDAR HD) là où ils sont calculés, volumes ailleurs' : 'Volumes de la BD TOPO') + ', en vue 3D à partir du zoom 15.' : 'Les volumes viennent en vue 3D, à partir du zoom 15.'}</small><p>Fonds</p>` + fonds.filter(f => !FONDS[f].ancien).map(ligne).join('') + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
+      /* Un seul réglage des bâtiments, en bas : en volume ou non. Leur style suit le fond (réaliste sur la photo, par usage
+         sur le gris, aux couleurs du plan sur le Plan HD) ; d'office ils sont en volume sur le gris et la photo. */
+      const GROUPES = [['reperer', 'Se repérer'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain']];
+      listeFonds.innerHTML = GROUPES.map(([g, t]) => { const l = fonds.filter(f => FONDS[f].groupe === g); return l.length ? `<p>${t}</p>` + l.map(ligne).join('') : ''; }).join('')
+        + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '')
+        + `<p>Calques</p><button class="bat" aria-pressed="${batOn()}">Bâtiments en volume<small>${batOn() ? 'affichés' : 'retirés'} ; en vue 3D, à partir du zoom 15${cfg.lod2 ? ', toits en pente là où ils sont calculés' : ''}</small></button>`;
       listeFonds.hidden = false;
     }
     listeFonds.onclick = e => {
-      const r = e.target.closest('.reglebat > span');
-      if (r) {
-        if (r.classList.contains('b-plats') || r.classList.contains('b-volume')) { batiments = r.classList.contains('b-volume'); poserRelief(); if (batiments && !relief3d) mettre3d(true); }
-        else couleursBat = r.classList.contains('b-usage') ? 'usage' : 'reel';
-        majBatiments(); ouvrirFonds(); return;
-      }
+      if (e.target.closest('.bat')) { batiments = !batOn(); poserRelief(); if (batiments && !relief3d) mettre3d(true); majBatiments(); ouvrirFonds(); return; }
       const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
     bFond.onclick = e => { e.stopPropagation(); if (listeFonds.hidden) ouvrirFonds(); else listeFonds.hidden = true; };
     document.addEventListener('click', e => { if (!listeFonds.hidden && !listeFonds.contains(e.target)) listeFonds.hidden = true; });

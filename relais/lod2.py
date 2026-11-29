@@ -5,7 +5,7 @@
 Pour chaque dalle LiDAR HD de 1 km touchant l'emprise : télécharge le nuage classé (COPC), les emprises de bâtiments
 de la BD TOPO et la photo aérienne (25 cm), lance Roofer (LoD2.2), puis écrit dans <carte>/lod2/ :
   - XXXX_YYYY.bin  le maillage compact de la dalle (format plus bas), compressé en gzip ;
-  - XXXX_YYYY.webp la photo de la dalle (25 cm), seulement avec LOD2_PHOTO=1 (la carte ne texture plus les toits) ;
+  - XXXX_YYYY.webp la photo de la dalle (50 cm), avec LOD2_PHOTO=1 : elle texture les toits en style réaliste ;
   - index.json     la liste des dalles, leur passage au Mercator, et les bâtiments reconstruits (pour masquer leurs
                    blocs extrudés de la BD TOPO).
 Les fichiers téléchargés et la sortie de Roofer restent dans un dossier de travail (LOD2_TRAVAIL, /tmp/lod2 par défaut),
@@ -182,10 +182,10 @@ def main():
         photo = os.path.join(sortie, nom + '.webp')
         if os.environ.get('LOD2_PHOTO') and not os.path.exists(photo):   # LOD2_PHOTO=1 : la photo de la dalle (25 cm), pour texturer les toits ; la carte ne s'en sert plus
             q = {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': 'ORTHOIMAGERY.ORTHOPHOTOS', 'STYLES': '', 'CRS': 'EPSG:2154',
-                 'BBOX': f'{x0},{y0},{x0 + 1000},{y0 + 1000}', 'WIDTH': 4096, 'HEIGHT': 4096, 'FORMAT': 'image/jpeg'}
+                 'BBOX': f'{x0},{y0},{x0 + 1000},{y0 + 1000}', 'WIDTH': 4096, 'HEIGHT': 4096, 'FORMAT': 'image/jpeg'}   # relevée à 25 cm, réduite à 50 cm pour la carte (plus bas)
             telecharger(f'{GEOPF}/wms-r/wms?' + urllib.parse.urlencode(q), os.path.join(w, 'ortho.jpg'))
             from PIL import Image
-            Image.open(os.path.join(w, 'ortho.jpg')).save(photo, quality=65, method=6)
+            Image.open(os.path.join(w, 'ortho.jpg')).resize((2048, 2048), Image.LANCZOS).save(photo, quality=72, method=6)   # 2 048 px : 16 Mo de mémoire graphique par dalle au lieu de 64
         rs = os.path.join(w, 'roofer')
         if not any(f.endswith('.city.jsonl') for f in os.listdir(rs)) if os.path.isdir(rs) else True:
             os.makedirs(rs, exist_ok=True)
