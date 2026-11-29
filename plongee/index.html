@@ -27,7 +27,7 @@
   const F = 'Europe/Paris';
   // La carte s'ouvre à plat, le temps que le relief du secteur (terre et fonds) remplace celui du socle ; elle bascule ensuite en 3D.
   const app = await Socle.creer({
-    id: 'plongee', racine: '../', titre: 'Sous la surface', sousTitre: 'Lérins, golfe Juan, cap d\'Antibes',
+    id: 'plongee', racine: '../', vigilance: ['06'], titre: 'Sous la surface', sousTitre: 'Lérins, golfe Juan, cap d\'Antibes',
     chercher: 'Chercher un cap, une île, une plage, un port',   // ce que la recherche invite à trouver sur cette carte
     centre: [7.0540, 43.5250], zoom: 12.6, pitch: 0, bearing: -12, pitch3d: 58,
     limites: [[6.80, 43.37], [7.28, 43.67]],
