@@ -24,6 +24,7 @@
 <script src="../socle/maree.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/vent.js"></script>
+<script src="../socle/direct.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
@@ -1113,6 +1114,9 @@
   famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true, point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
+
+  // Le fond en direct, sans thème ouvert : la pluie au radar, le vent sur la mer, la lumière du soleil de l'heure.
+  Socle.direct.installer(app);
 })();
 </script>
 </body>
