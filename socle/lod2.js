@@ -14,6 +14,7 @@
   // Toits « par usage » : dissociés des murs, teintés selon leur matériau (fichiers fonciers) : 1 tuiles, 2 ardoises, 3 zinc
   // ou aluminium, 4 béton. Un toit au matériau inconnu prend la teinte du pays (cfg.toitDefaut : 'ardoise' ou 'tuile').
   const TOITS = { 1: [176, 87, 60], 2: [79, 89, 101], 3: [154, 164, 171], 4: [168, 163, 154] }, TOIT_DEFAUT = { ardoise: 2, tuile: 1, zinc: 3 };
+  const FORMAT = 4;   // version du format des dalles, écrite par relais/lod2.py
   let THREE = null;
 
   // Un fichier compressé par relais/lod2.py (gzip) ; servi déjà décompressé si le serveur s'en est chargé.
@@ -26,7 +27,7 @@
 
   function decoder(buf, toitDefaut) {
     const dv = new DataView(buf), [ver, nvt, nit, nvm, nim] = [0, 4, 8, 12, 16].map(o => dv.getUint32(o, true));
-    if (ver !== 4) throw new Error('version de dalle inconnue : ' + ver);
+    if (ver !== FORMAT) throw new Error('version de dalle inconnue : ' + ver + ' (rechargez la page)');
     let o = 20;
     // c : couleur réaliste (murs : matériau ; toits : aucune, la photo les habille) ; cu : couleur par usage.
     const lire = (nv, ni, taille, murs) => {
@@ -107,7 +108,7 @@
     async function charger(nom) {
       const dl = index.dalles[nom]; charges.set(nom, { attente: true });
       try {
-        const buf = await lireBinaire(base + nom + '.bin');
+        const buf = await lireBinaire(base + nom + '.bin' + suffixe());
         if (!charges.has(nom)) return;
         const parties = decoder(buf, TOIT_DEFAUT[app.cfg.toitDefaut] || 1), exag = exagActuelle(), scene = new THREE.Scene();
         // Un peu de transparence : la carte (rues, noms) se devine encore entre et derrière les bâtiments.
@@ -126,7 +127,7 @@
     // Réaliste : toits photo, murs selon leur matériau sous une façade commune. Par usage : murs selon l'usage, toits selon leur matériau. Plan : deux teintes.
     // La photo des toits ne se charge qu'en style réaliste ; en l'attendant, le toit garde la teinte de son matériau.
     function teinter(c) {
-      if (mode === 'reel' && !c.photo) c.photo = new THREE.TextureLoader().loadAsync(base + c.nom + '.webp').then(tex => {
+      if (mode === 'reel' && !c.photo) c.photo = new THREE.TextureLoader().loadAsync(base + c.nom + '.webp' + suffixe()).then(tex => {
         if (charges.get(c.nom) !== c) { tex.dispose(); return; }
         tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; c.mt.map = tex; c.mt.needsUpdate = true; c.photoPrete = true; c.mode = null; teinter(c); map.triggerRepaint();
       }).catch(() => {});
@@ -139,6 +140,7 @@
       const c = charges.get(nom); charges.delete(nom); if (!c || c.attente) return;
       c.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (c.mt.map) c.mt.map.dispose(); for (const m of [c.mt, c.mtu, c.mm, c.mmu, c.mtp, c.mmp]) m.dispose();
     }
+    const suffixe = () => '?v=' + encodeURIComponent((index && index.fait) || FORMAT);
     const exagActuelle = () => (map.getTerrain() || {}).exaggeration || 1;
 
     // Les blocs de la BD TOPO s'effacent sous les bâtiments reconstruits des dalles chargées.
@@ -192,7 +194,9 @@
         actif = oui;
         if (!actif) { for (const nom of [...charges.keys()]) liberer(nom); masquer(); map.triggerRepaint(); return; }
         if (!THREE) THREE = await import('https://unpkg.com/three@0.169.0/build/three.module.min.js');
-        if (!index) index = await (await fetch(base + 'index.json')).json();
+        // L'index est toujours relu (pas de cache) ; les dalles sont demandées avec sa date de fabrication : après une mise à
+        // jour, le navigateur ne mélange pas d'anciennes dalles avec un nouveau module, ni l'inverse.
+        if (!index) index = await (await fetch(base + 'index.json', { cache: 'no-cache' })).json();
         if (!actif) return;
         poserCouche(); choisir();
       }
