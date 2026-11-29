@@ -612,60 +612,114 @@
     [2286060, 'Huître plate', 'plate', 'L\'huître d\'ici, devenue rare après les maladies des années 1970 et 1980. Un programme de restauration, FOREVER, recense ses bancs sauvages en Bretagne.'],
     [8288896, 'Moule', 'moule', 'Sauvage, en grappes serrées sur les rochers ; élevée sur les bouchots du fond de baie.']];
   const NOMC = new Map(COQ.map(c => [c[0], c]));
+  // Repères de terrain, comme pour les oiseaux : pas une planche d'identification.
+  const FICHES_C = {
+    creuse: { latin: 'Magallana gigas', taille: '8 à 20 cm', ou: 'Fixée sur les rochers, les blocs et les ouvrages, du milieu au bas de l\'estran ; elle forme des récifs dans les anses abritées.', signe: 'Allongée, épaisse et feuilletée, aux bords ondulés ; la valve du dessous est creuse.' },
+    plate: { latin: 'Ostrea edulis', taille: '6 à 12 cm', ou: 'Surtout sous la basse mer, sur les fonds de graviers et de coquilles : on la voit aux plus grandes marées.', signe: 'Ronde et plate, écailles serrées en lames, teinte brun verdâtre.' },
+    moule: { latin: 'Mytilus edulis', taille: '4 à 8 cm', ou: 'En bancs serrés sur les rochers battus et les pieux, au milieu de l\'estran.', signe: 'Bleu-noir, allongée, accrochée par ses fils (le byssus).' }
+  };
+  /* Coquillages dessinés, dans l'esprit des poissons et des oiseaux : une vignette sur fond d'eau et de sable pour la
+     liste, une silhouette détourée pour la carte. */
+  function dessinCoq(g, nu) {
+    const fond = nu ? '' : '<rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="30" width="40" height="10" fill="#d9c79c"/>';
+    const corps = {
+      creuse: '<path d="M7 25C5 17 12 9 22 8c8-.5 13 4 11 9-1.5 4 1.5 9-4 13-6 4.5-16 3-22-5z" fill="#b8ae98" stroke="#6f6553" stroke-width="1.3"/><path d="M10 24c-1-6 4-12 11-12.5M13.5 25.5c-.5-5 3-10 8.5-10.5M17.5 26.5c0-4 2-7 6.5-7.5" fill="none" stroke="#857b66" stroke-width="1.1"/><path d="M21 11.5c6-.5 10 2.5 9 5.5M22.5 15.5c4 0 6.5 2 5.5 5" fill="none" stroke="#e2dac8" stroke-width="1"/>',
+      plate: '<path d="M20 7c9 0 14 7 13 14-1 8-7 12-13 12S7 28 7 21C7 13 12 7 20 7z" fill="#c8b88f" stroke="#6f5f3e" stroke-width="1.3"/>' + [10, 7, 4].map(r => `<ellipse cx="20" cy="22" rx="${r}" ry="${r * 0.9}" fill="none" stroke="#97845c" stroke-width="1"/>`).join('') + '<path d="M17 8.5h6" stroke="#6f5f3e" stroke-width="1.6" stroke-linecap="round"/>',
+      moule: '<g transform="rotate(-35 20 20)"><path d="M5 20c3-7 17-9 30-3-2 6-13 10-26 8-3-.5-4-2.5-4-5z" fill="#283650" stroke="#0f1726" stroke-width="1.3"/><path d="M8 20.5c7-3 17-3.5 25-2" stroke="#7d95c4" stroke-width="1.2" fill="none"/><path d="M10 22.5c7-1.5 15-1.5 21-1.5" stroke="#4f5f86" stroke-width="0.9" fill="none"/></g>'
+    }[g];
+    return `<svg viewBox="0 0 40 40" aria-hidden="true">${fond}${corps}</svg>`;
+  }
+  const TOUS_C = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="30" width="40" height="10" fill="#d9c79c"/>'
+    + '<g transform="translate(-4 6) scale(0.6)"><path d="M7 25C5 17 12 9 22 8c8-.5 13 4 11 9-1.5 4 1.5 9-4 13-6 4.5-16 3-22-5z" fill="#b8ae98" stroke="#6f6553" stroke-width="1.6"/></g>'
+    + '<g transform="translate(15 2) scale(0.55)"><path d="M20 7c9 0 14 7 13 14-1 8-7 12-13 12S7 28 7 21C7 13 12 7 20 7z" fill="#c8b88f" stroke="#6f5f3e" stroke-width="1.8"/></g>'
+    + '<g transform="translate(13 17) scale(0.6) rotate(-35 20 20)"><path d="M5 20c3-7 17-9 30-3-2 6-13 10-26 8-3-.5-4-2.5-4-5z" fill="#283650" stroke="#0f1726" stroke-width="1.6"/></g></svg>';
+  const ficheCoq = (g, courte) => { const k = COQ.find(c => c[2] === g), f = FICHES_C[g]; if (!k || !f) return '';
+    return courte ? `<span class="fort">${k[1]}</span><small>${f.taille} · ${f.signe}</small>`
+      : `<div class="ficheo"><p style="margin:8px 0 2px"><span class="fort">${k[1]}</span> <i style="color:var(--muted)">${f.latin}</i> · ${f.taille}.</p><p class="petit2" style="margin:2px 0">${k[3]}</p><p class="petit2" style="margin:2px 0"><b>À quoi on la reconnaît</b> : ${f.signe}</p><p class="petit2" style="margin:2px 0"><b>Où la chercher</b> : ${f.ou}</p></div>`; };
   const bouchots = await (await fetch('bouchots.geojson')).json();
   {
-    // Pieux en files (motif répété) et pictogrammes des coquillages, dessinés une fois.
+    // Pieux en files (motif répété), dessinés une fois.
     const t = document.createElement('canvas'); t.width = t.height = 16; const x = t.getContext('2d'); x.fillStyle = 'rgba(62,44,28,0.85)';
     for (const [a, b] of [[3, 2], [3, 6], [3, 10], [3, 14], [11, 0], [11, 4], [11, 8], [11, 12]]) { x.beginPath(); x.arc(a, b, 1.15, 0, 7); x.fill(); }
     map.addImage('pieux', x.getImageData(0, 0, 16, 16), { pixelRatio: 2 });
-    const picto = (nom, dessin) => { const c = document.createElement('canvas'); c.width = c.height = 56; const g = c.getContext('2d');
-      g.beginPath(); g.arc(28, 28, 25, 0, 7); g.fillStyle = '#f3ead2'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1a2e4a'; g.stroke(); dessin(g); map.addImage(nom, g.getImageData(0, 0, 56, 56), { pixelRatio: 2 }); };
-    picto('coq-creuse', g => { g.save(); g.translate(28, 29); g.rotate(-0.5); g.beginPath(); g.moveTo(-15, 2); g.bezierCurveTo(-14, -11, 2, -14, 13, -6); g.bezierCurveTo(17, 0, 12, 9, 2, 11); g.bezierCurveTo(-8, 13, -15, 9, -15, 2); g.fillStyle = '#a79c86'; g.fill();
-      g.strokeStyle = '#6d6452'; g.lineWidth = 1.6; for (const k of [0.45, 0.7]) { g.beginPath(); g.ellipse(-1, 0, 13 * k, 9 * k, 0.15, 0, 7); g.stroke(); } g.restore(); });
-    picto('coq-plate', g => { g.beginPath(); g.ellipse(28, 28, 15, 13, 0, 0, 7); g.fillStyle = '#c4b79a'; g.fill(); g.strokeStyle = '#7c6f55'; g.lineWidth = 1.6; for (const k of [0.4, 0.65, 0.88]) { g.beginPath(); g.ellipse(28, 29, 15 * k, 13 * k, 0, 0, 7); g.stroke(); } });
-    picto('coq-moule', g => { g.save(); g.translate(28, 28); g.rotate(-0.7); g.beginPath(); g.moveTo(-16, 0); g.bezierCurveTo(-10, -8, 8, -9, 16, -2); g.bezierCurveTo(12, 6, -6, 8, -16, 0); g.fillStyle = '#26324a'; g.fill();
-      g.strokeStyle = '#5c7aa6'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-14, 0); g.bezierCurveTo(-6, -3, 6, -3, 14, -2); g.stroke(); g.restore(); });
     map.addSource('bouchots', { type: 'geojson', data: bouchots });
     map.addLayer({ id: 'bouchots', type: 'fill', source: 'bouchots', minzoom: 11, paint: { 'fill-pattern': 'pieux', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.35, 13, 0.7] } }, 'analyses');
     map.addLayer({ id: 'bouchots-bord', type: 'line', source: 'bouchots', minzoom: 11, paint: { 'line-color': '#3e2c1c', 'line-width': 1, 'line-opacity': 0.45, 'line-dasharray': [2, 2] } }, 'analyses');
   }
+  // Silhouettes détourées pour la carte, en double résolution, avec le même halo clair que les oiseaux.
+  const imagesCoq = () => Promise.all(COQ.map(k => new Promise(res => {
+    const id = 'coqn-' + k[2]; if (map.hasImage(id)) return res();
+    const im = new Image(80, 80); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+      x.shadowColor = 'rgba(255,255,255,0.9)'; x.shadowBlur = 5; x.drawImage(im, 8, 8, 80, 80); x.shadowBlur = 0; x.drawImage(im, 8, 8, 80, 80);
+      if (!map.hasImage(id)) map.addImage(id, x.getImageData(0, 0, 96, 96), { pixelRatio: 2 }); res(); };
+    im.onerror = () => res(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dessinCoq(k[2], true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" '));
+  })));
   const ficheBouchots = '<span class="fort">Bouchots</span><small>Des files de pieux de chêne plantés dans l\'estran, autour desquels on enroule des cordes garnies de jeunes moules. Ils se découvrent à marée basse.</small><small>Ce sont des concessions : on ne ramasse pas les moules des pieux.</small>';
-  const masquesC = new Set();
+  const masquesC = new Set(); let coq = 'tous';
   const qCoq = {
+    plein: () => ({ bloc: '.fiche', rangees: ['.esp'] }),
     theme: 'Coquillages', libelle: 'Huîtres et moules : où les voir ?',
-    aide: 'Bouchots : zones de la BD TOPO de l\'IGN, vérifiées sur la photo aérienne (les files de pieux du fond de baie, d\'Hillion à Jospinet). Il n\'existe pas de cadastre conchylicole publié pour les Côtes-d\'Armor : les concessions une à une et leurs titulaires ne sont pas connus ici. Huîtres et moules : signalements publiés en données ouvertes (GBIF : iNaturalist, Observation.org, BioObs, programme FOREVER sur l\'huître plate…), à l\'état sauvage le plus souvent. Un point dit où quelqu\'un a vu et signalé le coquillage, pas où il est ni où il manque. Pour la pêche à pied, se renseigner sur le classement sanitaire des zones et les tailles autorisées.',
+    aide: 'Bouchots : zones de la BD TOPO de l\'IGN, vérifiées sur la photo aérienne (les files de pieux du fond de baie, d\'Hillion à Jospinet). Il n\'existe pas de cadastre conchylicole publié pour les Côtes-d\'Armor : les concessions une à une et leurs titulaires ne sont pas connus ici. Huîtres et moules : signalements publiés en données ouvertes (GBIF : iNaturalist, Observation.org, BioObs, programme FOREVER sur l\'huître plate…), à l\'état sauvage le plus souvent. Un dessin dit où quelqu\'un a vu et signalé le coquillage, pas où il est ni où il manque. De loin, la carte regroupe les signalements proches : un seul dessin par case de l\'écran, celui du coquillage le plus signalé dans la case, un peu plus grand quand la case en rassemble beaucoup ; tous les signalements sont montrés dès le zoom 15. Pour la pêche à pied, se renseigner sur le classement sanitaire des zones et les tailles autorisées.',
     async ouvrir(app) {
-      const c = app.repondre(qCoq.libelle, `<p class="etat"></p><div class="legende"></div>
-        <p class="petit">En pointillé brun, les bouchots du fond de baie. Les pictogrammes sont des huîtres et des moules signalées à l'état sauvage. Touche-les pour en savoir plus.</p>`);
+      const c = app.repondre(qCoq.libelle, `<div class="vignettes esp"><button data-k="tous" aria-pressed="${coq === 'tous'}">${TOUS_C}<span>Tous</span></button>${COQ.map(k => `<button data-k="${k[2]}" aria-pressed="${coq === k[2]}">${dessinCoq(k[2])}<span>${k[1]}</span></button>`).join('')}</div><div class="fiche"></div>
+        <p class="etat"></p><div class="legende"></div>
+        <p class="petit">En pointillé brun, les bouchots du fond de baie. Les dessins sont des huîtres et des moules signalées à l'état sauvage ; de loin, un dessin résume les signalements proches. Touche-les pour en savoir plus.</p>`);
       map.setPaintProperty('bouchots-bord', 'line-opacity', 0.9); map.setPaintProperty('bouchots-bord', 'line-width', 1.6);
       if (!map.getSource('coquillages')) map.addSource('coquillages', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'coquillages', type: 'symbol', source: 'coquillages', layout: { 'icon-image': ['concat', 'coq-', ['get', 'g']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 14, 0.85], 'icon-allow-overlap': true } });
-      const filtrer = m => { if (map.getLayer('coquillages')) map.setFilter('coquillages', m.size ? ['!', ['in', ['get', 'g'], ['literal', [...m].filter(k => k !== 'bouchots')]]] : null); const b = m.has('bouchots') ? 'none' : 'visible'; map.setLayoutProperty('bouchots', 'visibility', b); map.setLayoutProperty('bouchots-bord', 'visibility', b); };
-      app.legende(c, [{ cle: 'bouchots', couleur: '#5a4026', texte: 'bouchots' }, ...COQ.map(k => ({ cle: k[2], couleur: { creuse: '#a79c86', plate: '#c4b79a', moule: '#26324a' }[k[2]], texte: k[1].toLowerCase() }))], filtrer, masquesC); filtrer(masquesC);
+      map.addLayer({ id: 'coquillages', type: 'circle', source: 'coquillages', paint: { 'circle-radius': 14, 'circle-opacity': 0 } });   // la cible du doigt
+      await imagesCoq(); if (app.active !== qCoq) return;
+      const gros = ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.2, 1];
+      map.addLayer({ id: 'coquillages-dessins', type: 'symbol', source: 'coquillages', layout: { 'icon-image': ['concat', 'coqn-', ['get', 'g']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, ['*', 0.6, gros], 13, ['*', 0.85, gros], 16, ['*', 1.05, gros]], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
+      const bouch = () => { const b = masquesC.has('bouchots') ? 'none' : 'visible'; map.setLayoutProperty('bouchots', 'visibility', b); map.setLayoutProperty('bouchots-bord', 'visibility', b); };
+      app.legende(c, [{ cle: 'bouchots', couleur: '#5a4026', texte: 'bouchots' }], bouch, masquesC); bouch();
+      // Généralisation, comme les oiseaux : par case d'écran, le coquillage le plus signalé ; 60 pixels de loin, 30 de près, tous dès le zoom 15.
+      const poser = () => {
+        if (!qCoq.feats || !map.getSource('coquillages')) return;
+        const vis = qCoq.feats.filter(f => coq === 'tous' || f.properties.g === coq), z = map.getZoom();
+        if (z >= 15) { map.getSource('coquillages').setData({ type: 'FeatureCollection', features: vis }); return; }
+        const T = z < 12 ? 60 : 30, cases = new Map();
+        for (const f of vis) { const p = map.project(f.geometry.coordinates), cle = Math.floor(p.x / T) + ':' + Math.floor(p.y / T); if (!cases.has(cle)) cases.set(cle, []); cases.get(cle).push(f); }
+        const out = [];
+        for (const l of cases.values()) {
+          const n = new Map(); for (const f of l) n.set(f.properties.g, (n.get(f.properties.g) || 0) + 1);
+          const g = [...n].sort((a, b) => b[1] - a[1])[0][0], f = l.find(x => x.properties.g === g);
+          out.push({ type: 'Feature', properties: Object.assign({}, f.properties, { n: l.length, nc: n.get('creuse') || 0, np: n.get('plate') || 0, nm: n.get('moule') || 0 }), geometry: f.geometry });
+        }
+        map.getSource('coquillages').setData({ type: 'FeatureCollection', features: out });
+      };
+      qCoq.poser = poser;
+      if (!qCoq.zoomLie) { qCoq.zoomLie = true; map.on('zoomend', () => { if (app.active === qCoq && qCoq.poser) qCoq.poser(); }); }
+      const fiche = () => { c.querySelector('.fiche').innerHTML = coq === 'tous' ? '' : ficheCoq(coq); };
       let tour = 0;
+      const compter = () => { const feats = qCoq.feats || [], n = g => feats.filter(f => f.properties.g === g).length;
+        c.querySelector('.etat').innerHTML = feats.length ? (coq === 'tous' ? `Dans la vue : <span class="fort">${n('creuse')}</span> huîtres creuses, <span class="fort">${n('plate')}</span> huîtres plates et <span class="fort">${n('moule')}</span> moules signalées` : `Dans la vue : <span class="fort">${n(coq)}</span> signalements`) + `${qCoq.tronque ? ' (les 300 premiers)' : ''}.` : 'Aucun signalement dans la vue : élargis, ou va voir les rochers de la côte.'; };
       const charger = async () => {
         const moi = ++tour, b = app.emprise(0.1);
         app.occupe(true, 'Lecture des signalements…');
         try {
           const j = await (await fetch(`${GBIF}&${COQ.map(k => 'taxonKey=' + k[0]).join('&')}&decimalLatitude=${b[1].toFixed(4)},${b[3].toFixed(4)}&decimalLongitude=${b[0].toFixed(4)},${b[2].toFixed(4)}&limit=300`)).json();
           if (moi !== tour || app.active !== qCoq) return;
-          const feats = (j.results || []).map(r => { const k = NOMC.get(r.speciesKey) || NOMC.get(r.acceptedTaxonKey) || NOMC.get(r.taxonKey); return k && { type: 'Feature', properties: { g: k[2], k: k[0], an: r.year || '', mois: r.month || 0, src: r.datasetName || '', lic: (r.license || '').replace(/.*licenses\/([a-z-]+).*/, 'CC $1').replace(/.*publicdomain.*/, 'CC0').toUpperCase().replace('CC CC', 'CC'), cle: r.key }, geometry: { type: 'Point', coordinates: [r.decimalLongitude, r.decimalLatitude] } }; }).filter(Boolean);
-          map.getSource('coquillages').setData({ type: 'FeatureCollection', features: feats });
-          const n = g => feats.filter(f => f.properties.g === g).length;
-          c.querySelector('.etat').innerHTML = feats.length ? `Dans la vue : <span class="fort">${n('creuse')}</span> huîtres creuses, <span class="fort">${n('plate')}</span> huîtres plates et <span class="fort">${n('moule')}</span> moules signalées${j.count > 300 ? ' (les 300 premiers signalements)' : ''}.` : 'Aucun signalement dans la vue : élargis, ou va voir les rochers de la côte.';
+          qCoq.feats = (j.results || []).map(r => { const k = NOMC.get(r.speciesKey) || NOMC.get(r.acceptedTaxonKey) || NOMC.get(r.taxonKey); return k && { type: 'Feature', properties: { g: k[2], k: k[0], an: r.year || '', mois: r.month || 0, src: r.datasetName || '', lic: (r.license || '').replace(/.*licenses\/([a-z-]+).*/, 'CC $1').replace(/.*publicdomain.*/, 'CC0').toUpperCase().replace('CC CC', 'CC'), cle: r.key }, geometry: { type: 'Point', coordinates: [r.decimalLongitude, r.decimalLatitude] } }; }).filter(Boolean);
+          qCoq.tronque = j.count > 300; poser(); compter();
         } catch (e) { if (moi === tour) c.querySelector('.etat').textContent = 'La base de signalements ne répond pas pour l\'instant.'; }
         app.occupe(false);
       };
-      app.suivre(qCoq, charger); await charger();
+      c.querySelector('.esp').onclick = e => { const bt = e.target.closest('button[data-k]'); if (!bt) return; coq = bt.dataset.k; c.querySelectorAll('.esp button').forEach(x => x.setAttribute('aria-pressed', x === bt)); fiche(); poser(); compter(); };
+      fiche(); app.suivre(qCoq, charger); await charger();
     },
     toucher(app, ll) {
       const pt = map.project(ll), r = [[pt.x - 14, pt.y - 14], [pt.x + 14, pt.y + 14]];
       const f = map.getLayer('coquillages') && map.queryRenderedFeatures(r, { layers: ['coquillages'] })[0];
-      if (f) { const p = f.properties, k = NOMC.get(+p.k); app.bulle(ll, `<span class="fort">${k[1]}</span><small>${k[3]}</small><small>Signalée${p.mois ? ' en ' + MOIS[p.mois - 1] : ''} ${p.an} · ${app.propre(p.src)}${p.lic ? ' (' + app.propre(p.lic) + ')' : ''} · <a href="https://www.gbif.org/occurrence/${p.cle}" target="_blank" rel="noopener">fiche</a></small>`); return; }
+      if (f) {
+        const p = f.properties, k = NOMC.get(+p.k), n = +p.n || 1;
+        const detail = n > 1 ? `<small>${n} signalements dans ce coin${coq === 'tous' ? ` : ${[[+p.nc, 'huître creuse', 'huîtres creuses'], [+p.np, 'huître plate', 'huîtres plates'], [+p.nm, 'moule', 'moules']].filter(x => x[0]).map(x => x[0] + ' ' + (x[0] > 1 ? x[2] : x[1])).join(', ')}` : ''}. Zoome pour les voir un par un.</small>` : '';
+        app.bulle(ll, `<span style="display:block;width:52px;margin:0 0 2px">${dessinCoq(p.g)}</span>${ficheCoq(p.g, true)}${n > 1 ? '' : `<small>Signalée${p.mois ? ' en ' + MOIS[p.mois - 1] : ''} ${p.an} · ${app.propre(p.src)}${p.lic ? ' (' + app.propre(p.lic) + ')' : ''} · <a href="https://www.gbif.org/occurrence/${p.cle}" target="_blank" rel="noopener">fiche</a></small>`}${detail}`);
+        return;
+      }
       if (map.queryRenderedFeatures(r, { layers: ['bouchots'] }).length) { app.bulle(ll, ficheBouchots); return; }
       app.sansBulle();
     },
-    fermer(app) { app.retirer('coquillages'); app.sansBulle(); map.setPaintProperty('bouchots-bord', 'line-opacity', 0.45); map.setPaintProperty('bouchots-bord', 'line-width', 1); map.setLayoutProperty('bouchots', 'visibility', 'visible'); map.setLayoutProperty('bouchots-bord', 'visibility', 'visible'); }
+    fermer(app) { qCoq.poser = null; app.retirer('coquillages-dessins', 'coquillages'); app.sansBulle(); map.setPaintProperty('bouchots-bord', 'line-opacity', 0.45); map.setPaintProperty('bouchots-bord', 'line-width', 1); map.setLayoutProperty('bouchots', 'visibility', 'visible'); map.setLayoutProperty('bouchots-bord', 'visibility', 'visible'); }
   };
 
   // ---------- 8. Algues vertes : où les ulves s'échouent, et ce qu'on en ramasse ----------
