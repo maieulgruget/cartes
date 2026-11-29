@@ -24,6 +24,7 @@
 <script src="../socle/maree.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/vent.js"></script>
+<script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
 </head>
@@ -1076,8 +1077,10 @@
   }
 
   app.question(qVelo);
-  famille('Vent', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Au sol', unite: 'kmh' }));
-  famille('Vent', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'En altitude' }));
+  // Météo : le temps des trois jours (pour une balade à vélo), puis le vent au sol et en altitude.
+  famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
+  famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));
+  famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
 })();
 </script>
 </body>

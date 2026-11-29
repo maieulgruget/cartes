@@ -163,6 +163,14 @@ Dans le thème Pluie de La baie, du Semnoz et de Gréolières, la pluie des 14 d
 ### Coquillages (La baie)
 Les bouchots du fond de baie, d'Hillion à Jospinet, sont sur la carte d'office : un pointillé brun de pieux en files, à partir du zoom 11. Ce sont les zones « Aquaculture / Pêcherie » de la BD TOPO, vérifiées une à une sur la photo aérienne (`relais/coquillages.py` → `baie/bouchots.geojson`). Le thème « Coquillages » (Vie de la baie) y ajoute les huîtres creuses, les huîtres plates et les moules signalées à l'état sauvage sur GBIF (iNaturalist, Observation.org, BioObs, programme FOREVER), avec une fiche au toucher. Aucun cadastre conchylicole n'est publié pour les Côtes-d'Armor : les concessions une à une ne sont pas connues.
 
+### Ordre des thèmes
+Les thèmes suivent l'ordre de préparation d'une sortie.
+- Tarentaise : Météo (prévisions, vent au sol, vent en altitude), Neige, Soleil, Avalanche, Itinéraire, Refuges, Forêt.
+- La baie : Mer, Vie de la baie, Champignons, Vélo, Météo.
+- Marées : Mer, Traversée, Préparer, Oiseaux, Météo.
+
+Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
+
 ### Liste des fonds
 
 Rangée par usage : *Se repérer* (Plan HD, Gris, Photo), *Pour l'activité* (Carte 25, Pentes, Carte marine), *Lire le terrain* (Relief, Géologie, Infrarouge), *Cartes anciennes* . Chaque fond porte son groupe (`groupe` dans la table des fonds de `socle/socle.js`).
