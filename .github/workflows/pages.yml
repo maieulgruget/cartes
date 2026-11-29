@@ -1,0 +1,38 @@
+name: Site
+# Publie le site sur GitHub Pages (réglage Settings → Pages → Source : « GitHub Actions »). Au passage, écrit
+# socle/cles.json avec les clés publiques tirées des secrets : elles se lisent dans la page, mais ne sont jamais dans le
+# dépôt. Les relais (bulletin, vigilance, randos) poussent avec le jeton des actions, qui ne déclenche pas d'autre
+# action : d'où le déclenchement à la fin de chacun.
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Bulletin d'avalanche", "Vigilance", "Randos"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Écrire les clés publiques
+        env:
+          GOOGLE_MAPS_CLE: ${{ secrets.GOOGLE_MAPS_CLE }}
+        run: |
+          python3 -c "import json, os; json.dump({'googleMaps': os.environ.get('GOOGLE_MAPS_CLE') or None}, open('socle/cles.json', 'w'))"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: . }
+      - id: deploiement
+        uses: actions/deploy-pages@v4
