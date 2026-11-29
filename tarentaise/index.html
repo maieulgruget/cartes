@@ -318,7 +318,7 @@
     },
     toucher(app, ll) {
       const pt = map.project(ll), f = map.getLayer('stations-cols') && map.queryRenderedFeatures([[pt.x - 16, pt.y - 16], [pt.x + 16, pt.y + 16]], { layers: ['stations-cols'] })[0];
-      if (!f) { app.sansBulle(); return; }
+      if (!f) { app.bullePoint(ll); return; }   // ni station ni col : la bulle du fond
       const fr = n => n.toLocaleString('fr-FR');
       if (f.properties.k === 's') {
         const s = STATIONS[f.properties.i], cm = qStations.cm, dire = qStations.dire;
