@@ -31,6 +31,7 @@
   const F = 'Indian/Reunion';
   const app = await Socle.creer({
     id: 'reunion', racine: '../', titre: 'Où est la lumière', sousTitre: 'La Réunion',
+    chercher: 'Chercher un piton, un cirque, un sentier, une ville',   // ce que la recherche invite à trouver sur cette carte
     photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022',   // la dernière BD ORTHO est voilée sur les sommets (Piton des Neiges, Salazes) ; 2022 y est nette
     arbres: 'option',   // ici les arbres dressés se demandent (bouton « Arbres », thème Cimes) : ils ne viennent pas d'office
     geologie: false, fondsExclus: ['etatmajor', 'cassini'],   // la carte géologique du BRGM et les cartes anciennes ne couvrent que la métropole

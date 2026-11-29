@@ -29,6 +29,7 @@
 (async function () {
   const app = await Socle.creer({
     id: 'marees', racine: '../', titre: 'Où est la mer', sousTitre: 'De Bréhat au cap Fréhel',
+    chercher: 'Chercher une plage, une pointe, un rocher, un port',   // ce que la recherche invite à trouver sur cette carte
     centre: [-2.6500, 48.5350], zoom: 11.8, pitch: 45, bearing: -10, pitch3d: 50, exageration: 2,
     limites: [[-3.75, 48.20], [-1.65, 49.25]],   // la vue ne quitte pas la côte, de Bréhat au cap Fréhel
     couvert: false,   // ville et côte : la photo drapée sur les bâtiments du modèle de surface se déforme ; le couvert reste à un toucher
