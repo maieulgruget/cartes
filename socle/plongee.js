@@ -472,6 +472,8 @@
       for (const i of dans) if (typeof large.get(i) !== 'number') versTerre(i);
     }
     // En vue large, le dessin ne rétrécit plus sous une taille lisible : le poisson est alors un signe, pas une échelle.
+    /* Généralisation : de loin (sous zoomBancs), chaque point ne porte qu'un poisson, posé sur son point, qui dit l'espèce ;
+       le banc entier, qui tourne autour de son point, n'arrive qu'en se rapprochant. */
     const taille = (z, cm) => (z <= 17 ? Math.max(0.5, 0.5 * Math.pow(2, (z - 14.6) / 2.4)) : Math.pow(1.7, Math.min(1, (z - 17) / 2.5))) * Math.pow(cm / 25, 0.4) * D.echellePoissons;
     function pas() {
       if (!actif) return false;
@@ -481,13 +483,13 @@
       const t = performance.now() / 1000, mpp = 156543 * Math.cos(map.getCenter().lat * RAD) / Math.pow(2, z), br = map.getBearing() * RAD, feats = [];
       for (const i of visibles) {
         const d = large.get(i); if (typeof d !== 'number') continue;        // l'eau autour du point n'est pas encore mesurée
-        const g = banc(i), e = g.e, n = g.membres.length, etal = n > 5 ? 30 : n > 1 ? 15 : 0, besoin = (g.r + etal + 8) * mpp;
+        const g = banc(i), e = g.e, seul = z < D.zBancs, membres = seul ? g.membres.slice(0, 1) : g.membres, n = membres.length, etal = n > 5 ? 30 : n > 1 ? 15 : 0, besoin = (seul ? 6 : g.r + etal + 8) * mpp;
         const k = Math.min(1, d / besoin); if (k < 0.4) continue;           // trop près du bord pour ce zoom : le banc attend qu'on se rapproche
         const lent = e.nage === 'pose' ? 0.05 : e.nage === 'lent' ? 0.4 : e.nage === 'fouille' ? 0.55 : 1;
-        const a = g.ph + t * g.w * lent, rr = g.r * (e.nage === 'pose' ? 0.12 : 1) * k;
+        const a = g.ph + t * g.w * lent, rr = seul ? 2 : g.r * (e.nage === 'pose' ? 0.12 : 1) * k;
         // Le banc décrit un huit lent autour de son point, en points d'écran ; chacun y garde sa place, avec un léger flottement.
         const cx = Math.cos(a) * rr, cy = Math.sin(2 * a) * rr * 0.5, vx = -Math.sin(a), ta = taille(z, e.cm);
-        for (const m of g.membres) {
+        for (const m of membres) {
           const ox = cx + m.dx * etal * k + Math.sin(t * 1.3 + m.ph) * 1.6, oy = cy + m.dy * etal * 0.55 * k + Math.cos(t * 1.1 + m.ph) * 1.6;
           feats.push({ type: 'Feature', properties: { i: 'pl-' + e.id + (vx < 0 ? '-g' : '-d'), e: e.id, s: ta, o: [ox / ta, oy / ta] }, geometry: { type: 'Point', coordinates: [g.h[0], g.h[1]] } });
         }
@@ -672,7 +674,7 @@
       fetch(racine + 'habitats.json').then(r => r.json()), fetch(racine + 'fond/index.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
     // Les herbiers n'existent que si le script de préparation les a trouvés (fonds.herbiers) : pas de requête perdue sinon.
     const herbiers = fonds.herbiers ? await fetch(racine + 'herbiers.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
-    D = { racine, index, fonds, habitats, herbiers, indexFond, zt: Math.max(...Object.keys(index.tuiles).map(Number)), zMonde: opts.zoomMonde || 12, zPoissons: opts.zoomPoissons || 13.8, echellePoissons: opts.echellePoissons || 1, bancsMax: opts.bancsMax || 26,   // une carte pédagogique les veut plus gros et plus nombreux
+    D = { racine, index, fonds, habitats, herbiers, indexFond, zt: Math.max(...Object.keys(index.tuiles).map(Number)), zMonde: opts.zoomMonde || 12, zPoissons: opts.zoomPoissons || 13.8, zBancs: opts.zoomBancs || opts.zoomPoissons || 13.8, echellePoissons: opts.echellePoissons || 1, bancsMax: opts.bancsMax || 26,   // une carte pédagogique les veut plus gros et plus nombreux
       nordFerme: opts.nordFerme !== false };
     const NV = fonds.niveaux || { haut: 0, moyen: 0, bas: 0 }, TX = Object.assign({ releve: 'relevé au lidar (1 m)', autre: 'modèle à 100 m : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN, HOMONIM Shom, natures de fond Shom' }, opts.textes || {});
     if (opts.especes) ESPECES = opts.especes;
@@ -957,8 +959,11 @@
           // Rayon de deux fois l'écart entre deux points, à toutes les échelles : les points voisins se fondent en une tache
           // (tuiles de 512 px : 78 272 m par pixel au zoom 0 à l'équateur).
           const lat = D.habitats[0][1], px10 = 2 * pasHab / (78271.5 * Math.cos(lat * RAD) / 1024);
-          map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 0.35, 'heatmap-opacity': 0.85,
-            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(240,200,90,0)', 0.15, 'rgba(240,200,90,0.12)', 0.5, 'rgba(240,200,90,0.32)', 1, 'rgba(244,206,98,0.45)'] } }, map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses');
+          map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 3, 'heatmap-opacity': 1,
+            /* Le milieu existe ou non : la teinte est la même partout, qu'il soit d'un seul tenant ou morcelé (une forte intensité
+               porte au plein un point isolé comme un groupe serré) ; seuls les bords se fondent. Ambre franc sur le bleu de la mer,
+               assez transparent pour laisser lire le fond dessous. */
+            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,176,0,0)', 0.12, 'rgba(255,176,0,0.38)', 0.3, 'rgba(255,180,10,0.62)', 1, 'rgba(255,184,20,0.66)'] } }, map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses');
         }
         map.setLayoutProperty('pl-milieu', 'visibility', 'visible');
       }
