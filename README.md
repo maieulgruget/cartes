@@ -204,6 +204,17 @@ Ce que le direct a à dire en texte (0 °C, houle, eau) va au sous-titre, visibl
 ### Stations et cols (Tarentaise)
 Le thème « Stations et cols » (famille Neige) pose six domaines (Les Arcs, La Rosière, Sainte-Foy, Tignes, Val d'Isère, La Plagne) avec l'épaisseur de neige que le bulletin d'avalanche de Haute-Tarentaise donne à l'altitude du village et vers le haut. Au-dessus de la dernière altitude du bulletin (souvent 2 500 m), la carte le dit au lieu d'extrapoler. C'est une estimation à l'échelle du massif, pas un relevé de station : les relevés de SkiRadar sont vides ou anciens pour la vallée, et Météo-France ne publie plus ses mesures nivologiques en fichiers ouverts. Chaque station renvoie à son site et à sa fiche skiradar.fr, d'où viennent les altitudes. Les cols fermés l'hiver (Petit-Saint-Bernard, Cormet de Roselend, Iseran ; positions et altitudes IGN) portent la date de réouverture annoncée par le Département au printemps 2026 et un lien vers savoie-route.fr, qui ne publie pas de flux.
 
+### Sortir en Provence (`provence/`)
+
+Une carte pour donner envie de sortir, faite pour être lue sans effort : gros caractères (bouton « Aa », trois tailles), gros boutons, une chose à la fois. Elle n'utilise pas le socle : une page autonome, claire, avec la carte en haut et la liste en dessous sur téléphone, la liste à gauche sur ordinateur.
+
+- **Cinq rubriques** : Idées (les meilleures sorties du jour choisi, d'après le temps prévu sur place, trois au plus par genre), Villages, Marche, Mer, Météo. Cinq jours au choix en haut ; chaque lieu porte sur la carte le temps du jour choisi.
+- **Un lieu** : un texte court, le temps des cinq jours, le trajet en voiture, l'effort et la durée sur place ; « Lancer le guidage » (Plans ou Google Maps) et « Voir la route sur la carte » (service d'itinéraire de l'IGN, depuis le point de départ).
+- **Mer** : en tête, la voile dans la rade de Marseille pour le jour choisi (vent de 9 h à 18 h, rafales, vagues, un avis en une phrase), avec un lien vers la carte de voile.
+- **Point de départ** : le Vieux-Port par défaut ; « Partir de là où je suis » garde la position dans l'appareil seulement.
+- **Données** : `python3 relais/provence.py` place la liste de lieux (écrite dans le script) à la mairie ou au lieu nommé (IGN), calcule le trajet depuis le Vieux-Port, et écrit `provence/lieux.json` et `provence/parcs.geojson` (parcs nationaux et régionaux, BD TOPO). Le temps vient d'Open-Meteo, en une seule requête pour tous les lieux.
+- **À relire par quelqu'un du pays** : la liste et ses textes sont un premier choix ; les durées sur place sont des ordres de grandeur ; les temps de trajet de l'IGN ne comptent pas les bouchons.
+
 ### Liste des fonds
 
 Rangée par usage : *Se repérer* (Plan HD, Gris, Photo), *Pour l'activité* (Carte 25, Pentes, Carte marine), *Lire le terrain* (Relief, Géologie, Infrarouge), *Cartes anciennes* . Chaque fond porte son groupe (`groupe` dans la table des fonds de `socle/socle.js`).

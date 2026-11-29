@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Sortir">
+<meta name="theme-color" content="#f6f1e7">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Sortir en Provence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<style>
+/* Une carte pour sortir, pensée pour être lue sans effort : gros caractères, gros boutons, une chose à la fois.
+   Tout est en rem ; le bouton « Aa » change la taille de base (trois crans, gardés dans l'appareil). */
+:root { --papier: #f6f1e7; --feuille: #fffdf8; --encre: #1a2e4a; --doux: #55647a; --or: #b8963e; --orfonce: #8a6d22; --trait: #dcd3bf; --vert: #3f7d4e;
+  --titre: "Source Serif 4", Georgia, serif; --texte: "Source Sans 3", "Liberation Sans", Arial, sans-serif; --k: 1; }
+html { font-size: calc(18px * var(--k)); }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--papier); color: var(--encre); font-family: var(--texte); line-height: 1.4; display: flex; flex-direction: column; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3 { font-family: var(--titre); font-weight: 600; margin: 0; }
+a { color: var(--orfonce); }
+
+#tete { display: flex; align-items: center; gap: .5rem; padding: calc(.45rem + env(safe-area-inset-top)) .8rem .45rem; background: var(--encre); color: #fff; flex: none; }
+#tete h1 { font-size: 1.15rem; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tete button { background: transparent; border: 2px solid rgba(255,255,255,.55); color: #fff; border-radius: .7rem; min-height: 2.6rem; padding: 0 .8rem; font-weight: 600; }
+#jours { display: flex; gap: .4rem; padding: .5rem .8rem; overflow-x: auto; flex: none; background: var(--papier); scrollbar-width: none; }
+#jours::-webkit-scrollbar { display: none; }
+#jours button { flex: 1 0 auto; min-height: 3rem; padding: .25rem .8rem; border: 2px solid var(--trait); background: var(--feuille); border-radius: .8rem; text-align: center; line-height: 1.15; }
+#jours button b { display: block; font-size: 1rem; }
+#jours button span { font-size: .85rem; color: var(--doux); }
+#jours button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: #fff; }
+#jours button[aria-pressed="true"] span { color: #e7d9b0; }
+
+#carte { flex: 0 0 38%; min-height: 11rem; position: relative; border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); }
+#carte .fond { position: absolute; right: .6rem; top: .6rem; z-index: 2; background: var(--feuille); border: 2px solid var(--encre); border-radius: .7rem; min-height: 2.6rem; padding: 0 .8rem; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+#carte .tout { position: absolute; left: .6rem; top: .6rem; z-index: 2; background: var(--feuille); border: 2px solid var(--encre); border-radius: .7rem; min-height: 2.6rem; padding: 0 .8rem; font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+#feuille { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: .7rem .8rem 1rem; }
+#onglets { display: flex; flex: none; background: var(--feuille); border-top: 2px solid var(--trait); padding-bottom: env(safe-area-inset-bottom); }
+#onglets button { flex: 1; border: 0; background: none; padding: .45rem .1rem .4rem; min-height: 3.7rem; font-size: .88rem; font-weight: 600; color: var(--doux); border-top: 4px solid transparent; margin-top: -2px; }
+#onglets button svg { display: block; width: 1.7rem; height: 1.7rem; margin: 0 auto .1rem; }
+#onglets button[aria-pressed="true"] { color: var(--encre); border-top-color: var(--or); background: #fbf3df; }
+
+.chapo { font-size: 1.05rem; margin: 0 0 .6rem; }
+.chapo b { color: var(--orfonce); }
+.puces { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .7rem; }
+.puces button { min-height: 2.7rem; padding: 0 .9rem; border: 2px solid var(--trait); background: var(--feuille); border-radius: 999px; font-weight: 600; }
+.puces button[aria-pressed="true"] { background: var(--or); border-color: var(--or); color: #1a1405; }
+.fiche { display: flex; gap: .7rem; align-items: center; width: 100%; text-align: left; background: var(--feuille); border: 2px solid var(--trait); border-radius: 1rem; padding: .65rem .8rem; margin: 0 0 .55rem; }
+.fiche:active { border-color: var(--or); }
+.fiche .ciel { flex: none; width: 3.4rem; text-align: center; line-height: 1.1; }
+.fiche .ciel i { font-style: normal; font-size: 1.9rem; display: block; }
+.fiche .ciel span { font-weight: 700; font-size: 1rem; }
+.fiche .corps { flex: 1; min-width: 0; }
+.fiche h3 { font-size: 1.2rem; line-height: 1.2; }
+.fiche p { margin: .15rem 0 0; color: var(--doux); font-size: .95rem; }
+.fiche .route { color: var(--encre); font-weight: 600; }
+.fiche .va { flex: none; font-size: 1.6rem; color: var(--or); }
+.etiq { display: inline-block; font-size: .8rem; font-weight: 700; letter-spacing: .02em; border-radius: .4rem; padding: .05rem .4rem; margin-right: .35rem; vertical-align: .08em; color: #fff; }
+.etiq.village { background: #9a5b2c; } .etiq.marche { background: var(--vert); } .etiq.mer { background: #2a6f96; }
+
+.retour { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.9rem; padding: 0 1rem; border: 2px solid var(--encre); background: var(--feuille); border-radius: 999px; font-weight: 700; margin: 0 0 .7rem; }
+.lieu h2 { font-size: 1.6rem; line-height: 1.15; margin: 0 0 .3rem; }
+.lieu .texte { font-size: 1.1rem; margin: .2rem 0 .7rem; }
+.lieu .faits { list-style: none; padding: 0; margin: 0 0 .8rem; }
+.lieu .faits li { padding: .5rem 0; border-top: 1px solid var(--trait); display: flex; gap: .6rem; align-items: baseline; }
+.lieu .faits li b { flex: none; width: 5.2rem; color: var(--doux); font-weight: 600; font-size: .95rem; }
+.actions { display: grid; gap: .55rem; margin: 0 0 .9rem; }
+.actions a, .actions button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.4rem; border-radius: 1rem; font-size: 1.15rem; font-weight: 700; text-decoration: none; border: 2px solid var(--encre); background: var(--feuille); color: var(--encre); padding: 0 1rem; }
+.actions .fort { background: var(--encre); color: #fff; }
+.semaine { display: grid; grid-template-columns: repeat(5, 1fr); gap: .3rem; margin: 0 0 .8rem; }
+.semaine div { background: var(--feuille); border: 2px solid var(--trait); border-radius: .7rem; text-align: center; padding: .35rem .1rem; line-height: 1.2; font-size: .9rem; }
+.semaine div.choisi { border-color: var(--or); background: #fbf3df; }
+.semaine i { font-style: normal; font-size: 1.5rem; display: block; }
+.semaine b { display: block; }
+.bloc { background: var(--feuille); border: 2px solid var(--trait); border-radius: 1rem; padding: .75rem .9rem; margin: 0 0 .7rem; }
+.bloc h3 { font-size: 1.2rem; margin: 0 0 .25rem; }
+.bloc p { margin: .25rem 0; }
+.bloc .verdict { font-size: 1.15rem; font-weight: 700; }
+.bloc .verdict.bon { color: var(--vert); } .bloc .verdict.non { color: #a8361f; } .bloc .verdict.bof { color: var(--orfonce); }
+.jour-meteo { display: flex; align-items: center; gap: .7rem; background: var(--feuille); border: 2px solid var(--trait); border-radius: 1rem; padding: .6rem .8rem; margin: 0 0 .5rem; }
+.jour-meteo i { font-style: normal; font-size: 2.2rem; flex: none; width: 3rem; text-align: center; }
+.jour-meteo b { font-size: 1.15rem; display: block; } .jour-meteo span { color: var(--doux); }
+.petit { color: var(--doux); font-size: .9rem; }
+.attente { padding: 1rem 0; color: var(--doux); }
+
+/* Sur la carte : une pastille par lieu, avec le temps du jour choisi. */
+.rep { position: relative; width: 1.7rem; height: 1.7rem; font-size: .95rem !important; border-radius: 50%; background: var(--feuille); border: 2px solid var(--encre); display: flex; align-items: center; justify-content: center; font-size: 1.15rem; box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
+.rep.village { border-color: #9a5b2c; } .rep.marche { border-color: var(--vert); } .rep.mer { border-color: #2a6f96; }
+.zoom9 .rep { width: 2.2rem; height: 2.2rem; font-size: 1.2rem !important; }
+.rep.estompe { opacity: .3; }
+.rep.choisi, .zoom9 .rep.choisi { width: 2.9rem; height: 2.9rem; font-size: 1.6rem !important; border-width: 4px; border-color: var(--or); background: #fff8e2; z-index: 5; }
+.rep b { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 1px; white-space: nowrap; font: 700 .78rem var(--texte); color: var(--encre); text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 2px #fff; pointer-events: none; display: none; }
+.zoom9 .rep b, .rep.choisi b { display: block; }
+.depart { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--or); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--encre); }
+.maplibregl-ctrl-attrib { font-size: 10px; }
+
+/* Ordinateur : la liste à gauche, la carte à droite. */
+@media (min-width: 900px) {
+  body { display: grid; grid-template-columns: 27rem 1fr; grid-template-rows: auto auto auto 1fr; }
+  #tete { grid-column: 1; grid-row: 1; } #jours { grid-column: 1; grid-row: 2; } #onglets { grid-column: 1; grid-row: 3; border-top: 0; border-bottom: 2px solid var(--trait); }
+  #feuille { grid-column: 1; grid-row: 4; }
+  #carte { grid-column: 2; grid-row: 1 / 5; border: 0; border-left: 2px solid var(--trait); min-height: 0; }
+  #onglets button { border-top: 0; border-bottom: 4px solid transparent; margin: 0 0 -2px; }
+  #onglets button[aria-pressed="true"] { border-bottom-color: var(--or); }
+}
+</style>
+</head>
+<body>
+<header id="tete"><h1>Sortir en Provence</h1><button id="taille" aria-label="Changer la taille des caractères">Aa +</button></header>
+<nav id="jours" aria-label="Quel jour ?"></nav>
+<div id="carte"><button class="tout" hidden>Toute la région</button><button class="fond">Photo</button></div>
+<main id="feuille"><p class="attente">Chargement…</p></main>
+<nav id="onglets" aria-label="Rubriques"></nav>
+<script>
+(async function () {
+  'use strict';
+  const F = 'Europe/Paris', $ = s => document.querySelector(s);
+  const propre = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const garde = { lire(c, d) { try { const v = JSON.parse(localStorage.getItem('cartes.provence.' + c)); return v == null ? d : v; } catch (e) { return d; } }, ecrire(c, v) { try { localStorage.setItem('cartes.provence.' + c, JSON.stringify(v)); } catch (e) { } } };
+  const feuille = $('#feuille');
+
+  // ---------- Taille des caractères ----------
+  const TAILLES = [1, 1.15, 1.32]; let taille = garde.lire('taille', 0);
+  const poserTaille = () => { document.documentElement.style.setProperty('--k', TAILLES[taille]); $('#taille').textContent = taille === TAILLES.length - 1 ? 'Aa −' : 'Aa +'; };
+  $('#taille').onclick = () => { taille = (taille + 1) % TAILLES.length; garde.ecrire('taille', taille); poserTaille(); setTimeout(() => map.resize(), 50); };
+  poserTaille();
+
+  // ---------- Données ----------
+  const [base, parcs] = await Promise.all([fetch('lieux.json').then(r => r.json()), fetch('parcs.geojson').then(r => r.json()).catch(() => null)]);
+  const LIEUX = base.lieux, DEFAUT = base.depart;
+  // Le point de départ : le Vieux-Port, ou l'endroit que chacun règle dans son appareil (jamais écrit ailleurs).
+  let depart = garde.lire('depart', null) || DEFAUT;
+  const GENRES = { village: 'Village', marche: 'Marche', mer: 'Bord de mer' }, genreDe = l => l.ville ? 'Ville' : GENRES[l.genre];
+  const EFFORT = { aucun: 'sans marcher beaucoup', facile: 'marche facile', moyen: 'un peu de montée, bonnes chaussures' };
+  const DUREE = { court: 'une à deux heures sur place', demi: 'une demi-journée', jour: 'la journée' };
+  const duree = mn => mn == null ? '' : mn < 60 ? mn + ' min' : Math.floor(mn / 60) + ' h ' + String(mn % 60).padStart(2, '0');
+
+  // ---------- Les jours ----------
+  const maintenant = new Date(), JOURS = [];
+  for (let k = 0; k < 5; k++) { const d = new Date(maintenant.getTime() + k * 864e5); JOURS.push({ iso: d.toLocaleDateString('sv-SE', { timeZone: F }), nom: k === 0 ? 'Aujourd\'hui' : k === 1 ? 'Demain' : d.toLocaleDateString('fr-FR', { weekday: 'long', timeZone: F }).replace(/^./, c => c.toUpperCase()), court: d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: F }) }); }
+  let jour = 0, onglet = garde.lire('onglet', 'idees'), choisi = null, portee = garde.lire('portee', 999);
+
+  // ---------- Le temps qu'il fera ----------
+  const CIEL = c => c == null ? ['·', ''] : c === 0 ? ['☀️', 'grand soleil'] : c === 1 ? ['🌤️', 'soleil'] : c === 2 ? ['⛅', 'soleil et nuages'] : c === 3 ? ['☁️', 'couvert'] : c <= 48 ? ['🌫️', 'brouillard'] : c <= 57 ? ['🌦️', 'bruine'] : c <= 65 ? ['🌧️', 'pluie'] : c <= 67 ? ['🌧️', 'pluie verglaçante'] : c <= 77 ? ['❄️', 'neige'] : c <= 82 ? ['🌦️', 'averses'] : c <= 86 ? ['🌨️', 'averses de neige'] : ['⛈️', 'orage'];
+  const ROSE = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'], rose = d => ROSE[Math.round(d / 45) % 8], deLa = d => { const r = rose(d); return (/^[eo]/.test(r) ? 'd\'' : 'de ') + r; };
+  let meteo = null;   // par lieu (même ordre que LIEUX), puis le départ en dernier
+  async function lireMeteo() {
+    const pts = LIEUX.map(l => l.c).concat([depart.c]);
+    const u = `https://api.open-meteo.com/v1/forecast?latitude=${pts.map(p => p[1].toFixed(3)).join(',')}&longitude=${pts.map(p => p[0].toFixed(3)).join(',')}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,wind_direction_10m_dominant&timezone=${encodeURIComponent(F)}&forecast_days=5`;
+    try { const r = await fetch(u); if (!r.ok) throw 0; const j = await r.json(); meteo = Array.isArray(j) ? j : [j]; } catch (e) { meteo = null; }
+  }
+  // Le temps d'un lieu un jour donné : { c, tmax, tmin, pluie, proba, rafales, dir } ou null.
+  function temps(i, k) {
+    const m = meteo && meteo[i] && meteo[i].daily; if (!m) return null; const n = m.time.indexOf(JOURS[k].iso); if (n < 0) return null;
+    return { c: m.weather_code[n], tmax: m.temperature_2m_max[n], tmin: m.temperature_2m_min[n], pluie: m.precipitation_sum[n] || 0, proba: m.precipitation_probability_max ? m.precipitation_probability_max[n] : null, rafales: m.wind_gusts_10m_max[n], dir: m.wind_direction_10m_dominant[n] };
+  }
+  // Note d'un jour pour sortir, de 0 à 4 : le ciel d'abord, puis la pluie, le vent fort, la douceur.
+  function note(t, genre) {
+    if (!t) return 2;
+    let n = t.c <= 1 ? 4 : t.c === 2 ? 3.4 : t.c === 3 ? 2.2 : t.c <= 48 ? 1.6 : t.c <= 57 ? 1 : 0.3;
+    if (t.pluie >= 5) n = Math.min(n, 0.4);
+    if (t.rafales >= 80) n -= 2; else if (t.rafales >= 60) n -= genre === 'village' ? 0.8 : 1.4; else if (t.rafales >= 45) n -= 0.4;
+    if (t.tmax != null) { if (t.tmax < 6) n -= 0.8; else if (t.tmax > 33) n -= genre === 'mer' ? 0.2 : 1; }
+    return Math.max(0, n);
+  }
+  const phraseTemps = t => !t ? 'prévision indisponible' : `${CIEL(t.c)[1]}, ${Math.round(t.tmax)}°${t.rafales >= 45 ? `, ${t.rafales >= 60 ? 'vent fort' : 'du vent'} (rafales ${Math.round(t.rafales / 5) * 5} km/h)` : ''}${t.pluie >= 1 ? `, ${t.pluie >= 5 ? 'pluie' : 'un peu de pluie'}` : ''}`;
+
+  // ---------- La carte ----------
+  const wmts = (couche, format) => `https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=${couche}&STYLE=normal&FORMAT=${format}&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}`;
+  const VUE = { center: [5.45, 43.55], zoom: 7.6 };
+  const map = new maplibregl.Map({ container: 'carte', center: VUE.center, zoom: VUE.zoom, minZoom: 6, maxZoom: 17, maxBounds: [[2.4, 41.9], [8.6, 45.4]], dragRotate: false, pitchWithRotate: false, touchPitch: false, attributionControl: { compact: true },
+    style: { version: 8, sources: {
+      plan: { type: 'raster', tiles: [wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png')], tileSize: 256, maxzoom: 18, attribution: 'Plan et photos © IGN' },
+      photo: { type: 'raster', tiles: [wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg')], tileSize: 256, maxzoom: 19, attribution: 'Plan et photos © IGN' } },
+      layers: [{ id: 'plan', type: 'raster', source: 'plan' }, { id: 'photo', type: 'raster', source: 'photo', layout: { visibility: 'none' } }] } });
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
+  await new Promise(r => map.once('load', r));
+  if (parcs) {
+    map.addSource('parcs', { type: 'geojson', data: parcs });
+    map.addLayer({ id: 'parcs', type: 'fill', source: 'parcs', paint: { 'fill-color': ['case', ['get', 'national'], '#2f7f53', '#58a368'], 'fill-opacity': 0.13 } });
+    map.addLayer({ id: 'parcs-bord', type: 'line', source: 'parcs', paint: { 'line-color': '#3f7d4e', 'line-width': 1.6, 'line-opacity': 0.7 } });
+  }
+  map.addSource('route', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'route-bord', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 9 } });
+  map.addLayer({ id: 'route', type: 'line', source: 'route', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#1a2e4a', 'line-width': 5 } });
+  const calerZoom = () => { const z = map.getZoom(), c = $('#carte').classList; c.toggle('zoom9', z >= 9); c.toggle('zoom11', z >= 10.5); $('#carte .tout').hidden = z < VUE.zoom + 0.6 && !choisi; };
+  map.on('zoom', calerZoom); calerZoom();
+  $('#carte .fond').onclick = e => { const photo = map.getLayoutProperty('photo', 'visibility') !== 'visible'; map.setLayoutProperty('photo', 'visibility', photo ? 'visible' : 'none'); e.target.textContent = photo ? 'Plan' : 'Photo'; };
+  $('#carte .tout').onclick = () => { map.easeTo(Object.assign({ duration: 800 }, VUE)); };
+  const pDepart = new maplibregl.Marker({ element: Object.assign(document.createElement('div'), { className: 'depart', title: 'Point de départ' }) }).setLngLat(depart.c).addTo(map);
+  // Une pastille par lieu.
+  for (const l of LIEUX) {
+    const o = document.createElement('div'), e = document.createElement('div'); e.className = 'rep ' + l.genre; e.innerHTML = `<span>·</span><b>${propre(l.nom)}</b>`; e.setAttribute('role', 'button'); e.setAttribute('aria-label', l.nom); o.append(e);
+    o.addEventListener('click', ev => { ev.stopPropagation(); ouvrir(l); });
+    l.rep = e; l.marque = new maplibregl.Marker({ element: o }).setLngLat(l.c).addTo(map);   // la carte règle l'opacité de l'enveloppe : la pastille garde la sienne
+  }
+  // Les pastilles suivent le jour, la rubrique et la portée choisis : le temps du jour, estompé hors de la sélection.
+  function pastilles(visibles) {
+    const vus = visibles ? new Set(visibles) : null;
+    LIEUX.forEach((l, i) => { const t = temps(i, jour); l.rep.firstChild.textContent = t ? CIEL(t.c)[0] : '·'; l.rep.classList.toggle('estompe', !!vus && !vus.has(l) && l !== choisi); l.rep.classList.toggle('choisi', l === choisi); l.marque.getElement().style.zIndex = l === choisi ? 5 : vus && vus.has(l) ? 3 : 1; });
+  }
+
+  // ---------- Rubriques ----------
+  const PICTO = {
+    idees: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7 7 17M17 7l1.7-1.7"/></svg>',
+    village: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21V11l5-4 5 4v10"/><path d="M13 21v-7l4-3 4 3v7"/><path d="M2 21h20M8 3v4M7 15h2"/></svg>',
+    marche: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4.2" r="1.8"/><path d="M10 21l2-6-2.5-2.5 1-5 3 3 3 1M8 12l1.5-4.5M14.5 15.5l2 5.5"/></svg>',
+    mer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M12 4l7 11H12M11 7l-5 8h5"/><path d="M3 19c1.5 1.4 3 1.4 4.5 0s3-1.4 4.5 0 3 1.4 4.5 0 3-1.4 4.5 0"/></svg>',
+    meteo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18h10a4 4 0 0 0 .6-7.96A5.5 5.5 0 0 0 7 9.6 4.2 4.2 0 0 0 7 18z"/></svg>' };
+  const ONGLETS = [['idees', 'Idées'], ['village', 'Villages'], ['marche', 'Marche'], ['mer', 'Mer'], ['meteo', 'Météo']];
+  $('#onglets').innerHTML = ONGLETS.map(o => `<button data-o="${o[0]}">${PICTO[o[0]]}${o[1]}</button>`).join('');
+  $('#onglets').onclick = e => { const b = e.target.closest('button[data-o]'); if (!b) return; onglet = b.dataset.o; garde.ecrire('onglet', onglet); if (choisi) map.easeTo(Object.assign({ duration: 700 }, VUE)); fermerLieu(false); dessiner(); feuille.scrollTop = 0; };
+  function dessinerJours() {
+    $('#jours').innerHTML = JOURS.map((j, k) => { const t = temps(LIEUX.length, k); return `<button data-j="${k}" aria-pressed="${k === jour}"><b>${j.nom}</b><span>${t ? CIEL(t.c)[0] + ' ' + Math.round(t.tmax) + '°' : j.court}</span></button>`; }).join('');
+  }
+  $('#jours').onclick = e => { const b = e.target.closest('button[data-j]'); if (!b) return; jour = +b.dataset.j; dessinerJours(); if (choisi) montrerLieu(choisi); else dessiner(); };
+
+  const PORTEES = [[45, '45 min au plus'], [75, '1 h 15 au plus'], [999, 'Tout']];
+  const puces = () => `<div class="puces" data-role="portee">${PORTEES.map(p => `<button data-p="${p[0]}" aria-pressed="${portee === p[0]}">${p[1]}</button>`).join('')}</div>`;
+  const aPortee = l => l.min == null || l.min <= portee;
+  function carteLieu(l) {
+    const i = LIEUX.indexOf(l), t = temps(i, jour);
+    return `<button class="fiche" data-id="${l.id}"><span class="ciel"><i>${t ? CIEL(t.c)[0] : '·'}</i><span>${t ? Math.round(t.tmax) + '°' : ''}</span></span><span class="corps"><h3>${propre(l.nom)}</h3><p><span class="etiq ${l.genre}">${genreDe(l)}</span><span class="route">${l.min != null ? duree(l.min) + ' en voiture' : 'en bateau'}</span></p><p>${t ? propre(phraseTemps(t)) : ''}</p></span><span class="va" aria-hidden="true">›</span></button>`;
+  }
+  function brancherListe() {
+    feuille.querySelectorAll('.fiche[data-id]').forEach(b => { b.onclick = () => ouvrir(LIEUX.find(l => l.id === b.dataset.id)); });
+    const p = feuille.querySelector('[data-role="portee"]'); if (p) p.onclick = e => { const b = e.target.closest('button[data-p]'); if (!b) return; portee = +b.dataset.p; garde.ecrire('portee', portee); dessiner(); };
+  }
+
+  // Idées : les meilleures sorties du jour choisi, d'après le temps prévu sur place ; pas plus de trois par rubrique.
+  function idees() {
+    const l = LIEUX.filter(aPortee).map(x => ({ x, n: note(temps(LIEUX.indexOf(x), jour), x.genre) })).sort((a, b) => b.n - a.n || (a.x.min || 0) - (b.x.min || 0));
+    const pris = [], compte = {};
+    for (const o of l) { if ((compte[o.x.genre] || 0) >= 3) continue; compte[o.x.genre] = (compte[o.x.genre] || 0) + 1; pris.push(o); if (pris.length >= 8) break; }
+    const bons = pris.filter(o => o.n >= 3), t0 = temps(LIEUX.length, jour), J = JOURS[jour].nom.toLowerCase();
+    const chapo = !meteo ? `Les prévisions ne répondent pas : voici des idées, sans le temps qu'il fera.` : bons.length >= 4 ? `<b>Beau temps ${J}</b> : c'est un bon jour pour sortir. Voici où il fera le meilleur.` : bons.length ? `${J[0].toUpperCase() + J.slice(1)}, le temps est inégal : <b>${bons.length} sortie${bons.length > 1 ? 's' : ''} au sec</b>, en tête de liste.` : `${J[0].toUpperCase() + J.slice(1)}, le temps n'aide pas${t0 ? ' (' + propre(phraseTemps(t0)) + ' à Marseille)' : ''}. Un autre jour sera meilleur : touche les jours, en haut.`;
+    feuille.innerHTML = `<p class="chapo">${chapo}</p>${puces()}${pris.map(o => carteLieu(o.x)).join('') || '<p class="attente">Rien à cette distance : élargis, juste au-dessus.</p>'}`;
+    brancherListe(); pastilles(pris.map(o => o.x));
+  }
+  function liste(genre) {
+    const l = LIEUX.filter(x => x.genre === genre && aPortee(x)).sort((a, b) => (a.min == null ? 0 : a.min) - (b.min == null ? 0 : b.min));
+    const titre = { village: 'Des villages à voir, du plus proche au plus lointain.', marche: 'Des balades faciles, du plus proche au plus lointain.', mer: 'Des ports et des îles, du plus proche au plus lointain.' }[genre];
+    feuille.innerHTML = `${genre === 'mer' ? '<div id="voile"></div>' : ''}<p class="chapo">${titre}</p>${puces()}${l.map(carteLieu).join('') || '<p class="attente">Rien à cette distance : élargis, juste au-dessus.</p>'}`;
+    brancherListe(); pastilles(l); if (genre === 'mer') voile();
+  }
+
+  // Voile : le vent dans la rade de Marseille, de 9 h à 18 h, le jour choisi.
+  let vent = null;
+  async function voile() {
+    const bloc = $('#voile'); if (!bloc) return;
+    if (!vent) {
+      bloc.innerHTML = '<div class="bloc"><h3>Voile dans la rade</h3><p class="petit">Lecture du vent…</p></div>';
+      try {
+        const [a, b] = await Promise.all([
+          fetch(`https://api.open-meteo.com/v1/forecast?latitude=43.27&longitude=5.30&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m,precipitation&wind_speed_unit=kn&timezone=${encodeURIComponent(F)}&forecast_days=5`).then(r => r.json()),
+          fetch(`https://marine-api.open-meteo.com/v1/marine?latitude=43.27&longitude=5.30&hourly=wave_height&timezone=${encodeURIComponent(F)}&forecast_days=5`).then(r => r.json()).catch(() => null)]);
+        vent = { a: a.hourly, b: b && b.hourly };
+      } catch (e) { vent = null; }
+    }
+    if (!$('#voile')) return;
+    const h = vent && vent.a, iso = JOURS[jour].iso, ks = h ? h.time.map((t, k) => t.startsWith(iso) && +t.slice(11, 13) >= 9 && +t.slice(11, 13) <= 18 ? k : -1).filter(k => k >= 0) : [];
+    if (!ks.length) { $('#voile').innerHTML = '<div class="bloc"><h3>Voile dans la rade</h3><p class="petit">Le vent prévu ne répond pas pour ce jour.</p><p><a href="../voile/">Ouvrir la carte de voile ›</a></p></div>'; return; }
+    const vs = ks.map(k => h.wind_speed_10m[k]), lo = Math.round(Math.min(...vs)), hi = Math.round(Math.max(...vs)), moy = vs.reduce((a, b) => a + b, 0) / vs.length, raf = Math.round(Math.max(...ks.map(k => h.wind_gusts_10m[k])));
+    // Direction dominante : moyenne des vecteurs, pondérée par la force.
+    let sx = 0, sy = 0; ks.forEach(k => { const d = h.wind_direction_10m[k] * Math.PI / 180, v = h.wind_speed_10m[k]; sx += v * Math.sin(d); sy += v * Math.cos(d); });
+    const dir = (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360, mistral = dir >= 290 && dir <= 350 && moy >= 14;
+    const pluie = ks.reduce((a, k) => a + (h.precipitation[k] || 0), 0), hb = vent.b, vagues = hb ? Math.max(...hb.time.map((t, k) => t.startsWith(iso) && +t.slice(11, 13) >= 9 && +t.slice(11, 13) <= 18 ? hb.wave_height[k] || 0 : 0)) : null;
+    const [cl, verdict] = raf >= 34 || moy >= 25 ? ['non', 'Trop de vent : le bateau reste au port.'] : moy >= 17 ? ['bof', 'Vent soutenu : une sortie sportive, voilure réduite.'] : moy >= 7 ? ['bon', 'Belle journée de voile.'] : ['bof', 'Peu de vent : pour une balade tranquille, ou au moteur.'];
+    $('#voile').innerHTML = `<div class="bloc"><h3>Voile dans la rade · ${propre(JOURS[jour].nom.toLowerCase())}</h3><p class="verdict ${cl}">${verdict}</p>
+      <p>De 9 h à 18 h : <b>${lo === hi ? lo : lo + ' à ' + hi} nœuds</b> ${deLa(dir)}${mistral ? ' (mistral)' : ''}, rafales ${raf} nœuds${vagues != null ? `, vagues jusqu'à ${vagues.toFixed(1).replace('.', ',')} m` : ''}${pluie >= 1 ? ', de la pluie' : ''}.</p>
+      <p class="petit">Prévision au milieu de la rade : un ordre de grandeur. Avant d'appareiller, le bulletin côtier de Météo-France fait foi.</p><p><a href="../voile/">Ouvrir la carte de voile ›</a></p></div>`;
+  }
+
+  // Météo : cinq jours au point de départ.
+  function pageMeteo() {
+    const rangs = JOURS.map((j, k) => { const t = temps(LIEUX.length, k); return `<div class="jour-meteo"><i>${t ? CIEL(t.c)[0] : '·'}</i><div><b>${j.nom} ${k > 1 ? '' : '· ' + j.court}</b><span>${t ? `${propre(phraseTemps(t))} · ${Math.round(t.tmin)}° le matin${t.proba != null && t.proba >= 30 ? ` · risque de pluie ${Math.round(t.proba / 10) * 10} %` : ''}` : 'prévision indisponible'}</span></div></div>`; }).join('');
+    feuille.innerHTML = `<p class="chapo">Le temps prévu à <b>${propre(depart.nom)}</b>.</p>${rangs}
+      <p class="petit">Prévisions Open-Meteo (modèles de Météo-France). En cas de vigilance, la carte officielle est sur <a href="https://vigilance.meteofrance.fr/fr" target="_blank" rel="noopener">vigilance.meteofrance.fr</a>. L'été, l'accès aux massifs forestiers peut être fermé (risque d'incendie) : se renseigner avant une marche.</p>
+      <div class="bloc"><h3>Point de départ</h3><p>Les trajets partent de : <b>${propre(depart.nom)}</b>.</p><div class="actions"><button id="ici">Partir de là où je suis</button>${depart === DEFAUT || depart.nom === DEFAUT.nom ? '' : '<button id="vp">Revenir au Vieux-Port</button>'}</div><p class="petit">L'endroit reste dans cet appareil : il n'est envoyé nulle part, sauf au calcul d'itinéraire de l'IGN quand on demande une route.</p></div>`;
+    pastilles(null);
+    $('#ici').onclick = () => {
+      if (!navigator.geolocation) { $('#ici').textContent = 'Position indisponible sur cet appareil'; return; }
+      $('#ici').textContent = 'Recherche de la position…';
+      navigator.geolocation.getCurrentPosition(async p => { depart = { nom: 'ma position', c: [+p.coords.longitude.toFixed(5), +p.coords.latitude.toFixed(5)] }; garde.ecrire('depart', depart); pDepart.setLngLat(depart.c); await lireMeteo(); dessinerJours(); pageMeteo(); },
+        () => { $('#ici').textContent = 'Position refusée : autoriser la localisation'; }, { timeout: 15000, maximumAge: 60000 });
+    };
+    const vp = $('#vp'); if (vp) vp.onclick = async () => { depart = DEFAUT; garde.ecrire('depart', null); pDepart.setLngLat(depart.c); await lireMeteo(); dessinerJours(); pageMeteo(); };
+  }
+  function dessiner() {
+    document.querySelectorAll('#onglets button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.o === onglet)));
+    if (onglet === 'idees') idees(); else if (onglet === 'meteo') pageMeteo(); else liste(onglet);
+  }
+
+  // ---------- Un lieu ----------
+  let tour = 0;
+  function fermerLieu(redessiner) { choisi = null; tour++; map.getSource('route').setData({ type: 'FeatureCollection', features: [] }); calerZoom(); if (redessiner) dessiner(); }
+  function ouvrir(l) { choisi = l; montrerLieu(l); feuille.scrollTop = 0; map.easeTo({ center: l.c, zoom: Math.max(map.getZoom(), 10.5), duration: 900 }); calerZoom(); }
+  function montrerLieu(l) {
+    const i = LIEUX.indexOf(l), t = temps(i, jour), moi = ++tour, ios = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document;
+    const gps = ios ? `https://maps.apple.com/?daddr=${l.c[1]},${l.c[0]}&dirflg=d` : `https://www.google.com/maps/dir/?api=1&destination=${l.c[1]},${l.c[0]}&travelmode=driving`;
+    feuille.innerHTML = `<div class="lieu"><button class="retour">‹ Retour à la liste</button>
+      <h2>${propre(l.nom)}</h2><p><span class="etiq ${l.genre}">${genreDe(l)}</span></p><p class="texte">${propre(l.texte)}</p>
+      <div class="semaine">${JOURS.map((j, k) => { const x = temps(i, k); return `<div class="${k === jour ? 'choisi' : ''}"><b>${k === 0 ? 'Auj.' : j.nom.slice(0, 3) + '.'}</b><i>${x ? CIEL(x.c)[0] : '·'}</i>${x ? Math.round(x.tmax) + '°' : ''}</div>`; }).join('')}</div>
+      <ul class="faits">
+        <li><b>${propre(JOURS[jour].nom)}</b><span>${t ? propre(phraseTemps(t)) + (t.proba != null && t.proba >= 30 && t.pluie < 1 ? `, risque de pluie ${Math.round(t.proba / 10) * 10} %` : '') : 'prévision indisponible'}</span></li>
+        <li><b>Trajet</b><span class="trajet">${l.min != null ? `${duree(l.min)} en voiture, ${l.km} km depuis Marseille` : 'en bateau depuis le Vieux-Port'}</span></li>
+        <li><b>Sur place</b><span>${EFFORT[l.effort]} ; compter ${DUREE[l.duree]}</span></li>
+      </ul>
+      <div class="actions">${l.min != null ? `<a class="fort" href="${gps}" target="_blank" rel="noopener">Lancer le guidage</a><button class="voir">Voir la route sur la carte</button>` : ''}</div>
+      <p class="petit">Les horaires, les tarifs et les accès changent : un coup d'œil au site de l'office de tourisme avant de partir.</p></div>`;
+    feuille.querySelector('.retour').onclick = () => { fermerLieu(true); };
+    pastilles([l]);
+    const voir = feuille.querySelector('.voir'); if (voir) voir.onclick = async () => {
+      voir.textContent = 'Calcul de la route…';
+      try {
+        const r = await fetch(`https://data.geopf.fr/navigation/itineraire?resource=bdtopo-osrm&start=${depart.c[0]},${depart.c[1]}&end=${l.c[0]},${l.c[1]}&profile=car&optimization=fastest&getSteps=false&geometryFormat=geojson&timeUnit=minute&distanceUnit=kilometer`).then(x => x.json());
+        if (moi !== tour) return;
+        map.getSource('route').setData({ type: 'Feature', properties: {}, geometry: r.geometry });
+        const b = r.geometry.coordinates.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [180, 90, -180, -90]);
+        map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: 50, duration: 900 });
+        const tj = feuille.querySelector('.trajet'); if (tj) tj.textContent = `${duree(Math.round(r.duration))} en voiture, ${Math.round(r.distance)} km depuis ${depart.nom} (sans les bouchons)`;
+        voir.textContent = 'Route tracée sur la carte'; $('#carte').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (e) { voir.textContent = 'La route ne répond pas : réessayer'; }
+    };
+  }
+  map.on('click', () => { if (choisi) fermerLieu(true); });
+
+  dessinerJours(); dessiner();
+  await lireMeteo(); dessinerJours(); if (choisi) montrerLieu(choisi); else dessiner();
+})();
+</script>
+</body>
+</html>
