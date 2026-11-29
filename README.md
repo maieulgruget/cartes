@@ -194,6 +194,13 @@ Chaque carte déclare ses départements (`vigilance: ['22']` dans sa configurati
 ### Le fond en direct (`socle/direct.js`, La baie)
 Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi poser le vent sur la mer, en petites flèches, mais La baie s'en passe : le thème « Vent au sol » le donne quand on le cherche) : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Le radar se rafraîchit toutes les 10 minutes et s'efface pendant les thèmes.
 
+
+**Sur d'autres cartes** (`Socle.direct.installer(app, { … })`) :
+- **La Tarentaise** (`gel`, `ombres`) : l'isotherme 0 °C de l'heure (Open-Meteo, au centre de la vue) tracé en tireté bleu clair sur le relief, avec son altitude, et la limite pluie-neige qui en découle (250 m plus bas, une règle d'usage quand il précipite) ; les ombres portées par le relief à l'heure présente, légères. Sans vent ni flèches.
+- **Voile** (`houle: 'fleches'`) : le vent sur la mer et, en chevrons bleus, la houle dans le sens où elle va, avec sa hauteur (Open-Meteo Marine, 5 × 5 points).
+- **Plongée à Antibes** (`houle: 'titre'`) : la houle et la température de l'eau au centre de la vue.
+
+Ce que le direct a à dire en texte (0 °C, houle, eau) va au sous-titre ; en « carte seule », où le titre est rangé, une pastille discrète en bas à gauche le reprend.
 ### Stations et cols (Tarentaise)
 Le thème « Stations et cols » (famille Neige) pose six domaines (Les Arcs, La Rosière, Sainte-Foy, Tignes, Val d'Isère, La Plagne) avec l'épaisseur de neige que le bulletin d'avalanche de Haute-Tarentaise donne à l'altitude du village et vers le haut. Au-dessus de la dernière altitude du bulletin (souvent 2 500 m), la carte le dit au lieu d'extrapoler. C'est une estimation à l'échelle du massif, pas un relevé de station : les relevés de SkiRadar sont vides ou anciens pour la vallée, et Météo-France ne publie plus ses mesures nivologiques en fichiers ouverts. Chaque station renvoie à son site et à sa fiche skiradar.fr, d'où viennent les altitudes. Les cols fermés l'hiver (Petit-Saint-Bernard, Cormet de Roselend, Iseran ; positions et altitudes IGN) portent la date de réouverture annoncée par le Département au printemps 2026 et un lien vers savoie-route.fr, qui ne publie pas de flux.
 
