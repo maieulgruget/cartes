@@ -1,0 +1,28 @@
+name: Vigilance
+# Lit la carte de vigilance de Météo-France toutes les deux heures (elle paraît à 6 h et 16 h, et change en cours de
+# journée quand le temps l'exige) et la dépose dans socle/vigilance.json. Le fichier ne change qu'avec la carte.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  vigilance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Lire la vigilance
+        env:
+          METEOFRANCE_CLE: ${{ secrets.METEOFRANCE_CLE }}
+        run: python relais/vigilance.py
+      - name: Déposer le fichier
+        if: success()
+        run: |
+          git config user.name "relais-vigilance"
+          git config user.email "actions@users.noreply.github.com"
+          git add socle/vigilance.json
+          git diff --cached --quiet || (git commit -m "Vigilance météo" && git pull --rebase origin main && git push origin HEAD:main)

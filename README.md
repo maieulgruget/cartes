@@ -180,6 +180,9 @@ Les thèmes suivent l'ordre de préparation d'une sortie.
 
 Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours en créneaux de trois heures (de 6 h à 21 h : temps, température, pluie, rafales ; option `creneaux`, car en Bretagne un cumul du jour ne dit pas grand-chose) (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
 
+### Vigilance météo (toutes les cartes de métropole)
+Chaque carte déclare ses départements (`vigilance: ['22']` dans sa configuration). Quand Météo-France y met une vigilance jaune, orange ou rouge, aujourd'hui ou demain, une ligne de la couleur s'affiche sous le titre, ou en pastille en haut à gauche en « carte seule » ; le menu en donne le détail par phénomène et renvoie à la carte de vigilance de Météo-France. En vert, rien ne s'affiche. Le relais `relais/vigilance.py` lit l'API « Données publiques Vigilance » toutes les deux heures (`.github/workflows/vigilance.yml`, clé dans le secret `METEOFRANCE_CLE`) et dépose `socle/vigilance.json`, qui ne garde que les départements en couleur. Un fichier dont les périodes sont passées ne dit plus rien. La Réunion relève d'un autre bulletin et n'est pas branchée.
+
 ### Le fond en direct (`socle/direct.js`, La baie)
 Sans thème ouvert, trois choses du moment, discrètes : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), le vent sur la mer (petites flèches blanches et leur vitesse en km/h, modèle Open-Meteo de l'heure en cours sur 6 × 6 points autour de la vue, seulement là où le point du modèle est en mer) et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Radar et vent se rafraîchissent toutes les 10 minutes et s'effacent pendant les thèmes.
 

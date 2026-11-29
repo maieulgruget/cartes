@@ -209,6 +209,14 @@ body.libre .barrevol { opacity: 0.9; }
 .menu .miennes + .rech { margin-top: 6px; }
 
 .titre span i { font-style: normal; }
+/* Vigilance météo : une ligne sous le sous-titre, seulement en jaune, orange ou rouge. */
+.titre .vigi { display: block; font-style: normal; font-size: 12px; color: var(--ink); margin-top: 2px; }
+.titre .vigi i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+body.ecran .titre .vigi { font-size: clamp(13px, 1.15vw, 26px); }
+.vigipastille { display: none; position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 4; align-items: center; gap: 6px; padding: 6px 11px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px); max-width: calc(100% - 90px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vigipastille i { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; }
+body.libre .vigipastille { display: flex; }
+body.pleintheme .vigipastille, body.ecran .vigipastille { display: none; }
 .outils button.ecran { display: none; }
 .menu .qr { background: #fff; border-radius: 12px; padding: 6px; width: 220px; max-width: 100%; margin: 8px auto; }
 .menu .qr svg { display: block; width: 100%; height: auto; }

@@ -28,7 +28,7 @@
 (async function () {
   const F = 'Europe/Paris', V = Socle.vent, FM = Socle.fonds, RAD = Math.PI / 180;
   const app = await Socle.creer({
-    id: 'voile', racine: '../', titre: 'Sous voile', sousTitre: 'Méditerranée',
+    id: 'voile', racine: '../', vigilance: ['13'], titre: 'Sous voile', sousTitre: 'Méditerranée',
     chercher: 'Chercher un port, un cap, une île, un mouillage',   // ce que la recherche invite à trouver sur cette carte
     centre: [5.3300, 43.2700], zoom: 11.2, pitch: 45, bearing: 0, pitch3d: 50,
     limites: [[-4, 35.5], [17, 49]],

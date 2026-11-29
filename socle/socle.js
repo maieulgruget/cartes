@@ -6,6 +6,7 @@
    - Analyses : grille d'altitudes de la vue courante, pentes et expositions, soleil, ombres portées. */
 (function () {
   'use strict';
+  const SOCLE_ICI = document.currentScript ? document.currentScript.src : location.href;   // pour lire les fichiers du socle (vigilance.json)
   const GEOPF = 'https://data.geopf.fr';
   const MNT = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
   const MNS = 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
@@ -1386,12 +1387,54 @@
       champ.onfocus = () => { if (champ.value.trim().length >= 2 && res.hidden) lancer(); };
       document.addEventListener('pointerdown', e => { if (!barreRech.contains(e.target)) fermer(); });
     }
+    /* Vigilance météo de Météo-France, pour les départements que la carte déclare (cfg.vigilance). Le relais
+       (relais/vigilance.py, toutes les deux heures) dépose socle/vigilance.json ; un département absent du fichier est
+       en vert. Rien ne s'affiche en vert. En jaune, orange ou rouge : une ligne de couleur sous le titre, et le détail
+       en tête du menu, avec le lien vers la carte de Météo-France. Un fichier dont les périodes sont passées (relais
+       arrêté) ne dit plus rien. */
+    const PHENOMENES = { 1: 'vent violent', 2: 'pluie-inondation', 3: 'orages', 4: 'crues', 5: 'neige-verglas', 6: 'canicule', 7: 'grand froid', 8: 'avalanches', 9: 'vagues-submersion' };
+    const TEINTES = { 2: ['jaune', '#f2d13a'], 3: ['orange', '#f08a24'], 4: ['rouge', '#e0332b'] };
+    const NOMS_DEP = { '06': 'Alpes-Maritimes', '13': 'Bouches-du-Rhône', '22': 'Côtes-d\'Armor', '2A': 'Corse-du-Sud', '2B': 'Haute-Corse', '73': 'Savoie', '74': 'Haute-Savoie' };
+    let vigi = null;   // [{ quand: 'aujourd'hui' | 'demain', max, ph: { id: couleur }, deps: { dep: max } }]
+    const urlVigilance = new URL('vigilance.json', SOCLE_ICI).href;
+    async function lireVigilance() {
+      try {
+        const d = await (await fetch(urlVigilance, { cache: 'no-cache' })).json(), maintenant = Date.now();
+        const per = (d.periodes || []).filter(p => !p.fin || Date.parse(p.fin) > maintenant).slice(0, 2);
+        vigi = per.map((p, i) => {
+          const r = { quand: p.debut && Date.parse(p.debut) > maintenant ? 'demain' : (i ? 'demain' : 'aujourd\'hui'), max: 1, ph: {}, deps: {} };
+          for (const dep of cfg.vigilance) { const e = (p.deps || {})[dep]; if (!e) continue; r.deps[dep] = e.max; r.max = Math.max(r.max, e.max); for (const k in e.ph) r.ph[k] = Math.max(r.ph[k] || 0, e.ph[k]); }
+          return r;
+        });
+      } catch (e) { vigi = null; }
+      montrerVigilance();
+    }
+    const phrasePheno = r => Object.entries(r.ph).sort((a, b) => b[1] - a[1]).map(([k, c]) => `${TEINTES[c][0]} ${PHENOMENES[k] || 'phénomène ' + k}`).join(', ');
+    function montrerVigilance() {
+      let ligne = bTitre.querySelector('.vigi');
+      const r = (vigi || []).find(x => x.max >= 2);
+      // En « carte seule », le titre est rangé : une pastille de la même couleur, en haut à gauche, ouvre le menu.
+      let pastille = document.querySelector('.vigipastille');
+      if (!r) { if (ligne) ligne.remove(); if (pastille) pastille.remove(); return; }
+      if (!ligne) { ligne = el('em', { class: 'vigi' }); bTitre.append(ligne); }
+      if (!pastille) { pastille = el('button', { class: 'vigipastille' }); pastille.onclick = () => { dessinerMenu(); menu.hidden = false; }; document.body.append(pastille); }
+      const [nom, coul] = TEINTES[r.max], texte = `Vigilance ${nom}${r.quand === 'demain' ? ' demain' : ''} : ${propre(Object.entries(r.ph).filter(x => x[1] === r.max).map(x => PHENOMENES[x[0]] || '').join(', '))}`;
+      ligne.innerHTML = `<i style="background:${coul}"></i>${texte}`;
+      pastille.innerHTML = `<i style="background:${coul}"></i>${texte}`; pastille.setAttribute('aria-label', texte + ' : voir le détail');
+    }
+    const menuVigilance = () => {
+      if (!vigi || !vigi.some(x => x.max >= 2)) return '';
+      const plusieurs = cfg.vigilance.length > 1;
+      return `<h3>Vigilance météo</h3><p class="sources" style="margin:0 0 4px">${vigi.map(r => `<b>${r.quand === 'demain' ? 'Demain' : 'Aujourd\'hui'}</b> : ${r.max >= 2 ? propre(phrasePheno(r)) + (plusieurs ? ` (${propre(Object.entries(r.deps).filter(x => x[1] >= 2).map(x => NOMS_DEP[x[0]] || x[0]).join(', '))})` : '') : 'pas de vigilance particulière'}.`).join('<br>')}</p><p class="sources" style="margin:0"><a href="https://vigilance.meteofrance.fr/fr" target="_blank" rel="noopener">Carte de vigilance de Météo-France</a> : les conseils et l'heure de chaque phénomène.</p>`;
+    };
+    if (cfg.vigilance && cfg.vigilance.length) { lireVigilance(); setInterval(lireVigilance, 30 * 60 * 1000); }
+
     function dessinerMenu() {
       const persos = garde.lire(cleSignets, []);
       /* Le menu, du plus utile au plus rare : chercher un lieu ; ses propres vues (des géosignets : un cadrage, son fond
          de carte, un nom), que l'on garde et que l'on retrouve ; les vues proposées par la carte, repliées ; deux réglages ;
          comprendre la carte (méthode et sources) ; les autres cartes. */
-      menu.innerHTML = `<div><h3>${propre(invite)}</h3><div class="rech"><input type="text" class="q" placeholder="Nom du lieu" enterkeyhint="search"><button class="go" aria-label="Chercher">${PICTO.loupe}</button></div><ul class="res"></ul>
+      menu.innerHTML = `<div>${menuVigilance()}<h3>${propre(invite)}</h3><div class="rech"><input type="text" class="q" placeholder="Nom du lieu" enterkeyhint="search"><button class="go" aria-label="Chercher">${PICTO.loupe}</button></div><ul class="res"></ul>
         <h3>Mes vues</h3><ul class="lieux miennes"></ul>
         <div class="rech"><input type="text" class="nomvue" placeholder="Nom de la vue affichée" maxlength="40" enterkeyhint="done"><button class="garder">Garder</button></div>
         ${cfg.signets.length ? '<details class="pli"><summary>Vues proposées par la carte</summary><ul class="lieux proposees"></ul></details>' : ''}
