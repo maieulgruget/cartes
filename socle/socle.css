@@ -466,6 +466,14 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 /* « Voir la rue ici », au pied des bulles. */
 .bulle .rue { margin: 6px 0 0; }
 .bulle .rue button { font-size: 12.5px; padding: 4px 10px; }
+/* Fenêtre de la photo de rue : la visionneuse Panoramax posée sur la carte. */
+.fenetre-rue { position: fixed; inset: 0; z-index: 30; background: rgba(8, 14, 24, 0.55); display: flex; align-items: center; justify-content: center; padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
+.fenetre-rue .fr-boite { width: min(960px, 100%); height: min(720px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
+.fenetre-rue .fr-tete { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; font-size: 13px; }
+.fenetre-rue .fr-tete b { flex: 1; font-weight: 600; }
+.fenetre-rue .fr-tete a { color: var(--gold); text-decoration: none; font-size: 12.5px; }
+.fenetre-rue .fr-x { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+.fenetre-rue iframe { flex: 1; width: 100%; border: 0; background: #0e1622; }
 .bulle .rue a { color: var(--gold); }
 
 

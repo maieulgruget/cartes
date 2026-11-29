@@ -1198,8 +1198,18 @@
       if (!f) { ou.innerHTML = `<small>Pas de photo Panoramax à moins de 100 m.</small>${lienG}`; return; }
       const [lo, la] = f.geometry.coordinates, quand = f.properties.datetime ? new Date(f.properties.datetime).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
       const vue = `https://api.panoramax.xyz/?focus=pic&map=19/${la.toFixed(6)}/${lo.toFixed(6)}&pic=${f.id}`;
-      ou.innerHTML = `<a href="${vue}" target="_blank" rel="noopener"><img src="${f.assets.thumb.href}" alt="Photo de rue" style="display:block;width:100%;border-radius:6px;margin:4px 0"></a>`
-        + `<small>Panoramax${quand ? ', ' + quand : ''}, à ${Math.round(f._d * 1000)} m</small><a href="${vue}" target="_blank" rel="noopener">Ouvrir la photo</a> · ${lienG}`;
+      ou.innerHTML = `<a href="${vue}" target="_blank" rel="noopener" class="ouvrir-pano"><img src="${f.assets.thumb.href}" alt="Photo de rue" style="display:block;width:100%;border-radius:6px;margin:4px 0"></a>`
+        + `<small>Panoramax${quand ? ', ' + quand : ''}, à ${Math.round(f._d * 1000)} m</small><a href="${vue}" target="_blank" rel="noopener" class="ouvrir-pano">Ouvrir la photo</a> · ${lienG}`;
+      // La photo s'ouvre dans une fenêtre posée sur la carte (la visionneuse de Panoramax, qui accepte d'être intégrée) :
+      // on se promène dans la rue sans quitter la carte.
+      ou.querySelectorAll('.ouvrir-pano').forEach(a => { a.onclick = e => { e.preventDefault(); e.stopPropagation(); fenetreRue(vue, 'Panoramax' + (quand ? ', ' + quand : '')); }; });
+    }
+    function fenetreRue(url, titre) {
+      const fond = el('div', { class: 'fenetre-rue' }, `<div class="fr-boite"><div class="fr-tete"><b>${propre(titre)}</b><a href="${url}" target="_blank" rel="noopener">Ouvrir à part ↗</a><button class="fr-x" aria-label="Fermer la photo">×</button></div><iframe src="${url}" title="${propre(titre)}" allow="fullscreen; accelerometer; gyroscope" loading="lazy"></iframe></div>`);
+      const fermer = () => { fond.remove(); document.removeEventListener('keydown', touche); };
+      const touche = e => { if (e.key === 'Escape') fermer(); };
+      fond.querySelector('.fr-x').onclick = fermer; fond.onclick = e => { if (e.target === fond) fermer(); };
+      document.addEventListener('keydown', touche); document.body.append(fond);
     }
 
     /* Carte libre : un appui long sur la carte range le titre, les boutons et le panneau, pour ne garder que la carte,
