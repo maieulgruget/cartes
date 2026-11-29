@@ -175,7 +175,7 @@ Les thèmes suivent l'ordre de préparation d'une sortie.
 - La baie : Mer, Vie de la baie, Champignons, Vélo, Météo.
 - Marées : Mer, Traversée, Préparer, Oiseaux, Météo.
 
-Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
+Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours en créneaux de trois heures (de 6 h à 21 h : temps, température, pluie, rafales ; option `creneaux`, car en Bretagne un cumul du jour ne dit pas grand-chose) (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
 
 ### Liste des fonds
 

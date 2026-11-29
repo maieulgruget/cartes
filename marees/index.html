@@ -560,7 +560,7 @@
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers et le chemin des douaniers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   app.question(q6);
   // Météo : le temps des trois jours au centre de la carte, puis le vent au sol et en altitude.
-  famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris' }));
+  famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
 
