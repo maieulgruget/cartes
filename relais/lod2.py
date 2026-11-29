@@ -19,7 +19,7 @@ altitude IGN69) ; les toits ajoutent l'usage puis le matériau du toit (2 × Uin
 l'usage ; enfin les indices en Uint32.
 Le sol est gardé à part pour suivre l'exagération du relief de la carte : altitude affichée = sol × exagération + z.
 """
-import gzip, json, math, os, struct, subprocess, sys, urllib.parse, urllib.request
+import datetime, gzip, json, math, os, struct, subprocess, sys, urllib.parse, urllib.request
 import numpy as np
 import mapbox_earcut as earcut
 from pyproj import Transformer
@@ -198,6 +198,7 @@ def main():
         A, centre = affine_mercator(x0, y0)
         index['dalles'][nom] = {'x0': x0, 'y0': y0, 'centre': centre, 'affine': A, 'batiments': sorted({c.replace('BATIMENT', '') for c in faits}),
                                 'nuage': d['date_debut_acquisition'][:10]}
+        index['format'] = 4; index['fait'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%d%H%M')   # la carte demande les dalles avec cette date
         json.dump(index, open(index_p, 'w'), separators=(',', ':'))
         print(nom, len(faits), 'bâtiments,', round(os.path.getsize(os.path.join(sortie, nom + '.bin')) / 1e6, 2), 'Mo')
 
