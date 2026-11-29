@@ -172,6 +172,9 @@ Dans le thème Pluie de La baie, du Semnoz et de Gréolières, la pluie des 14 d
 ### Coquillages (La baie)
 Les bouchots du fond de baie, d'Hillion à Jospinet, sont sur la carte d'office : un pointillé brun de pieux en files, à partir du zoom 11. Ce sont les zones « Aquaculture / Pêcherie » de la BD TOPO, vérifiées une à une sur la photo aérienne (`relais/coquillages.py` → `baie/bouchots.geojson`). Le thème « Coquillages » (Vie de la baie) y ajoute les huîtres creuses, les huîtres plates et les moules signalées à l'état sauvage sur GBIF (iNaturalist, Observation.org, BioObs, programme FOREVER), avec une fiche au toucher. Aucun cadastre conchylicole n'est publié pour les Côtes-d'Armor : les concessions une à une ne sont pas connues.
 
+### Algues vertes (La baie)
+Le thème « Algues vertes » (famille Mer) colore les sites du CEVA selon la surface d'échouage d'ulves mesurée sur les photos des survols, additionnée sur les survols de l'année : la moyenne de 2002 à 2022 à l'ouverture, ou une année au choix par la frise des barres (une par an, pour toute la baie). Au toucher, un site donne son histoire année par année, et une commune de la côte le volume d'algues qu'elle a déclaré avoir ramassé de 1997 à 2022. Un pointillé doré entoure le bassin versant du dernier contrat de baie, d'où vient l'azote qui nourrit les ulves. Le panneau rappelle le risque d'hydrogène sulfuré et renvoie à Air Breizh. Les données sont des bilans annuels du CEVA, publiés par GéoSAS sous Licence Ouverte et arrêtés en 2022 : rien n'est en direct (`relais/algues.py` → `baie/algues.geojson`).
+
 ### Ordre des thèmes
 Les thèmes suivent l'ordre de préparation d'une sortie.
 - Tarentaise : Météo (prévisions, vent au sol, vent en altitude), Neige, Soleil, Avalanche, Itinéraire, Refuges, Forêt.

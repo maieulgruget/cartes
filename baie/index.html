@@ -668,8 +668,80 @@
     fermer(app) { app.retirer('coquillages'); app.sansBulle(); map.setPaintProperty('bouchots-bord', 'line-opacity', 0.45); map.setPaintProperty('bouchots-bord', 'line-width', 1); map.setLayoutProperty('bouchots', 'visibility', 'visible'); map.setLayoutProperty('bouchots-bord', 'visibility', 'visible'); }
   };
 
+  // ---------- 8. Algues vertes : où les ulves s'échouent, et ce qu'on en ramasse ----------
+  /* Bilans annuels du CEVA, publiés par GéoSAS (relais/algues.py) : par site de la baie, la surface d'échouage d'ulves
+     mesurée sur les photos des survols, additionnée sur les survols de l'année, de 2002 à 2022 ; par commune, le volume
+     ramassé qu'elle déclare, de 1997 à 2022. Rien n'y est en direct : les couches s'arrêtent en 2022. */
+  const ANS_AV = Array.from({ length: 21 }, (_, i) => 2002 + i);
+  const qAlgues = {
+    theme: 'Algues vertes', libelle: 'Algues vertes : où s\'échouent-elles ?',
+    plein: () => ({ bloc: '.barres', lecture: '.quand', curseur: false, rangees: ['.ligne'] }),   // les barres servent de curseur : une par année
+    aide: 'Les algues vertes sont des ulves, la « laitue de mer ». Elles poussent en pleine eau, au printemps et en été, là où trois choses se rencontrent : une baie peu profonde et sableuse où l\'eau se renouvelle mal, de la lumière, et l\'azote (les nitrates) apporté par les rivières, qui vient surtout des terres agricoles du bassin versant. La marée les dépose sur les plages et dans les fonds de baie. Le fond de la baie de Saint-Brieuc, d\'Yffiniac à Morieux, est l\'un des sites les plus touchés de Bretagne. Les surfaces viennent du CEVA (Centre d\'étude et de valorisation des algues), qui photographie le littoral d\'avion plusieurs fois par an et mesure les échouages sur les photos ; la surface d\'une année additionne celles de ses survols, si bien qu\'un même dépôt resté en place compte à chaque survol. Les volumes ramassés sont déclarés par les communes, avec des méthodes inégales d\'une commune à l\'autre. Source : CEVA, couches publiées par GéoSAS (Licence Ouverte), jusqu\'en 2022.',
+    async ouvrir(app) {
+      if (!qAlgues.donnees) qAlgues.donnees = await (await fetch('algues.geojson')).json();
+      const d = qAlgues.donnees, sites = d.features.filter(f => f.properties.k === 'site'), bassin = d.features.find(f => f.properties.k === 'bassin');
+      const total = ANS_AV.map(a => sites.reduce((s, f) => s + (f.properties['a' + a] || 0), 0)), tmax = Math.max(...total);
+      let an = 0;   // 0 : moyenne des années
+      const c = app.repondre(qAlgues.libelle, `<p class="etat"></p>
+        <div class="ligne"><button class="moy" aria-pressed="true">Moyenne</button><input type="range" class="an" min="2002" max="2022" value="2022" style="flex:1;min-width:120px"><span class="fort quand"></span></div>
+        <div class="barres" style="display:flex;align-items:flex-end;gap:2px;height:46px;margin:4px 0 2px">${total.map((v, i) => `<button data-a="${ANS_AV[i]}" title="${ANS_AV[i]} : ${Math.round(v)} ha" style="flex:1;min-width:0;padding:0;border:0;border-radius:2px 2px 0 0;height:${Math.max(3, Math.round(46 * v / tmax))}px;background:#5aa83c;opacity:0.55"></button>`).join('')}</div>
+        <p class="petit2" style="margin:0 0 6px">Surface d'échouage de toute la baie, chaque année de 2002 à 2022. Touche une barre pour voir l'année.</p>
+        <div class="legende"><span><i style="background:rgba(160,214,110,0.55)"></i>quelques hectares</span><span><i style="background:#3f9b2f"></i>une centaine</span><span><i style="background:#1d5e16"></i>plusieurs centaines</span><span><i style="background:transparent;border:1.5px dashed #c9b26a"></i>bassin versant de la baie</span></div>
+        <p class="petit2" style="margin:6px 0 0">En se décomposant, les amas d'algues dégagent de l'hydrogène sulfuré, un gaz toxique. Ne pas marcher sur les dépôts, surtout quand ils forment une croûte, ni s'attarder dans les vasières et les estuaires où ils s'accumulent, comme celui du Gouessant entre Hillion et Morieux ; suivre les panneaux et les fermetures d'accès. L'été, Air Breizh mesure ce gaz près des plages : <a href="https://www.airbreizh.asso.fr/" target="_blank" rel="noopener">airbreizh.asso.fr</a>.</p>
+        <p class="petit">Touche un site, en mer, pour son histoire année par année, ou une commune de la côte pour ce qu'elle a ramassé. Le pointillé doré entoure les terres dont les rivières se jettent dans la baie : c'est là que se joue l'azote qui nourrit les ulves.${bassin ? ` Il suit le périmètre du ${app.propre(bassin.properties.nom)} (${app.propre(bassin.properties.porteurs)})${bassin.properties.url ? `, <a href="${app.propre(bassin.properties.url)}" target="_blank" rel="noopener">texte du contrat</a>` : ''}.` : ''}</p>`);
+      if (!map.getSource('algues')) map.addSource('algues', { type: 'geojson', data: d });
+      map.addLayer({ id: 'algues-communes', type: 'fill', source: 'algues', filter: ['==', ['get', 'k'], 'commune'], paint: { 'fill-color': '#000', 'fill-opacity': 0 } }, 'analyses');
+      map.addLayer({ id: 'algues-bassin', type: 'line', source: 'algues', filter: ['==', ['get', 'k'], 'bassin'], paint: { 'line-color': '#c9b26a', 'line-width': 1.8, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'analyses');
+      map.addLayer({ id: 'algues-sites', type: 'fill', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'fill-color': '#3f9b2f', 'fill-opacity': 0.6 } }, 'analyses');
+      map.addLayer({ id: 'algues-bord', type: 'line', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'line-color': '#1d5e16', 'line-width': 1.2, 'line-opacity': 0.8 } }, 'analyses');
+      map.addLayer({ id: 'algues-nom', type: 'symbol', source: 'algues', filter: ['==', ['get', 'k'], 'site'], minzoom: 9.5, layout: { 'text-field': '', 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-max-width': 8 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#1d3a14', 'text-halo-width': 1.6 } });
+      const dessiner = () => {
+        const v = an ? ['coalesce', ['get', 'a' + an], 0] : ['coalesce', ['get', 'moy'], 0];
+        map.setPaintProperty('algues-sites', 'fill-color', ['interpolate', ['linear'], v, 0, 'rgba(160,214,110,0.10)', 2, 'rgba(160,214,110,0.45)', 20, 'rgba(110,190,70,0.6)', 100, 'rgba(63,155,47,0.72)', 400, 'rgba(29,94,22,0.85)']);
+        map.setPaintProperty('algues-sites', 'fill-opacity', 1);
+        map.setLayoutProperty('algues-nom', 'text-field', ['format', ['get', 'nom'], {}, '\n', {}, ['case', ['>=', v, 0.5], ['concat', ['to-string', ['round', v]], ' ha'], 'presque rien'], { 'font-scale': 0.9 }]);
+        c.querySelector('.moy').setAttribute('aria-pressed', !an);
+        c.querySelector('.quand').textContent = an || '2002-2022';
+        c.querySelectorAll('.barres button').forEach(b => b.style.opacity = !an || +b.dataset.a === an ? 0.9 : 0.35);
+        const val = f => an ? (f.properties['a' + an] || 0) : (f.properties.moy || 0);
+        const rang = sites.map(f => [f.properties.nom, val(f)]).sort((x, y) => y[1] - x[1]).filter(x => x[1] >= 0.5);
+        const somme = rang.reduce((s, x) => s + x[1], 0);
+        c.querySelector('.etat').innerHTML = (an ? `En ${an}` : 'En moyenne de 2002 à 2022') + ` : <span class="fort">${Math.round(somme)} ha</span> d'échouages sur la baie${rang.length ? ', surtout à ' + rang.slice(0, 2).map(x => `${app.propre(x[0])} (${Math.round(x[1])} ha)`).join(' et ') : ''}.`;
+        if (qAlgues.dernier) qAlgues.toucher(app, qAlgues.dernier);
+      };
+      qAlgues.annee = () => an;
+      c.querySelector('.an').oninput = e => { an = +e.target.value; dessiner(); };
+      c.querySelector('.moy').onclick = () => { an = an ? 0 : +c.querySelector('.an').value; dessiner(); };
+      c.querySelector('.barres').onclick = e => { const b = e.target.closest('button[data-a]'); if (!b) return; an = +b.dataset.a; c.querySelector('.an').value = an; dessiner(); };
+      qAlgues.dernier = null; dessiner();
+    },
+    toucher(app, ll) {
+      qAlgues.dernier = ll;
+      const pt = map.project(ll), an = qAlgues.annee ? qAlgues.annee() : 0;
+      const s = map.getLayer('algues-sites') && map.queryRenderedFeatures(pt, { layers: ['algues-sites'] })[0];
+      const barres = (vals, max, choisi) => `<span style="display:flex;align-items:flex-end;gap:1px;height:30px;margin:4px 0 2px">${vals.map(([a, v]) => `<i title="${a}" style="flex:1;height:${v == null ? 1 : Math.max(1, Math.round(30 * v / (max || 1)))}px;background:${v == null ? 'rgba(255,255,255,0.15)' : '#5aa83c'};opacity:${!choisi || a === choisi ? 0.95 : 0.4}"></i>`).join('')}</span>`;
+      if (s) {
+        const p = s.properties, vals = ANS_AV.map(a => [a, p['a' + a] == null ? null : +p['a' + a]]), max = Math.max(...vals.map(x => x[1] || 0));
+        const pire = vals.reduce((m, x) => (x[1] || 0) > (m[1] || 0) ? x : m, [0, 0]);
+        app.bulle(ll, `<span class="fort">${app.propre(p.nom)}</span><small>${an ? `En ${an} : ${Math.round(p['a' + an] || 0)} ha` : `En moyenne : ${Math.round(p.moy || 0)} ha par an`} d'échouages, additionnés sur les survols.</small>${barres(vals, max, an)}<small>2002 à 2022${pire[1] >= 1 ? ` · le plus : ${Math.round(pire[1])} ha en ${pire[0]}` : ''}</small>`);
+        return;
+      }
+      const cm = map.getLayer('algues-communes') && map.queryRenderedFeatures(pt, { layers: ['algues-communes'] })[0];
+      if (cm) {
+        const p = cm.properties, ans = Array.from({ length: 26 }, (_, i) => 1997 + i), vals = ans.map(a => [a, p['v' + a] == null ? null : +p['v' + a]]), max = Math.max(...vals.map(x => x[1] || 0));
+        const connus = vals.filter(x => x[1] != null), tot = connus.reduce((s, x) => s + x[1], 0), fmt = v => Math.round(v).toLocaleString('fr-FR');
+        const cetteAnnee = an && p['v' + an] != null ? `En ${an} : ${fmt(p['v' + an])} m³ ramassés.` : an ? `${an} : pas de chiffre déclaré.` : '';
+        app.bulle(ll, `<span class="fort">${app.propre(p.nom)}</span><small>${max > 0 ? `${fmt(tot)} m³ d'algues ramassées de 1997 à 2022, d'après la commune.${cetteAnnee ? ' ' + cetteAnnee : ''}` : 'Aucun ramassage déclaré de 1997 à 2022.'}</small>${max > 0 ? barres(vals, max, an) + '<small>1997 à 2022</small>' : ''}${p.signal ? `<small>Premier signalement : ${p.signal}.</small>` : ''}${p.obs ? `<small style="font-style:italic">${app.propre(p.obs.replace(/^\d{4}\s*:\s*/, ''))}</small>` : ''}`);
+        return;
+      }
+      app.sansBulle();
+    },
+    fermer(app) { qAlgues.dernier = null; app.retirer('algues-nom', 'algues-bord', 'algues-sites', 'algues-bassin', 'algues-communes', 'algues'); app.sansBulle(); }
+  };
+
     [q1, q3, q4, q2].forEach(q => famille('Mer', q));
     famille('Mer', P.themes.profondeurs);
+    famille('Mer', qAlgues);
     // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
     famille('Vie de la baie', q6);
     famille('Vie de la baie', P.themes.poissons);
