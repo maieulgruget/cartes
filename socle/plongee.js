@@ -940,8 +940,29 @@
 
     // --- Poissons : qui vit ici ? ---
     themes.poissons = (() => {
-      let filtre = null;
+      let filtre = null, milieuDe = null;
       const q = { theme: 'Poissons', libelle: 'Qui vit ici ?', aide: aide.poissons };
+      /* Milieu d'une espèce : une tache dorée aux bords fondus sur les points où la carte peut la placer (nature du fond,
+         profondeur avec la mer du moment, pente), visible de loin comme de près. La carte des fonds est généralisée (des
+         limites décalées de plus de cent mètres) : un contour net prétendrait une précision qu'elle n'a pas. */
+      const pasHab = (() => { const la = [...new Set(D.habitats.slice(0, 4000).map(h => h[1]))].sort((x, y) => x - y); let d = 1; for (let i = 1; i < la.length; i++) d = Math.min(d, la[i] - la[i - 1] || 1); return d * 111200; })();
+      function milieu(id) {
+        milieuDe = id || null;
+        if (!id) { if (map.getLayer('pl-milieu')) map.setLayoutProperty('pl-milieu', 'visibility', 'none'); return; }
+        const e = espece(id), feats = [];
+        for (const h of D.habitats) if (e.mil.includes(h[3] === 4 ? 'h' : (h[3] || 2)) && h[2] + MER >= Math.max(1.2, e.p[0]) && h[2] + MER <= e.p[1] && (e.forme !== 'gros' || h[3] === 1 || h[4] > 12)) feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [h[0], h[1]] } });
+        const data = { type: 'FeatureCollection', features: feats };
+        if (map.getSource('pl-milieu')) map.getSource('pl-milieu').setData(data); else map.addSource('pl-milieu', { type: 'geojson', data });
+        if (!map.getLayer('pl-milieu')) {
+          // Rayon de deux fois l'écart entre deux points, à toutes les échelles : les points voisins se fondent en une tache
+          // (tuiles de 512 px : 78 272 m par pixel au zoom 0 à l'équateur).
+          const lat = D.habitats[0][1], px10 = 2 * pasHab / (78271.5 * Math.cos(lat * RAD) / 1024);
+          map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 0.35, 'heatmap-opacity': 0.85,
+            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(240,200,90,0)', 0.15, 'rgba(240,200,90,0.12)', 0.5, 'rgba(240,200,90,0.32)', 1, 'rgba(244,206,98,0.45)'] } }, map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses');
+        }
+        map.setLayoutProperty('pl-milieu', 'visibility', 'visible');
+      }
+      const noteMilieu = '<p class="petit2" style="margin:6px 0 0">En doré sur la carte : là où son milieu existe (fond, profondeur à cette heure, pente). Un milieu possible, pas une présence.</p>';
       const liste = (prof, mil) => ESPECES.filter(e => e.mil.includes(mil || 2) && prof >= e.p[0] - 2 && prof <= e.p[1] + 5);
       const fiche = e => `<div class="pl-fiche"><img src="${vignette(e)}" alt=""><div><b>${e.nom}</b> <i>${e.latin}</i>${e.statut ? ` <span class="pl-statut">${e.statut}</span>` : ''}<p>${e.f}</p><small>${e.mil.map(v => ({ 1: 'roche', 2: 'sable', 3: 'vase', h: 'herbier' }[v])).join(', ')} · souvent entre ${e.p[0]} et ${e.p[1]} m · jusqu'à ${e.cm} cm environ</small></div></div>`;
       q.ouvrir = async (app) => {
@@ -950,21 +971,21 @@
           <div class="vignettes pl-esp"><button data-e="" aria-pressed="${!filtre}">Toutes</button>${ESPECES.map(e => `<button data-e="${e.id}" aria-pressed="${filtre === e.id}" title="${e.nom}"><img src="${vignette(e)}" alt="" style="width:48px;height:28px;display:block;margin:0 auto 2px">${e.nom}</button>`).join('')}</div>
           <div class="pl-detail"></div>`);
         const etat = () => { c.querySelector('.etat').innerHTML = map.getZoom() < D.zPoissons ? 'Rapproche-toi d\'un fond (zoom plus fort) : les poissons apparaissent près du fond, là où vit leur espèce. Touche un poisson, ou un endroit, pour savoir qui on y croise.' : !sim.nb ? (filtre ? `Pas de milieu pour ${espece(filtre).nom.toLowerCase()} dans cette vue. Essaie plus près du bord, ou une autre espèce.` : 'Pas de poissons à montrer ici : la carte les place sur le plateau relevé au lidar, jusqu\'à 70 m de fond. Reviens vers les îles ou la côte.') : (filtre ? `${espece(filtre).nom} : là où son milieu existe dans la vue.` : 'Touche un poisson pour sa fiche, ou un endroit pour savoir qui on y croise.'); };
-        c.querySelector('.pl-esp').onclick = ev => { const b = ev.target.closest('button[data-e]'); if (!b) return; filtre = b.dataset.e || null; c.querySelectorAll('.pl-esp button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sim.filtrer(filtre); etat(); c.querySelector('.pl-detail').innerHTML = filtre ? fiche(espece(filtre)) : ''; };
-        sim.allumer(true, filtre); etat(); app.suivre(q, etat);
+        c.querySelector('.pl-esp').onclick = ev => { const b = ev.target.closest('button[data-e]'); if (!b) return; filtre = b.dataset.e || null; c.querySelectorAll('.pl-esp button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sim.filtrer(filtre); etat(); milieu(filtre); c.querySelector('.pl-detail').innerHTML = filtre ? fiche(espece(filtre)) + noteMilieu : ''; };
+        sim.allumer(true, filtre); etat(); app.suivre(q, etat); milieu(filtre);
         if (map.getZoom() < D.zPoissons) map.easeTo({ zoom: D.zPoissons + 0.9, pitch: Math.max(map.getPitch(), 50), duration: 1200 });
       };
       q.toucher = async (app, ll) => {
         const p = map.project(ll), f = map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ['pl-poissons'] })[0];
         const c = q._c; if (!c) return;
-        if (f) { const e = espece(f.properties.e); c.querySelector('.pl-detail').innerHTML = fiche(e); app.bulle(ll, `<span class="fort">${e.nom}</span><small>${e.latin}</small>`); return; }
+        if (f) { const e = espece(f.properties.e); milieu(e.id); c.querySelector('.pl-detail').innerHTML = fiche(e) + noteMilieu; app.bulle(ll, `<span class="fort">${e.nom}</span><small>${e.latin}</small><small>son milieu possible en doré</small>`); return; }
         const z = await altitude(ll.lng, ll.lat); if (z !== z || z >= 0) { app.bulle(ll, z >= 0 ? horsEau(z) : 'Hors du secteur'); return; }
         const n = natureEn(ll.lng, ll.lat), mil = n ? { roche: 1, sable: 2, vase: 3, herbier: 'h', matte: 2 }[n.m] : 2, l = liste(-z, mil);
         app.bulle(ll, `<span class="fort">${m(-z)}</span>, ${n ? n.t.toLowerCase() : 'fond mal connu'}<small>${l.length} espèces qu'on peut y croiser</small>`);
         c.querySelector('.pl-detail').innerHTML = `<p class="petit2" style="margin-top:8px">Ici, sur ${n ? n.t.toLowerCase() : 'ce fond'} à ${m(-z)} :</p>` + l.map(fiche).join('');
       };
       q.plein = () => ({ bloc: '.pl-detail', rangees: ['.pl-esp'] });
-      q.fermer = () => sim.allumer(false);
+      q.fermer = () => { sim.allumer(false); milieuDe = null; if (map.getLayer('pl-milieu')) map.setLayoutProperty('pl-milieu', 'visibility', 'none'); };
       return q;
     })();
 
