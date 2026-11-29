@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Baleines">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Baleines et dauphins — La Réunion</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/vent.js"></script>
+<script src="../socle/previsions.js"></script>
+<script src="../socle/cetaces.js"></script>
+<script src="../socle/direct.js"></script>
+<script src="../reunion/baleines-theme.js"></script>
+<style>
+  .rp-barres { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin: 4px 0 2px; }
+  .rp-barres button { flex: 1; min-width: 0; padding: 0; border-radius: 4px 4px 0 0; border: 0; background: rgba(255,255,255,.22); position: relative; }
+  .rp-barres button[aria-pressed="true"] { background: var(--gold); }
+  .rp-noms { display: flex; gap: 3px; font-size: 10.5px; color: var(--muted); text-align: center; margin-bottom: 6px; }
+  .rp-noms span { flex: 1; min-width: 0; overflow: hidden; }
+  .rp-titre { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .rp-liste { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; }
+  .rp-liste::-webkit-scrollbar { display: none; }
+  .rp-liste button { flex: none; border-radius: 12px; padding: 6px 10px; font-size: 12.5px; text-align: left; line-height: 1.2; background: #16233a; }
+  .rp-liste button small { display: block; color: var(--muted); font-size: 11px; }
+  .rp-liste i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+</style>
+</head>
+<body>
+<script>
+(async function () {
+  const F = 'Indian/Reunion', B = window.BALEINES_REUNION;
+  const app = await Socle.creer({
+    id: 'baleines', racine: '../', titre: 'Baleines et dauphins', sousTitre: 'La Réunion · observations de Globice',
+    chercher: 'Chercher une baie, un port, une pointe',
+    photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022', arbres: 'option', geologie: false, fondsExclus: ['etatmajor', 'cassini'], rue: false,
+    centre: [55.30, -21.12], zoom: 9.9, pitch: 0, bearing: 0, pitch3d: 50,
+    recherche: { centre: [55.53, -21.13], rayonKm: 60 },
+    signets: [
+      { nom: 'Toute l\'île', centre: [55.535, -21.125], zoom: 9.6, pitch: 0, bearing: 0 },
+      { nom: 'La côte ouest', note: 'du Port à Saint-Leu, la mer la plus suivie', centre: [55.20, -21.06], zoom: 11, pitch: 0, bearing: 0 },
+      { nom: 'Baie de Saint-Paul', centre: [55.255, -20.995], zoom: 12.4, pitch: 0, bearing: 0 },
+      { nom: 'Saint-Gilles', centre: [55.205, -21.060], zoom: 12.6, pitch: 0, bearing: 0 },
+      { nom: 'Saint-Leu', centre: [55.270, -21.170], zoom: 12.6, pitch: 0, bearing: 0 },
+      { nom: 'Le sud, Saint-Pierre', centre: [55.470, -21.360], zoom: 11.6, pitch: 0, bearing: 0 }
+    ],
+    sources: 'Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection de 2 km (2008-2022), publiées en données ouvertes sur Sextant (Ifremer). Chaque observation est une rencontre notée par les équipes de Globice lors de leurs sorties en mer ; la carte les montre telles que publiées, arrondies au millième de degré. Mer, vent et houle : prévisions Open-Meteo. Plan et photo : IGN. Carte faite pour montrer ces données, sans lien officiel avec l\'association.'
+  });
+  const donnees = await fetch(B.url).then(r => r.json());
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+
+  // ---------- Répertoire : toutes les observations, triées par espèce, année et mois ----------
+  const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'], MOIS_L = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  const COUL = { B: '#f4c542', I: '#4fc3f7', L: '#ff8a65', G: '#81c784', T: '#ce93d8', R: '#e6e6e6' }, NOM = Object.fromEntries(B.especes.map(e => [e.k, e.nom]));
+  const OBS = donnees.obs, ANS = [...new Set(OBS.map(o => o[3]))].sort();
+  const nb = n => n.toLocaleString('fr-FR');
+  const repertoire = (() => {
+    const q = { theme: 'Répertoire', libelle: 'Qui a été vu, où et quand ?', aide: 'Le répertoire reprend une à une les ' + nb(OBS.length) + ' rencontres publiées par Globice sur Sextant (Ifremer), de ' + ANS[0] + ' à ' + ANS[ANS.length - 1] + ' : espèce, mois, année, nombre d\'animaux, présence de petits. Les barres comptent les rencontres, pas les animaux, et ne tiennent pas compte du nombre de sorties : une année ou un mois où les bateaux sont beaucoup sortis compte plus de rencontres. Le thème « Baleines » fait cette correction (observations pour 100 km parcourus) ; le répertoire, lui, montre la donnée brute. Une barre touchée retient son année ou son mois ; la retoucher l\'efface. La légende masque une espèce d\'un toucher. Les positions sont celles publiées, au millième de degré (une centaine de mètres).' };
+    const masques = new Set(); let an = 0, mois = 0, c = null;
+    const garde = o => !masques.has(o[2]) && (!an || o[3] === an) && (!mois || o[4] === mois);
+    function dessiner() {
+      const feats = OBS.filter(garde).map((o, i) => ({ type: 'Feature', properties: { e: o[2], n: o[5] || 1, a: o[3], m: o[4], p: o[6] || 0 }, geometry: { type: 'Point', coordinates: [o[0], o[1]] } }));
+      const d = { type: 'FeatureCollection', features: feats };
+      if (app.map.getSource('rp')) app.map.getSource('rp').setData(d);
+      else {
+        app.map.addSource('rp', { type: 'geojson', data: d });
+        app.map.addLayer({ id: 'rp', type: 'circle', source: 'rp', paint: {
+          'circle-color': ['match', ['get', 'e'], 'B', COUL.B, 'I', COUL.I, 'L', COUL.L, 'G', COUL.G, 'T', COUL.T, COUL.R],
+          'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, ['interpolate', ['linear'], ['get', 'n'], 1, 1.6, 50, 3, 300, 4.5], 13, ['interpolate', ['linear'], ['get', 'n'], 1, 5, 50, 10, 300, 15]],
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 12, 0.85], 'circle-stroke-color': '#10192a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 0.8] } });
+      }
+      return feats;
+    }
+    function maj() {
+      if (!c) return;
+      const feats = dessiner(), animaux = feats.reduce((a, f) => a + f.properties.n, 0), petits = feats.filter(f => f.properties.p > 0).length, especes = B.especes.filter(e => !masques.has(e.k));
+      const quoi = especes.length === 1 ? especes[0].nom.toLowerCase() : especes.length === B.especes.length ? 'baleines et dauphins' : especes.length + ' espèces';
+      c.querySelector('.etat').innerHTML = `<span class="fort">${nb(feats.length)} rencontre${feats.length > 1 ? 's' : ''}</span> · ${quoi}${mois ? ' en ' + MOIS_L[mois - 1] : ''}${an ? ' ' + an : `, ${ANS[0]}-${ANS[ANS.length - 1]}`} : ${nb(animaux)} animaux comptés${petits ? `, ${nb(petits)} rencontre${petits > 1 ? 's' : ''} avec un petit` : ''}.`;
+      // Barres : par année (avec le mois et les espèces retenus), par mois (avec l'année et les espèces retenues).
+      const parAn = ANS.map(a => OBS.filter(o => !masques.has(o[2]) && (!mois || o[4] === mois) && o[3] === a).length), parMois = MOIS.map((_, k) => OBS.filter(o => !masques.has(o[2]) && (!an || o[3] === an) && o[4] === k + 1).length);
+      const barres = (vals, cle, choisi, noms) => { const mx = Math.max(1, ...vals); return `<div class="rp-barres" data-b="${cle}">${vals.map((v, k) => `<button data-v="${k}" aria-pressed="${choisi === k}" title="${noms[k]} : ${v}" style="height:${Math.max(3, Math.round(v / mx * 100))}%"></button>`).join('')}</div><div class="rp-noms">${noms.map(n => `<span>${n}</span>`).join('')}</div>`; };
+      c.querySelector('.rp-graphes').innerHTML = `<p class="rp-titre">Par année${mois ? ' (en ' + MOIS_L[mois - 1] + ')' : ''}</p>${barres(parAn, 'an', an ? ANS.indexOf(an) : -1, ANS.map(a => '’' + String(a).slice(2)))}<p class="rp-titre">Par mois${an ? ' (en ' + an + ')' : ''}</p>${barres(parMois, 'mois', mois - 1, MOIS.map(m => m[0].toUpperCase()))}`;
+      c.querySelectorAll('.rp-barres button').forEach(b => { b.onclick = () => { const k = +b.dataset.v; if (b.parentNode.dataset.b === 'an') an = an === ANS[k] ? 0 : ANS[k]; else mois = mois === k + 1 ? 0 : k + 1; maj(); }; });
+      lister();
+    }
+    // Les rencontres visibles à l'écran, les plus nombreuses d'abord.
+    function lister() {
+      if (!c) return; const b = app.map.getBounds();
+      const l = OBS.filter(o => garde(o) && o[0] >= b.getWest() && o[0] <= b.getEast() && o[1] >= b.getSouth() && o[1] <= b.getNorth()).sort((x, y) => (y[5] || 1) - (x[5] || 1)).slice(0, 24);
+      c.querySelector('.rp-liste').innerHTML = l.map((o, i) => `<button data-i="${i}"><i style="background:${COUL[o[2]]}"></i>${NOM[o[2]]}<small>${MOIS[o[4] - 1]} ${o[3]} · ${o[5] || 1} ${(o[5] || 1) > 1 ? 'animaux' : 'animal'}${o[6] ? ' · petit' : ''}</small></button>`).join('') || '<span class="petit">Aucune rencontre dans cette vue avec ces choix.</span>';
+      c.querySelectorAll('.rp-liste button').forEach(bt => { bt.onclick = () => { const o = l[+bt.dataset.i]; app.map.easeTo({ center: [o[0], o[1]], zoom: Math.max(app.map.getZoom(), 12.5), duration: 800 }); fiche(o); }; });
+    }
+    const fiche = o => app.bulle({ lng: o[0], lat: o[1] }, `<span class="fort">${NOM[o[2]]}</span><small>${MOIS_L[o[4] - 1]} ${o[3]}</small><small>${o[5] || 1} ${(o[5] || 1) > 1 ? 'animaux' : 'animal'}${o[6] ? `, dont ${o[6]} petit${o[6] > 1 ? 's' : ''}` : ''}</small><small>${Math.abs(o[1]).toFixed(3)}° S · ${o[0].toFixed(3)}° E</small>`);
+    q.ouvrir = async (app) => {
+      if (app.map.getPitch() > 5) app.map.easeTo({ pitch: 0, duration: 400 });
+      c = app.repondre(q.libelle, `<p class="etat"></p><div class="rp-graphes"></div><div class="rp-liste"></div><div class="legende"></div><p class="petit">${B.source} Rencontres brutes, sans correction de l'effort de sortie.</p>`);
+      app.legende(c, B.especes.map(e => ({ cle: e.k, couleur: COUL[e.k], texte: e.nom })), () => maj(), masques);
+      maj(); app.suivre(q, lister);
+    };
+    q.toucher = (app, ll) => {
+      const p = app.map.project(ll), f = app.map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: ['rp'] });
+      if (!f.length) { app.sansBulle(); return; }
+      const g = f[0].geometry.coordinates, o = OBS.find(o => garde(o) && Math.abs(o[0] - g[0]) < 1e-6 && Math.abs(o[1] - g[1]) < 1e-6 && o[2] === f[0].properties.e && o[3] === f[0].properties.a && o[4] === f[0].properties.m);
+      if (o) { fiche(o); if (f.length > 1) setTimeout(() => { const b = document.querySelector('.bulle .maplibregl-popup-content'); if (b) b.insertAdjacentHTML('beforeend', `<small>${f.length} rencontres sous le doigt : zoomer pour les séparer</small>`); }, 0); }
+    };
+    q.plein = () => ({ bloc: ['.rp-graphes', '.rp-liste'], curseur: false });
+    q.fermer = (app) => { c = null; app.retirer('rp'); };
+    return q;
+  })();
+
+  // Deux familles : les cétacés (où les voir, le répertoire des rencontres), la mer du jour pour sortir.
+  const baleines = Socle.cetaces.theme(Object.assign({}, B, { theme: 'Où les voir', vue: { center: [55.25, -21.12], zoom: 10.4 } }));
+  famille('Cétacés', baleines);
+  famille('Cétacés', repertoire);
+  famille('Mer', Socle.previsions.theme({ fuseau: F, point: [55.215, -21.055], creneaux: true, note: 'Prévisions au point touché ; à l\'ouverture, devant Saint-Gilles.' }));
+  famille('Mer', Socle.vent.theme({ fuseau: F, theme: 'Vent', unite: 'kmh' }));
+  Socle.direct.installer(app, { houle: 'fleches' });
+  // La carte s'ouvre sur « Où les voir », sauf si l'adresse demande un autre thème.
+  if (!new URLSearchParams(location.search).get('theme')) app.choisir(baleines);
+})();
+</script>
+</body>
+</html>

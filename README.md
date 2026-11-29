@@ -242,6 +242,10 @@ Une carte pour donner envie de sortir, faite pour être lue sans effort : gros c
 - **Données** : `python3 relais/provence.py` place la liste de lieux (écrite dans le script) à la mairie ou au lieu nommé (IGN), calcule le trajet depuis le Vieux-Port, et écrit `provence/lieux.json` et `provence/parcs.geojson` (parcs nationaux et régionaux, BD TOPO). Le temps vient d'Open-Meteo, en une seule requête pour tous les lieux.
 - **À relire par quelqu'un du pays** : la liste et ses textes sont un premier choix ; les durées sur place sont des ordres de grandeur ; les temps de trajet de l'IGN ne comptent pas les bouchons.
 
+### Baleines et dauphins – La Réunion (`baleines/`)
+
+Une carte tournée vers la mer, faite pour montrer les données de Globice à l'association elle-même. Elle s'ouvre sur « Où les voir » (le thème Baleines de la carte de l'île, mêmes réglages : `reunion/baleines-theme.js` sert aux deux cartes, les données restent dans `reunion/baleines.json`) et ajoute **Répertoire** : toutes les rencontres publiées, une à une, colorées par espèce et dimensionnées par le nombre d'animaux ; deux rangées de barres (par année, par mois) qui se touchent pour retenir une année ou un mois ; la légende masque une espèce ; la liste suit la vue. Ce sont des rencontres brutes, sans correction de l'effort de sortie, et la carte le dit. Famille « Mer » : prévisions devant Saint-Gilles et vent ; le fond en direct montre le vent et la houle.
+
 ### Liste des fonds
 
 Rangée par usage : *Se repérer* (Plan HD, Gris, Photo), *Pour l'activité* (Carte 25, Pentes, Carte marine), *Lire le terrain* (Relief, Géologie, Infrarouge), *Cartes anciennes* . Chaque fond porte son groupe (`groupe` dans la table des fonds de `socle/socle.js`).
