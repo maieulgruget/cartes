@@ -160,6 +160,9 @@ Choisir une espèce, ou toucher un poisson, teinte en doré là où son milieu e
 ### La mer en direct (Marées, La baie)
 À l'ouverture, sans thème, la mer est à son niveau du moment : l'eau couvre l'estran jusqu'à la hauteur de la marée, le reste de l'estran est à sec. Elle se redessine toutes les cinq minutes, au retour sur la page et après chaque déplacement. Le sous-titre donne le niveau, le sens et la prochaine pleine ou basse mer (pas en grand écran ni en carte libre). Sur Marées, c'est le dessin de « Où est la mer maintenant ? » au curseur zéro ; il s'efface quand un thème de la mer ou des oiseaux pose le sien. Sur La baie, c'est l'eau des fonds Litto3D (module plongée), sauf pendant les thèmes de plongée, qui ont leur propre niveau. Le niveau vient du modèle d'Open-Meteo, qui tient compte de la météo prévue : c'est une prévision du moment, pas une mesure de marégraphe.
 
+### Tracé à vélo (La baie, thème Vélo)
+Le bouton « Suivre routes et pistes » (option `reseau: 'velo'` de `socle/trace.js`) fait suivre au tracé les routes, les chemins, les voies vertes et les pistes cyclables de la BD TOPO. L'IGN n'a pas de calcul propre au vélo : la carte prend son calcul piéton (ressource `bdtopo-pgr`) en interdisant les sentiers et les escaliers et en évitant les grands axes (importance 1 et 2). Les autres cartes gardent « Suivre les sentiers ».
+
 ### Pistes et bandes cyclables locales (La baie, thème Vélo)
 En plus des grands itinéraires balisés, le thème Vélo montre en vert clair les aménagements cyclables locaux de la BD TOPO (`relais/velo_local.py` → `baie/velo-local.geojson`, 465 tronçons de Binic à Erquy) : pistes cyclables et voies vertes en trait plein, bandes cyclables en tirets. La BD TOPO ne les connaît pas tous ; OpenStreetMap serait plus complet, mais il n'est pas joignable depuis l'environnement de préparation.
 
