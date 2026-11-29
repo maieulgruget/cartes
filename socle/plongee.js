@@ -948,26 +948,57 @@
          profondeur avec la mer du moment, pente), visible de loin comme de près. La carte des fonds est généralisée (des
          limites décalées de plus de cent mètres) : un contour net prétendrait une précision qu'elle n'a pas. */
       const pasHab = (() => { const la = [...new Set(D.habitats.slice(0, 4000).map(h => h[1]))].sort((x, y) => x - y); let d = 1; for (let i = 1; i < la.length; i++) d = Math.min(d, la[i] - la[i - 1] || 1); return d * 111200; })();
+      /* Contour du milieu : les points d'habitat sont sur une grille régulière ; on y marque ceux qui conviennent, on adoucit
+         d'un flou de 3 × 3, et la courbe du demi-niveau, interpolée entre les mailles, donne un contour sans marches.
+         Courbes mises bout à bout en lignes, comme les isohyètes de la pluie. */
+      const pasLon = (() => { const lo = [...new Set(D.habitats.slice(0, 4000).map(h => h[0]))].sort((x, y) => x - y); let d = 1; for (let i = 1; i < lo.length; i++) d = Math.min(d, lo[i] - lo[i - 1] || 1); return d; })(), pasLat = pasHab / 111200;
+      function contour(feats) {
+        let o = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+        for (const f of feats) { const [x, y] = f.geometry.coordinates; if (x < o) o = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
+        o -= 2 * pasLon; s -= 2 * pasLat; e += 2 * pasLon; n += 2 * pasLat;
+        const W = Math.round((e - o) / pasLon) + 1, H = Math.round((n - s) / pasLat) + 1; if (W * H > 4e6) return [];
+        const m = new Float32Array(W * H), z = new Float32Array(W * H);
+        for (const f of feats) { const [x, y] = f.geometry.coordinates; m[Math.round((n - y) / pasLat) * W + Math.round((x - o) / pasLon)] = 1; }
+        for (let Y = 1; Y < H - 1; Y++) for (let X = 1; X < W - 1; X++) { let t = 0; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) t += m[(Y + a) * W + X + b] * (a && b ? 0.5 : 1); z[Y * W + X] = t / 7; }
+        const xy = (X, Y) => [+(o + X * pasLon).toFixed(6), +(n - Y * pasLat).toFixed(6)], segs = [], niv = 0.42;
+        const mil = (X1, Y1, v1, X2, Y2, v2) => { const t = (niv - v1) / (v2 - v1); return xy(X1 + t * (X2 - X1), Y1 + t * (Y2 - Y1)); };
+        for (let Y = 0; Y < H - 1; Y++) for (let X = 0; X < W - 1; X++) {
+          const a = z[Y * W + X], b = z[Y * W + X + 1], c = z[(Y + 1) * W + X + 1], d = z[(Y + 1) * W + X];
+          const ha = (a - niv) * (b - niv) < 0 ? mil(X, Y, a, X + 1, Y, b) : null, dr = (b - niv) * (c - niv) < 0 ? mil(X + 1, Y, b, X + 1, Y + 1, c) : null;
+          const ba = (d - niv) * (c - niv) < 0 ? mil(X, Y + 1, d, X + 1, Y + 1, c) : null, ga = (a - niv) * (d - niv) < 0 ? mil(X, Y, a, X, Y + 1, d) : null;
+          const pts = [ha, dr, ba, ga].filter(Boolean);
+          if (pts.length === 2) segs.push(pts); else if (pts.length === 4) { const mm = (a + b + c + d) / 4; if ((mm >= niv) === (a >= niv)) segs.push([ha, dr], [ba, ga]); else segs.push([ha, ga], [dr, ba]); }
+        }
+        const cle = p => p[0] + ',' + p[1], bouts = new Map(), pris = new Uint8Array(segs.length), lignes = [];
+        segs.forEach((g, i) => { for (const p of g) { const k = cle(p); if (!bouts.has(k)) bouts.set(k, []); bouts.get(k).push(i); } });
+        for (let i = 0; i < segs.length; i++) {
+          if (pris[i]) continue; pris[i] = 1; const l = [segs[i][0], segs[i][1]];
+          for (const sens of [1, 0]) for (;;) { const bout = sens ? l[l.length - 1] : l[0], k = (bouts.get(cle(bout)) || []).find(q => !pris[q]); if (k === undefined) break; pris[k] = 1; const g = segs[k], autre = cle(g[0]) === cle(bout) ? g[1] : g[0]; if (sens) l.push(autre); else l.unshift(autre); }
+          if (l.length > 8) lignes.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: l } });   // pas de losange autour d'un point isolé
+        }
+        return lignes;
+      }
       function milieu(id) {
         milieuDe = id || null;
-        if (!id) { if (map.getLayer('pl-milieu')) map.setLayoutProperty('pl-milieu', 'visibility', 'none'); return; }
+        const ids = ['pl-milieu', 'pl-milieu-halo', 'pl-milieu-bord'];
+        if (!id) { ids.forEach(k => { if (map.getLayer(k)) map.setLayoutProperty(k, 'visibility', 'none'); }); return; }
         const e = espece(id), feats = [];
         for (const h of D.habitats) if (e.mil.includes(h[3] === 4 ? 'h' : (h[3] || 2)) && h[2] + MER >= Math.max(1.2, e.p[0]) && h[2] + MER <= e.p[1] && (e.forme !== 'gros' || h[3] === 1 || h[4] > 12)) feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [h[0], h[1]] } });
-        const data = { type: 'FeatureCollection', features: feats };
-        if (map.getSource('pl-milieu')) map.getSource('pl-milieu').setData(data); else map.addSource('pl-milieu', { type: 'geojson', data });
+        const data = { type: 'FeatureCollection', features: feats }, bord = { type: 'FeatureCollection', features: contour(feats) };
+        if (map.getSource('pl-milieu')) { map.getSource('pl-milieu').setData(data); map.getSource('pl-milieu-bord').setData(bord); }
+        else { map.addSource('pl-milieu', { type: 'geojson', data }); map.addSource('pl-milieu-bord', { type: 'geojson', data: bord }); }
         if (!map.getLayer('pl-milieu')) {
-          // Rayon de deux fois l'écart entre deux points, à toutes les échelles : les points voisins se fondent en une tache
-          // (tuiles de 512 px : 78 272 m par pixel au zoom 0 à l'équateur).
-          const lat = D.habitats[0][1], px10 = 2 * pasHab / (78271.5 * Math.cos(lat * RAD) / 1024);
+          // Dedans : un voile ambre très léger (le fond se lit dessous). Le bord : un trait ambre, doublé d'un trait sombre qui
+          // le détache du bleu de la mer. Rayon du voile : deux fois l'écart entre les points (tuiles de 512 px).
+          const lat = D.habitats[0][1], px10 = 2 * pasHab / (78271.5 * Math.cos(lat * RAD) / 1024), avant = map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses';
           map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 3, 'heatmap-opacity': 1,
-            /* Le milieu existe ou non : la teinte est la même partout, qu'il soit d'un seul tenant ou morcelé (une forte intensité
-               porte au plein un point isolé comme un groupe serré) ; seuls les bords se fondent. Ambre franc sur le bleu de la mer,
-               assez transparent pour laisser lire le fond dessous. */
-            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,176,0,0)', 0.12, 'rgba(255,176,0,0.38)', 0.3, 'rgba(255,180,10,0.62)', 1, 'rgba(255,184,20,0.66)'] } }, map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses');
+            'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,176,0,0)', 0.3, 'rgba(255,180,10,0.14)', 1, 'rgba(255,184,20,0.18)'] } }, avant);
+          map.addLayer({ id: 'pl-milieu-halo', type: 'line', source: 'pl-milieu-bord', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#10192a', 'line-opacity': 0.35, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3, 14, 5] } }, avant);
+          map.addLayer({ id: 'pl-milieu-bord', type: 'line', source: 'pl-milieu-bord', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffbe2e', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 14, 2.4] } }, avant);
         }
-        map.setLayoutProperty('pl-milieu', 'visibility', 'visible');
+        ids.forEach(k => map.setLayoutProperty(k, 'visibility', 'visible'));
       }
-      const noteMilieu = '<p class="petit2" style="margin:6px 0 0">En doré sur la carte : là où son milieu existe (fond, profondeur à cette heure, pente). Un milieu possible, pas une présence.</p>';
+      const noteMilieu = '<p class="petit2" style="margin:6px 0 0">Cerné de doré sur la carte : là où son milieu existe (fond, profondeur à cette heure, pente). Un milieu possible, pas une présence.</p>';
       const liste = (prof, mil) => ESPECES.filter(e => e.mil.includes(mil || 2) && prof >= e.p[0] - 2 && prof <= e.p[1] + 5);
       const fiche = e => `<div class="pl-fiche"><img src="${vignette(e)}" alt=""><div><b>${e.nom}</b> <i>${e.latin}</i>${e.statut ? ` <span class="pl-statut">${e.statut}</span>` : ''}<p>${e.f}</p><small>${e.mil.map(v => ({ 1: 'roche', 2: 'sable', 3: 'vase', h: 'herbier' }[v])).join(', ')} · souvent entre ${e.p[0]} et ${e.p[1]} m · jusqu'à ${e.cm} cm environ</small></div></div>`;
       q.ouvrir = async (app) => {
@@ -990,7 +1021,7 @@
         c.querySelector('.pl-detail').innerHTML = `<p class="petit2" style="margin-top:8px">Ici, sur ${n ? n.t.toLowerCase() : 'ce fond'} à ${m(-z)} :</p>` + l.map(fiche).join('');
       };
       q.plein = () => ({ bloc: '.pl-detail', rangees: ['.pl-esp'] });
-      q.fermer = () => { sim.allumer(false); milieuDe = null; if (map.getLayer('pl-milieu')) map.setLayoutProperty('pl-milieu', 'visibility', 'none'); };
+      q.fermer = () => { sim.allumer(false); milieuDe = null; ['pl-milieu', 'pl-milieu-halo', 'pl-milieu-bord'].forEach(k => { if (map.getLayer(k)) map.setLayoutProperty(k, 'visibility', 'none'); }); };
       return q;
     })();
 
