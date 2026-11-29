@@ -8,7 +8,7 @@
    bâtiment non : une maison reste une maison sur un relief accentué. */
 (function () {
   'use strict';
-  const PAS = 0.025, MARGE = 300, PORTEE = 1500, MAX = 6, ZMIN = 15, OPACITE = 0.88;
+  const PAS = 0.025, MARGE = 300, PORTEE = 1500, MAX = 6, ZMIN = 16, OPACITE = 0.88;
   // Couleurs « par usage » (BD TOPO, usage_1), dans l'ordre des codes de relais/lod2.py ; 0 : indifférencié. Les mêmes que les blocs.
   const USAGES = [[214, 210, 200], [232, 220, 194], [122, 166, 194], [154, 143, 181], [201, 180, 88], [201, 123, 99], [127, 176, 105], [207, 207, 207]];
   // Toits « par usage » : dissociés des murs, teintés selon leur matériau (fichiers fonciers) : 1 tuiles, 2 ardoises, 3 zinc
@@ -101,8 +101,11 @@
       return new THREE.Matrix4().set(A[0] * k, A[1] * k, 0, tx, A[3] * k, A[4] * k, 0, ty, 0, 0, m, 0, 0, 0, 0, 1);
     }
 
+    // Pendant le téléchargement des dalles, un message dit d'attendre (les volumes simples restent affichés en attendant).
+    let enCours = 0;
+    const attendre = d => { enCours += d; app.occupe(enCours > 0, 'Chargement des bâtiments…'); };
     async function charger(nom) {
-      const dl = index.dalles[nom]; charges.set(nom, { attente: true });
+      const dl = index.dalles[nom]; charges.set(nom, { attente: true }); attendre(1);
       try {
         const buf = await lireBinaire(base + nom + '.bin' + suffixe());
         if (!charges.has(nom)) return;
@@ -119,6 +122,7 @@
         charges.set(nom, c); teinter(c);
         masquer(); map.triggerRepaint();
       } catch (e) { console.warn('LoD2', nom, e); charges.delete(nom); }
+      finally { attendre(-1); }
     }
     // Réaliste : toits photo, murs selon leur matériau sous une façade commune. Par usage : murs selon l'usage, toits selon leur matériau. Plan : deux teintes.
     // La photo des toits ne se charge qu'en style réaliste ; en l'attendant, le toit garde la teinte de son matériau.
