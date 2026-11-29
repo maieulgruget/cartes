@@ -29,7 +29,8 @@ jobs:
       - name: Écrire les clés publiques
         env:
           GOOGLE_MAPS_CLE: ${{ secrets.GOOGLE_MAPS_CLE }}
-        run: python3 -c "import json, os; json.dump({'googleMaps': os.environ.get('GOOGLE_MAPS_CLE') or None}, open('socle/cles.json', 'w'))"
+        run: |
+          python3 -c "import json, os; json.dump({'googleMaps': os.environ.get('GOOGLE_MAPS_CLE') or None}, open('socle/cles.json', 'w'))"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: . }
