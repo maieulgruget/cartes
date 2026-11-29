@@ -559,6 +559,32 @@
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers et le chemin des douaniers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   famille('Vent', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Au sol' }));
   famille('Vent', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'En altitude' }));
+
+  /* La mer en direct. Sans thème de la mer ouvert, la carte montre la mer de maintenant, comme « Où est la mer
+     maintenant ? » au curseur zéro : l'eau sous son niveau, l'estran découvert en sable. Elle se redessine toutes les
+     cinq minutes et à chaque déplacement ; le sous-titre donne le niveau, le sens et la prochaine pleine ou basse mer.
+     Les thèmes de la mer et des oiseaux dessinent leur propre mer : celle-ci s'efface pendant qu'ils sont ouverts. */
+  {
+    const propres = new Set([q1, q2, q3, q4, q5, q6]), libre = () => !propres.has(app.active);
+    let tour = 0, tMove = null;
+    async function direct() {
+      const moi = ++tour; if (!libre()) return;
+      const s = await maree(); if (moi !== tour || !libre()) return;
+      const t = Date.now(), niv = s ? niveau(s, t) : NaN;
+      if (!(niv === niv)) { app.sousTitre(null); app.retirer('mer'); return; }
+      const monte = niveau(s, t + 6e5) > niv, ex = extremes(s, t, t + 13 * 36e5)[0];
+      app.sousTitre(`Mer à ${m(niv)}, elle ${monte ? 'monte' : 'descend'}` + (ex ? ` · ${ex.pm ? 'PM' : 'BM'} ${hhmm(ex.t)}` : ''));
+      if (map.getZoom() < 10) { app.retirer('mer'); return; }   // de plus loin, le relevé de l'estran serait trop grossier
+      const g = await estran(); if (moi !== tour || !libre()) return;
+      const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
+      peindreMer(g, niv, bas, haut);
+    }
+    app.auChoix(q => { tour++; if (propres.has(q)) app.retirer('mer'); else direct(); });   // le thème repose sa propre mer s'il en a une
+    map.on('moveend', () => { clearTimeout(tMove); tMove = setTimeout(() => { if (libre()) direct(); }, 400); });
+    setInterval(() => { if (!document.hidden && libre()) direct(); }, 3e5);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && libre()) direct(); });
+    direct();   // tout de suite : la marée et l'estran se lisent pendant que la carte finit de charger
+  }
 })();
 </script>
 </body>

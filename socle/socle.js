@@ -650,12 +650,13 @@
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
     const attente = el('div', { class: 'attente', hidden: '' }, 'Calcul…');
+    const direct = el('div', { class: 'direct', hidden: '' });
     const menu = el('div', { class: 'menu', hidden: '' });
     const bCartes = el('button', { class: 'cartes', 'aria-label': 'Revenir à toutes les cartes', title: 'Toutes les cartes' }, '‹');
     bCartes.onclick = () => { location.href = cfg.racine; };
     // Repère de la carte libre : le seul bouton qui reste, avec celui des fonds, quand tout le reste est rangé.
     const bRepere = el('button', { class: 'repere', 'aria-label': 'Faire revenir les boutons et le panneau', hidden: '' }, '☰');
-    document.body.append(bCartes, bTitre, outils, bas, attente, menu, bRepere);
+    document.body.append(bCartes, bTitre, outils, bas, attente, direct, menu, bRepere);
 
     /* Ordinateur (et tablette couchée) : dès que la fenêtre est assez grande, les thèmes et la réponse quittent le bas
        de l'écran pour une colonne à gauche, de la largeur d'un téléphone : chaque panneau s'y lit comme il a été dessiné.
@@ -804,6 +805,9 @@
       marges(telephone) { return bureau() ? { top: 80, bottom: 50, left: 50, right: 90 } : telephone; }, get bureau() { return bureau(); }, ecran,
       get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
       occupe(oui, texte) { attente.textContent = texte || 'Calcul…'; attente.hidden = !oui; },
+      // Remplace le sous-titre sous le nom de la carte (la mer du moment, par exemple) ; rien : le sous-titre d'origine.
+      // En carte libre (le titre caché), le même texte reste lisible dans une étiquette en haut à gauche.
+      sousTitre(t) { bTitre.querySelector('span').innerHTML = propre(t == null ? cfg.sousTitre || '' : t) + '<i class="m"> · menu ▾</i>'; direct.textContent = t || ''; direct.hidden = !t; },
       // Emprise de la vue courante, élargie d'une marge (fraction), bornée pour rester raisonnable en vue inclinée.
       emprise(marge) {
         const b = map.getBounds(), c = map.getCenter(); let o = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
@@ -1133,8 +1137,9 @@
         if (app.active) { const a = app.active; a.bouton.setAttribute('aria-pressed', 'false'); app.active = null; try { a.fermer && a.fermer(app); } catch (e) { console.error(e); } }
         reponse.hidden = true; reponse.innerHTML = ''; app.occupe(false); app.sansBulle(); suiviCourant = null; app.repereProfil(null);
         sous.hidden = true; sous.innerHTML = '';
-        if (!q) return;
+        if (!q) { choixFaits.forEach(f => f(null)); return; }
         app.active = q; q.bouton.setAttribute('aria-pressed', 'true'); q.bouton.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+        choixFaits.forEach(f => f(q));
         const f = q.famille && familles.get(q.famille);
         if (f) {
           f.dernier = q;
@@ -1145,6 +1150,8 @@
         }
         try { await q.ouvrir(app); } catch (e) { console.error(e); app.occupe(false); app.repondre(q.libelle, `<p>Impossible de répondre pour l'instant : ${propre(e.message || e)}.</p><p class="petit">Vérifie la connexion, puis touche de nouveau la question.</p>`); }
       },
+      // fn(q) à chaque changement de thème (q : le thème ouvert, ou null quand on le ferme).
+      auChoix(fn) { choixFaits.push(fn); },
       // Relance fn (après un court délai) à chaque fin de déplacement tant que la question q est active.
       suivre(q, fn) {
         let t = null; const h = () => { clearTimeout(t); t = setTimeout(() => { if (app.active === q) fn(); }, 350); };
@@ -1154,6 +1161,7 @@
     };
     // Couches du fond de carte, relevées une fois : tout ce qui s'y ajoute ensuite appartient à un thème.
     const couchesFond = new Set(map.getStyle().layers.map(l => l.id).concat(['maposition']));
+    const choixFaits = [];
     let masque = false, bulleCarte = null, suiviCourant = null, pleinCourant = null, pleinEtaitLibre = false, numeroPi = 0, auPanneau = null;
     /* « Calque » éteint ce que le thème a posé, puis ne rallume que ce qui était allumé : un calque gardé éteint par la
        carte (les forêts hors du thème Forêt, par exemple) ne doit pas apparaître au retour. */
