@@ -487,9 +487,3 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 
 /* Bâtiments en volume : allumé, le bouton prend l'or des choix actifs. */
 .outils button.bati[aria-pressed="true"] { background: var(--gold); color: #10192a; }
-
-/* Le direct en « carte seule » : l'altitude du 0 °C, ou la houle et l'eau, en bas à gauche au-dessus du bouton du menu. */
-.directpastille { display: none; position: fixed; left: 10px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 3; padding: 5px 11px; font-size: 12px; border-radius: 999px;
-  background: var(--panel); border: 1px solid var(--line); color: var(--ink); backdrop-filter: blur(6px); max-width: calc(100% - 20px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-body.libre .directpastille:not([hidden]) { display: block; }
-body.pleintheme .directpastille, body.ecran .directpastille { display: none; }

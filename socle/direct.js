@@ -24,15 +24,8 @@
 
   function installer(app, opts) {
     opts = Object.assign({ radar: true, vent: true, soleil: true, gel: false, ombres: false, houle: false }, opts || {});
-    /* Ce que le direct a à dire (altitude du 0 °C, houle et eau) va au sous-titre ; en « carte seule », où le titre est
-       rangé, une pastille discrète en bas à gauche le reprend. */
-    let pastille = null;
-    const titres = {}, titrer = () => {
-      const t = ['gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · ');
-      app.sousTitre(libre && t ? t : null);
-      if (!pastille && t) { pastille = document.createElement('div'); pastille.className = 'directpastille'; document.body.append(pastille); }
-      if (pastille) { pastille.textContent = t; pastille.hidden = !(libre && t); }
-    };
+    // Ce que le direct a à dire (altitude du 0 °C, houle et eau) va au sous-titre ; en « carte seule », il se tait.
+    const titres = {}, titrer = () => { const t = ['gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
     const map = app.map, avant = map.getLayer('analyses') ? 'analyses' : undefined;
     let libre = !app.active;
 
