@@ -20,6 +20,8 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
 <script src="../socle/lod2.js"></script>
+<script src="../socle/maree.js"></script>
+<script src="../socle/plongee.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
@@ -35,6 +37,7 @@
     centre: [-2.7300, 48.5150], zoom: 11.6, pitch: 40, bearing: -10, pitch3d: 50, exageration: 2,
     limites: [[-4.80, 47.52], [-0.60, 49.83]],   // l'emprise de la carte des marées, élargie d'un niveau de zoom
     fondsEnPlus: ['littoral', 'photo1950', 'infrarouge'],
+    toitDefaut: 'ardoise',   // un toit au matériau inconnu : l'ardoise, de règle en Bretagne
     lod2: 'lod2/',   // bâtiments reconstruits en LoD2 sur Saint-Brieuc (relais/lod2.py), sur le fond gris en vue 3D
     recherche: { centre: [-2.76, 48.51], rayonKm: 60 },
     maison: { nom: 'Saint-Michel', centre: [-2.7571, 48.5186], zoom: 14.5 },   // le quartier, en attendant mieux
@@ -54,6 +57,30 @@
   });
   const { map } = app;
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  const F = 'Europe/Paris';
+
+  /* La mer en entier : fonds marins Litto3D et natures de fond, repris de la carte de plongée Bretagne (même baie, mêmes
+     fichiers). Le module change le relief de la carte (terre et fonds), et ses poissons vivent dans « Vie de la baie ». */
+  const P = await Socle.plongee.installer(app, {
+    id: 'plongee-baie', donnees: '../plongee-baie/',   // les fonds de la carte de plongée Bretagne, qui couvre la même baie fuseau: F, centreMeteo: [-2.62, 48.66], nomMeteo: 'au milieu de la baie',
+    // Marée : points de référence au large, et niveau moyen de la mer au-dessus du zéro des cartes terrestres (les mêmes que la carte Marées).
+    maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.45 },
+    especes: Socle.plongee.especesManche,
+    zoomMonde: 10,      // au-delà du secteur, la mer prend ses fonds dans le relief mondial du zoom 10
+    zoomPoissons: 11.8, echellePoissons: 1.5, bancsMax: 40,   // carte pédagogique : les animaux de plus loin, plus gros et plus nombreux
+    nordFerme: false,   // au nord du secteur, c'est le large (à Antibes, la terre)
+    trouble: 0.15,   // eau de la Manche côtière, chargée : un ordre de grandeur
+    textes: { releve: 'relevé Litto3D (lidar ou sondeur, 5 m)', autre: 'comblé entre deux relevés : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN-Région Bretagne, carte sédimentaire Shom' },
+    aide: {
+      profondeurs: 'Ici la profondeur change d\'heure en heure : la marée fait varier le niveau de plus de douze mètres en vive-eau. Les teintes donnent donc la hauteur d\'eau sous le niveau choisi : celui de maintenant, d\'une basse mer, d\'une pleine mer, ou n\'importe lequel au curseur, jusqu\'à vider la baie. Le fond est le relevé Litto3D du Shom, de l\'IGN et de la Région Bretagne (2018 à 2021) : lidar aéroporté sur l\'estran et les petits fonds, sondeur au large, ramené à 5 m. Entre deux relevés, la carte comble par une pente douce et le dit au toucher. Le niveau de la mer vient d\'un modèle (Open-Meteo), prolongé par un calcul d\'ondes de marée : fiable à 20 cm près le plus souvent, 60 au pire, et il ignore les surcotes de tempête. Les niveaux sont des altitudes des cartes terrestres (IGN 69), pas des cotes au-dessus du zéro des cartes marines. Ni carte marine, ni annuaire des marées, ni instrument de navigation.',
+      lumiere: 'L\'eau absorbe les couleurs dans l\'ordre : le rouge dès les premiers mètres, puis l\'orange et le jaune ; le vert va le plus loin dans une eau chargée. Calcul pour une eau de Manche côtière moyennement chargée : à l\'absorption de l\'eau pure (Pope et Fry 1997) s\'ajoute celle des particules et du plancton, prise ici comme un ordre de grandeur. Après un coup de vent ou par grande marée, l\'eau est bien plus trouble et tout s\'éteint plus vite ; par beau temps de morte-eau, c\'est l\'inverse. La ligne dorée suit la profondeur choisie sous la mer de maintenant. La part de lumière tient compte de la hauteur du soleil.',
+      poissons: 'Les espèces sont placées là où leur milieu existe (nature du fond, hauteur d\'eau à cette heure, pente), sur des points tous les 150 m. Personne ne cartographie les poissons : la carte montre ce qu\'on peut croiser, pas ce qui est là. Les dessins sont des pictogrammes ; tailles et vitesses sont pensées pour l\'écran. La nature du fond vient d\'une carte générale : une tête de roche isolée, une épave ou un banc de maërl n\'y figurent pas, alors qu\'ils concentrent la vie.',
+      natures: 'Natures de fond de la carte sédimentaire mondiale du Shom (Licence Ouverte), qui assemble ici des cartes anciennes à moyenne échelle : sédiment et roche généralisés. Une limite peut être décalée de plus de cent mètres, et les têtes de roche isolées, le maërl et les herbiers de zostères n\'y figurent pas. Le relief relevé au sondeur montre souvent mieux la roche que cette carte.',
+      parcours: 'Le profil lit le relief au pas de 6 m le long du tracé, avec la mer de maintenant : dans deux heures, la hauteur d\'eau aura changé de plusieurs mètres. La durée suppose un groupe de plongeurs qui palme tranquillement, autour de 10 m par minute, sans courant et sans les paliers : or le courant de marée est ici la première contrainte, et l\'on plonge autour de l\'étale. Ni la carte ni ce calcul ne remplacent le directeur de plongée, les tables ou l\'ordinateur.',
+      niveaux: 'Repères de profondeur maximale de la Fédération française d\'études et de sports sous-marins : baptême 6 m ; niveau 1 jusqu\'à 20 m encadré ; niveau 2 jusqu\'à 40 m encadré (20 m en autonomie) ; niveau 3 jusqu\'à 60 m en autonomie. La limite est tracée pour la mer de maintenant : elle se déplace avec la marée, de plusieurs centaines de mètres par endroits. Les conditions du jour, l\'expérience et le directeur de plongée décident.',
+      conditions: 'Marée : modèle de niveau de la mer d\'Open-Meteo, prolongé par un calcul d\'ondes de marée (20 cm près le plus souvent ; pour l\'heure exacte d\'une étale, l\'annuaire du Shom fait foi). L\'étale de courant ne tombe pas toujours à l\'heure de la pleine ou de la basse mer : elle peut s\'en écarter d\'une heure selon l\'endroit. Vagues, houle, température de l\'eau, courant et vent : prévision Open-Meteo. L\'abri compare, pour chaque endroit de la mer, la longueur d\'eau libre dans la direction d\'où viennent les vagues ; les crêtes dessinées avancent comme elles et s\'effacent à l\'abri ; la diffraction autour des pointes et le ressac ne sont pas calculés. La visibilité sous l\'eau n\'est prévue par personne.'
+    }
+  });
 
   // ====================== La mer et les oiseaux ======================
   await (async function () {
@@ -377,6 +404,13 @@
     2480876: { latin: 'Egretta garzetta', taille: '55 à 65 cm', quand: 'toute l\'année', mange: 'Pêche en marchant dans l\'eau peu profonde : petits poissons, crevettes, qu\'elle fait fuir en agitant un pied.', ou: 'Dans les flaques, les chenaux et les filières à marée basse.', signe: 'Petit héron tout blanc, bec noir, pattes noires aux doigts jaunes.' }
   };
   const ficheOiseau = (cle, courte) => { const f = FICHES[cle], o = NOMO.get(+cle); if (!f || !o) return ''; return courte ? `<span class="fort">${app.propre(o[1])}</span><small>${f.taille} · ${f.quand}</small><small>${f.mange}</small>` : `<div class="ficheo"><p style="margin:8px 0 2px"><span class="fort">${app.propre(o[1])}</span> <i style="color:var(--muted)">${f.latin}</i> · ${f.taille} · dans la baie ${f.quand}.</p><p class="petit2" style="margin:2px 0">${f.signe}</p><p class="petit2" style="margin:2px 0"><b>Ce qu'il mange</b> : ${f.mange}</p><p class="petit2" style="margin:2px 0"><b>Où le chercher</b> : ${f.ou}</p></div>`; };
+  // Les vignettes deviennent des symboles de carte (une fois), en double résolution ; « ois-0 » pour une espèce hors liste.
+  async function imagesOiseaux() {
+    const charger = (id, svg) => new Promise(res => { if (map.hasImage(id)) return res(); const im = new Image(56, 56); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 112; const x = c.getContext('2d');
+      x.save(); x.beginPath(); x.roundRect(2, 2, 108, 108, 22); x.clip(); x.drawImage(im, 2, 2, 108, 108); x.restore(); x.lineWidth = 5; x.strokeStyle = '#ffffff'; x.beginPath(); x.roundRect(2.5, 2.5, 107, 107, 22); x.stroke();
+      if (!map.hasImage(id)) map.addImage(id, x.getImageData(0, 0, 112, 112), { pixelRatio: 2 }); res(); }; im.onerror = () => res(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.includes('xmlns') ? svg : svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')); });   // une image SVG exige son espace de noms
+    await Promise.all([...OISEAUX.map(o => charger('ois-' + o[0], dessinOiseau(TRAITS[o[0]]))), charger('ois-0', TOUS_SVG)]);
+  }
   const TOUS_SVG = `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="31" width="40" height="9" fill="#d9c79c"/>${[[8, 27, 1], [18, 22, 1.3], [29, 27, 1]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><ellipse rx="5" ry="3" fill="#5d6770"/><circle cx="4.5" cy="-3" r="1.9" fill="#5d6770"/><path d="M6 -3h4" stroke="#333" stroke-width="0.9"/><path d="M-1 3v3M2 3v3" stroke="#333" stroke-width="0.7"/></g>`).join('')}</svg>`;
   let oiseau = 'tous', moisO = new Date().getMonth() + 1; const masquesO = new Set(); let perimetres = null;
   // Empreinte MD5 d'un texte (ASCII) : le cache d'images de GBIF range chaque photo sous l'empreinte de son adresse.
@@ -431,10 +465,13 @@
       q6._c = c;
       const m2 = map, vide = { type: 'FeatureCollection', features: [] };
       // De loin, les observations voisines se regroupent en une pastille qui porte leur nombre ; elle se défait en zoomant.
-      m2.addSource('oiseaux', { type: 'geojson', data: vide, cluster: true, clusterRadius: 42, clusterMaxZoom: 13 });
+      m2.addSource('oiseaux', { type: 'geojson', data: vide, cluster: true, clusterRadius: 24, clusterMaxZoom: 10 });   // carte pédagogique : les groupes se défont tôt
       m2.addLayer({ id: 'oiseaux-groupes', type: 'circle', source: 'oiseaux', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 50, 22, 200, 27], 'circle-color': '#f3ead2', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.94 } });
       m2.addLayer({ id: 'oiseaux-nombre', type: 'symbol', source: 'oiseaux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#1a2e4a' } });
-      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3, 14, 6.5], 'circle-color': ['match', ['get', 'g'], 'o', '#2a6fdb', 'h', '#ffffff', '#f08a24'], 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.2, 'circle-opacity': 0.85 } });
+      // Chaque observation porte le dessin de son espèce, assez grand pour se reconnaître ; le rond dessous (invisible) garde la cible du doigt.
+      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': 15, 'circle-opacity': 0 } });
+      await imagesOiseaux();
+      m2.addLayer({ id: 'oiseaux-pictos', type: 'symbol', source: 'oiseaux', filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['concat', 'ois-', ['to-string', ['get', 'k']]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 0.75, 16, 1], 'icon-allow-overlap': true, 'symbol-sort-key': ['-', 0, ['get', 'an']] } });
       // périmètres protégés, lus une fois pour toute la côte
       if (!perimetres) {
         const lire = async tn => { try { return await (await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${tn}&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=-3.15,48.45,-2.2,48.95,CRS:84&COUNT=30`)).json(); } catch (e) { return vide; } };
@@ -466,7 +503,7 @@
           const feats = []; let total = 0;
           for (let page = 0; page < 3; page++) {
             const r = await (await fetch(base + (moisO ? '&month=' + moisO : '') + '&limit=300&offset=' + page * 300)).json(); if (moi !== tour || app.active !== q6) return;
-            total = r.count; for (const o of r.results) { const e = NOMO.get(o.speciesKey) || NOMO.get(o.taxonKey); feats.push({ type: 'Feature', properties: { nom: e ? e[1] : (o.species || 'Oiseau'), g: e ? e[2] : 'l', an: o.year || 0, mois: o.month || 0, jour: o.day || 0, nb: o.individualCount || 0, src: (o.datasetName || '').slice(0, 60) }, geometry: { type: 'Point', coordinates: [o.decimalLongitude, o.decimalLatitude] } }); }
+            total = r.count; for (const o of r.results) { const e = NOMO.get(o.speciesKey) || NOMO.get(o.taxonKey); feats.push({ type: 'Feature', properties: { k: e ? e[0] : 0, nom: e ? e[1] : (o.species || 'Oiseau'), g: e ? e[2] : 'l', an: o.year || 0, mois: o.month || 0, jour: o.day || 0, nb: o.individualCount || 0, src: (o.datasetName || '').slice(0, 60) }, geometry: { type: 'Point', coordinates: [o.decimalLongitude, o.decimalLatitude] } }); }
             if (r.endOfRecords) break;
           }
           m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: feats.filter(f => !masquesO.has(f.properties.g)) }); q6.feats = feats;
@@ -533,10 +570,14 @@
           <p class="petit2" style="margin:5px 0 0">${meilleurs.length ? `Ici, on signale le plus en ${meilleurs.join(', ')}. ` : ''}Une part compare les espèces entre elles : ce n'est pas une chance de les voir.</p>`;
       } catch (e) { if (moi === q6.tourSite) cible.innerHTML = '<p class="petit2">Le site n\'a pas pu être lu (la base d\'observations ne répond pas).</p>'; }
     },
-    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
+    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
   };
     [q1, q3, q4, q2].forEach(q => famille('Mer', q));
-    app.question(q6);
+    famille('Mer', P.themes.profondeurs);
+    // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
+    famille('Vie de la baie', q6);
+    famille('Vie de la baie', P.themes.poissons);
+    famille('Vie de la baie', P.themes.natures);
   })();
 
   // ====================== Les champignons ======================

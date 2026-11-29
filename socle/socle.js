@@ -569,7 +569,7 @@
     style.layers.splice(style.layers.findIndex(l => l.id === 'analyses') + 1, 0,
       // Bâtiments à plat, colorés par usage (réglage « Par usage » sans volumes).
       { id: 'batiments2d', type: 'fill', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15, layout: { visibility: 'none' }, paint: { 'fill-color': COULEUR_USAGE, 'fill-opacity': 0.75, 'fill-outline-color': 'rgba(60, 60, 60, 0.35)' } },
-      { id: 'batiments3d', type: 'fill-extrusion', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 16, layout: { visibility: 'none' },
+      { id: 'batiments3d', type: 'fill-extrusion', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15, layout: { visibility: 'none' },
         paint: { 'fill-extrusion-height': ['coalesce', ['get', 'hauteur'], 4], 'fill-extrusion-opacity': 0.8, 'fill-extrusion-vertical-gradient': true, 'fill-extrusion-color': COULEUR_MATERIAU } });
 
     document.body.append(el('div', { id: 'carte' }));
@@ -598,14 +598,18 @@
     /* Bâtiments en 3D : d'office sur le fond gris seulement ; le bouton de la liste des fonds les met ou les retire pour le
        fond en cours (null : le choix d'office). Sur la photo, les mettre ramène le relief au sol nu, sans quoi ils
        doubleraient ceux que le modèle de surface du LiDAR y dresse déjà. */
-    let batiments = null, couleursBat = 'reel';   // couleursBat : 'reel' (matériaux, photo des toits) ou 'usage'
-    function batOn() { return batiments === null ? fond === 'gris' : batiments; }
+    /* D'office : en volume sur le fond gris, et sur la photo là où la carte a ses bâtiments LoD2 (cfg.lod2) ; plats ailleurs.
+       Style d'office : réaliste sur la photo (toits photo, murs selon le matériau), par usage sur le gris et les autres
+       fonds ; sur le Plan HD, un style propre (toits de la couleur du plan, murs gris), sans autre choix. */
+    let batiments = null, couleursBat = null;   // null : le choix d'office ; couleursBat : 'reel' ou 'usage'
+    function batOn() { return batiments === null ? fond === 'gris' || (!!cfg.lod2 && surPhoto()) : batiments; }
+    function couleurs() { return fond === 'plan' ? 'plan' : couleursBat || (surPhoto() ? 'reel' : 'usage'); }   // sur le Plan HD, un seul style
     const majBatiments = () => {
       const v = relief3d && batOn() && sourceRelief !== 'surface';
       map.setLayoutProperty('batiments3d', 'visibility', v ? 'visible' : 'none');
-      map.setPaintProperty('batiments3d', 'fill-extrusion-color', couleursBat === 'usage' ? COULEUR_USAGE : COULEUR_MATERIAU);
-      map.setLayoutProperty('batiments2d', 'visibility', !v && couleursBat === 'usage' ? 'visible' : 'none');
-      if (lod2) { lod2.couleurs(couleursBat); lod2.maj(v); }
+      map.setPaintProperty('batiments3d', 'fill-extrusion-color', couleurs() === 'usage' ? COULEUR_USAGE : couleurs() === 'plan' ? '#c4c4c4' : COULEUR_MATERIAU);
+      map.setLayoutProperty('batiments2d', 'visibility', !v && couleursBat === 'usage' ? 'visible' : 'none');   // à plat, l'usage seulement si on l'a demandé
+      if (lod2) { lod2.couleurs(couleurs()); lod2.maj(v); }
     };
     map.on('zoomend', () => { if (lod2) majBatiments(); });
     /* Photos aux remparts redessinés : seulement en vue 3D (voir « remparts »). ?remparts=0 dans l'adresse les retire, pour comparer. */
@@ -695,7 +699,7 @@
     let fond = 'gris', nomsEteints = false;
     const surFond = [];   // fonctions prévenues à chaque changement de fond
     function mettreFond(f) {
-      batiments = null;
+      batiments = null; couleursBat = null;
       if (!FONDS[f]) f = 'plan';
       fond = f; bFond.setAttribute('aria-label', 'Fond de carte : ' + FONDS[f].nom); bFond.title = 'Fond : ' + FONDS[f].nom;
       if ((f === 'gris') !== grisAllume) { grisAllume = f === 'gris'; for (const id of dessinGris) map.setLayoutProperty(id, 'visibility', grisAllume ? 'visible' : 'none'); }
@@ -717,9 +721,9 @@
       const anciens = fonds.filter(f => FONDS[f].ancien);
       const puce = (cl, oui, t) => `<span class="${cl}" role="button" aria-pressed="${oui}">${t}</span>`;
       listeFonds.innerHTML = `<p>Bâtiments</p><div class="reglebat">${puce('b-plats', !batOn(), 'Plats')}${puce('b-volume', batOn(), 'En volume')}</div>`
-        + `<div class="reglebat">${puce('b-reel', couleursBat !== 'usage', 'Réalistes')}${puce('b-usage', couleursBat === 'usage', 'Par usage')}</div>`
-        + (couleursBat === 'usage' ? `<div class="legbat">${LEGENDE_USAGE.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>` : '')
-        + `<small class="notebat">${batOn() ? (cfg.lod2 ? 'Toits en pente à Saint-Brieuc (LiDAR HD), volumes ailleurs' : 'Volumes de la BD TOPO') + ', en vue 3D à partir du zoom 16.' : 'Les volumes viennent en vue 3D, à partir du zoom 16.'}</small><p>Fonds</p>` + fonds.filter(f => !FONDS[f].ancien).map(ligne).join('') + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
+        + (fond === 'plan' ? '' : `<div class="reglebat">${puce('b-reel', couleurs() !== 'usage', 'Réalistes')}${puce('b-usage', couleurs() === 'usage', 'Par usage')}</div>`)
+        + (couleurs() === 'usage' ? `<div class="legbat">${LEGENDE_USAGE.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>` : '')
+        + `<small class="notebat">${batOn() ? (cfg.lod2 ? 'Toits en pente (LiDAR HD) là où ils sont calculés, volumes ailleurs' : 'Volumes de la BD TOPO') + ', en vue 3D à partir du zoom 15.' : 'Les volumes viennent en vue 3D, à partir du zoom 15.'}</small><p>Fonds</p>` + fonds.filter(f => !FONDS[f].ancien).map(ligne).join('') + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
       listeFonds.hidden = false;
     }
     listeFonds.onclick = e => {
