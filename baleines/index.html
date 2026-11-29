@@ -67,7 +67,7 @@
   const OBS = donnees.obs, ANS = [...new Set(OBS.map(o => o[3]))].sort();
   const nb = n => n.toLocaleString('fr-FR');
   const repertoire = (() => {
-    const q = { theme: 'Répertoire', libelle: 'Qui a été vu, où et quand ?', aide: 'Le répertoire reprend une à une les ' + nb(OBS.length) + ' rencontres publiées par Globice sur Sextant (Ifremer), de ' + ANS[0] + ' à ' + ANS[ANS.length - 1] + ' : espèce, mois, année, nombre d\'animaux, présence de petits. Les barres comptent les rencontres, pas les animaux, et ne tiennent pas compte du nombre de sorties : une année ou un mois où les bateaux sont beaucoup sortis compte plus de rencontres. Le thème « Baleines » fait cette correction (observations pour 100 km parcourus) ; le répertoire, lui, montre la donnée brute. Une barre touchée retient son année ou son mois ; la retoucher l\'efface. La légende masque une espèce d\'un toucher. Les positions sont celles publiées, au millième de degré (une centaine de mètres).' };
+    const q = { theme: 'Répertoire', libelle: 'Qui a été vu, où et quand ?', aide: 'Le répertoire reprend une à une les ' + nb(OBS.length) + ' rencontres publiées par Globice sur Sextant (Ifremer), de ' + ANS[0] + ' à ' + ANS[ANS.length - 1] + '. Toucher un point ouvre sa fiche : date et heure, nombre d\'animaux et composition du groupe, distance à la côte, bateaux présents, photo-identification ; de 2016 à 2018 s\'y ajoutent l\'activité, la formation du groupe et sa réaction au bateau, écrites en clair dans la donnée (avant 2016 ce sont des codes dont la table n\'est pas publiée : la carte ne les traduit pas). Les barres comptent les rencontres, pas les animaux, et ne tiennent pas compte du nombre de sorties : une année ou un mois où les bateaux sont beaucoup sortis compte plus de rencontres. Le thème « Baleines » fait cette correction (observations pour 100 km parcourus) ; le répertoire, lui, montre la donnée brute. Une barre touchée retient son année ou son mois ; la retoucher l\'efface. La légende masque une espèce d\'un toucher. Les positions sont celles publiées, au millième de degré (une centaine de mètres).' };
     const masques = new Set(); let an = 0, mois = 0, c = null;
     const garde = o => !masques.has(o[2]) && (!an || o[3] === an) && (!mois || o[4] === mois);
     function dessiner() {
@@ -99,10 +99,10 @@
     function lister() {
       if (!c) return; const b = app.map.getBounds();
       const l = OBS.filter(o => garde(o) && o[0] >= b.getWest() && o[0] <= b.getEast() && o[1] >= b.getSouth() && o[1] <= b.getNorth()).sort((x, y) => (y[5] || 1) - (x[5] || 1)).slice(0, 24);
-      c.querySelector('.rp-liste').innerHTML = l.map((o, i) => `<button data-i="${i}"><i style="background:${COUL[o[2]]}"></i>${NOM[o[2]]}<small>${MOIS[o[4] - 1]} ${o[3]} · ${o[5] || 1} ${(o[5] || 1) > 1 ? 'animaux' : 'animal'}${o[6] ? ' · petit' : ''}</small></button>`).join('') || '<span class="petit">Aucune rencontre dans cette vue avec ces choix.</span>';
+      c.querySelector('.rp-liste').innerHTML = l.map((o, i) => `<button data-i="${i}"><i style="background:${COUL[o[2]]}"></i>${NOM[o[2]]}<small>${o[7] && o[7][0] ? o[7][0] + ' ' : ''}${MOIS[o[4] - 1]} ${o[3]} · ${o[5] || 1} ${(o[5] || 1) > 1 ? 'animaux' : 'animal'}${o[6] ? ' · petit' : ''}</small></button>`).join('') || '<span class="petit">Aucune rencontre dans cette vue avec ces choix.</span>';
       c.querySelectorAll('.rp-liste button').forEach(bt => { bt.onclick = () => { const o = l[+bt.dataset.i]; app.map.easeTo({ center: [o[0], o[1]], zoom: Math.max(app.map.getZoom(), 12.5), duration: 800 }); fiche(o); }; });
     }
-    const fiche = o => app.bulle({ lng: o[0], lat: o[1] }, `<span class="fort">${NOM[o[2]]}</span><small>${MOIS_L[o[4] - 1]} ${o[3]}</small><small>${o[5] || 1} ${(o[5] || 1) > 1 ? 'animaux' : 'animal'}${o[6] ? `, dont ${o[6]} petit${o[6] > 1 ? 's' : ''}` : ''}</small><small>${Math.abs(o[1]).toFixed(3)}° S · ${o[0].toFixed(3)}° E</small>`);
+    const fiche = o => B.fiche(o, app, donnees);   // la même fiche que dans « Où les voir » (reunion/baleines-theme.js)
     q.ouvrir = async (app) => {
       if (app.map.getPitch() > 5) app.map.easeTo({ pitch: 0, duration: 400 });
       c = app.repondre(q.libelle, `<p class="etat"></p><div class="rp-graphes"></div><div class="rp-liste"></div><div class="legende"></div><p class="petit">${B.source} Rencontres brutes, sans correction de l'effort de sortie.</p>`);
@@ -112,7 +112,8 @@
     q.toucher = (app, ll) => {
       const p = app.map.project(ll), f = app.map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: ['rp'] });
       if (!f.length) { app.sansBulle(); return; }
-      const g = f[0].geometry.coordinates, o = OBS.find(o => garde(o) && Math.abs(o[0] - g[0]) < 1e-6 && Math.abs(o[1] - g[1]) < 1e-6 && o[2] === f[0].properties.e && o[3] === f[0].properties.a && o[4] === f[0].properties.m);
+      const g = f[0].geometry.coordinates, pr = f[0].properties; let o = null, dm = 2e-3;   // la carte rend le point à quelques mètres près : la rencontre la plus proche
+      for (const x of OBS) { if (!garde(x) || x[2] !== pr.e || x[3] !== pr.a || x[4] !== pr.m) continue; const dd = Math.hypot(x[0] - g[0], x[1] - g[1]); if (dd < dm) { dm = dd; o = x; } }
       if (o) { fiche(o); if (f.length > 1) setTimeout(() => { const b = document.querySelector('.bulle .maplibregl-popup-content'); if (b) b.insertAdjacentHTML('beforeend', `<small>${f.length} rencontres sous le doigt : zoomer pour les séparer</small>`); }, 0); }
     };
     q.plein = () => ({ bloc: ['.rp-graphes', '.rp-liste'], curseur: false });

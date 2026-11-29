@@ -18,7 +18,8 @@
    Réglages (opts) :
      url, theme, libelle, famille, especes [{ k, nom, note, col (colonne de grille), dessin, vignette }],
      regles (HTML replié sous une ligne), aide, source (ligne de pied), vue ({ center, zoom }) où aller si la mer est
-     loin, maille (degrés, sans grille ; 0,05 par défaut), lignes (GeoJSON de limites à tracer, avec leur nom). */
+     loin, maille (degrés, sans grille ; 0,05 par défaut), lignes (GeoJSON de limites à tracer, avec leur nom),
+     fiche (o, app, d) : ce que dit la bulle quand on touche le point d'une rencontre (sinon : la maille). */
 (function () {
   'use strict';
   const RAD = Math.PI / 180;
@@ -337,6 +338,15 @@
       // Toucher la mer : la maille, comparée au reste de la carte, et les mois où l'espèce est vue alentour.
       async toucher(app, ll) {
         const d = await charger().catch(() => null); if (!d || app.active !== q) return;
+        // Un point sous le doigt : la fiche de cette rencontre, quand la carte sait la décrire (opts.fiche).
+        const map = app.map;
+        if (opts.fiche && map.getLayer('cet-obs')) {
+          const p = map.project(ll), f = map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: ['cet-obs'] })[0];
+          if (f) {   // la carte rend le point à quelques mètres près : on reprend la rencontre la plus proche
+            const c = f.geometry.coordinates; let o = null, dm = 2e-3; for (const x of d.obs) { if (x[2] !== esp || (mois && x[4] !== mois)) continue; const dd = Math.hypot(x[0] - c[0], x[1] - c[1]); if (dd < dm) { dm = dd; o = x; } }
+            if (o) { opts.fiche(o, app, d); return; }
+          }
+        }
         let best = null, dmin = Infinity; d.grille.forEach((g, i) => { const dd = Math.hypot((g[0] - ll.lng) * Math.cos(ll.lat * RAD), g[1] - ll.lat) * 111.2; if (dd < dmin) { dmin = dd; best = i; } });
         const e = PAR.get(esp), rayon = d.effort ? 3 : 10, taille = d.effort ? 1.6 : d.maille * 111.2 * 0.75;
         if (best == null || dmin > taille) { app.bulle(ll, d.effort ? 'Pas de sorties ici<small>la mer n\'a pas été prospectée à cet endroit, ou c\'est la terre</small>' : 'Aucun signalement de cétacé ici<small>ce qui ne veut pas dire qu\'il n\'y en a pas : peu de monde les cherche à cet endroit</small>'); return; }
