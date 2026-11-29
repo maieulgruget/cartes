@@ -160,6 +160,9 @@ La carte d'Alban installe le module de plongée avec les données de `plongee-ba
 ### La pluie en nappe (`socle/pluie.js`, cartes champignons)
 Dans le thème Pluie de La baie, du Semnoz et de Gréolières, la pluie des 14 derniers jours est teintée sur toute la vue, du moins arrosé (sable) au plus arrosé (bleu). Une grille de points, au plus 7 × 7 et espacés de 2 km au moins, est lue en une requête à Open-Meteo, puis la teinte est fondue entre les points. Les couleurs s'étirent entre le moins et le plus arrosé de la grille, avec un écart d'au moins 10 mm ; la légende donne les vraies valeurs. Une nouvelle lecture n'a lieu que si la vue sort de la grille ou s'en rapproche beaucoup. Les mailles du modèle font de 1 à 3 km : on voit l'écart entre une côte et l'intérieur, ou entre deux versants, pas d'un bois à l'autre.
 
+### Coquillages (La baie)
+Les bouchots du fond de baie, d'Hillion à Jospinet, sont sur la carte d'office : un pointillé brun de pieux en files, à partir du zoom 11. Ce sont les zones « Aquaculture / Pêcherie » de la BD TOPO, vérifiées une à une sur la photo aérienne (`relais/coquillages.py` → `baie/bouchots.geojson`). Le thème « Coquillages » (Vie de la baie) y ajoute les huîtres creuses, les huîtres plates et les moules signalées à l'état sauvage sur GBIF (iNaturalist, Observation.org, BioObs, programme FOREVER), avec une fiche au toucher. Aucun cadastre conchylicole n'est publié pour les Côtes-d'Armor : les concessions une à une ne sont pas connues.
+
 ### Liste des fonds
 
 Rangée par usage : *Se repérer* (Plan HD, Gris, Photo), *Pour l'activité* (Carte 25, Pentes, Carte marine), *Lire le terrain* (Relief, Géologie, Infrarouge), *Cartes anciennes* . Chaque fond porte son groupe (`groupe` dans la table des fonds de `socle/socle.js`).

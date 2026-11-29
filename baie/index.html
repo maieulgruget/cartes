@@ -54,7 +54,7 @@
       { nom: 'Forêt de Lorge', note: 'le grand massif, à 25 km', centre: [-2.8335, 48.3562], zoom: 12.4, pitch: 0, bearing: 0 },
       { nom: 'Toute la baie', note: 'de Binic à Erquy', centre: [-2.6600, 48.5700], zoom: 10.4, pitch: 0, bearing: 0 }
     ],
-    sources: 'Relief de l\'estran et petits fonds : RGE ALTI de l\'IGN (qui intègre le relevé Litto3D), lu à la volée. Hauteur de mer : modèle de marée d\'Open-Meteo, au point de référence le plus proche de la vue. Pour un jour hors de sa fenêtre (une semaine), la marée est calculée à partir d\'un an de ce modèle ; ce n\'est pas l\'annuaire du Shom, et l\'écart peut atteindre plusieurs dizaines de centimètres et de minutes, davantage par vent fort ou basse pression. Les hauteurs sont données par rapport au niveau des cartes terrestres (NGF), pas au zéro des cartes marines. Oiseaux : observations publiées sur GBIF.org (eBird, iNaturalist, suivis français) ; périmètres protégés : INPN. Carte de curiosité et de préparation : pour traverser un estran, se fier aux horaires officiels et garder une large marge. Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Binic à Erquy et jusqu\'à la forêt de Lorge, et lue à la volée plus loin. Pluie et température : Open-Meteo, 14 derniers jours. Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : en cas de doute, le faire vérifier par un pharmacien ou une société mycologique. La cueillette est réglementée, se renseigner sur place ; la plupart des bois sont privés. Trouvailles signalées : base ouverte GBIF. Vélo : itinéraires cyclables et calcul d\'itinéraire de l\'IGN (BD TOPO), vent Open-Meteo.'
+    sources: 'Relief de l\'estran et petits fonds : RGE ALTI de l\'IGN (qui intègre le relevé Litto3D), lu à la volée. Hauteur de mer : modèle de marée d\'Open-Meteo, au point de référence le plus proche de la vue. Pour un jour hors de sa fenêtre (une semaine), la marée est calculée à partir d\'un an de ce modèle ; ce n\'est pas l\'annuaire du Shom, et l\'écart peut atteindre plusieurs dizaines de centimètres et de minutes, davantage par vent fort ou basse pression. Les hauteurs sont données par rapport au niveau des cartes terrestres (NGF), pas au zéro des cartes marines. Oiseaux : observations publiées sur GBIF.org (eBird, iNaturalist, suivis français) ; périmètres protégés : INPN. Carte de curiosité et de préparation : pour traverser un estran, se fier aux horaires officiels et garder une large marge. Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Binic à Erquy et jusqu\'à la forêt de Lorge, et lue à la volée plus loin. Pluie et température : Open-Meteo, 14 derniers jours. Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : en cas de doute, le faire vérifier par un pharmacien ou une société mycologique. La cueillette est réglementée, se renseigner sur place ; la plupart des bois sont privés. Trouvailles signalées : base ouverte GBIF. Vélo : itinéraires cyclables et calcul d\'itinéraire de l\'IGN (BD TOPO), vent Open-Meteo. Bouchots : BD TOPO de l\'IGN, vérifiée sur la photo aérienne. Huîtres et moules sauvages : signalements publiés sur GBIF.org.'
   });
   const { map } = app;
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
@@ -573,11 +573,76 @@
     },
     fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
   };
+  // ---------- 7. Coquillages : les bouchots, et les huîtres et les moules sauvages ----------
+  /* Les bouchots du fond de baie (BD TOPO de l'IGN, vérifiés sur la photo : ce sont les files de pieux à moules) sont
+     sur la carte d'office, en pointillé discret à partir du zoom 11. Le thème y ajoute les huîtres et les moules
+     signalées à l'état sauvage dans la base ouverte GBIF (iNaturalist, Observation.org, BioObs, programme FOREVER…). */
+  const COQ = [[7820753, 'Huître creuse', 'creuse', 'Venue du Pacifique et élevée en France depuis le début des années 1970, elle s\'est installée à l\'état sauvage sur les rochers et les ouvrages de la côte.'],
+    [2286060, 'Huître plate', 'plate', 'L\'huître d\'ici, devenue rare après les maladies des années 1970 et 1980. Un programme de restauration, FOREVER, recense ses bancs sauvages en Bretagne.'],
+    [8288896, 'Moule', 'moule', 'Sauvage, en grappes serrées sur les rochers ; élevée sur les bouchots du fond de baie.']];
+  const NOMC = new Map(COQ.map(c => [c[0], c]));
+  const bouchots = await (await fetch('bouchots.geojson')).json();
+  {
+    // Pieux en files (motif répété) et pictogrammes des coquillages, dessinés une fois.
+    const t = document.createElement('canvas'); t.width = t.height = 16; const x = t.getContext('2d'); x.fillStyle = 'rgba(62,44,28,0.85)';
+    for (const [a, b] of [[3, 2], [3, 6], [3, 10], [3, 14], [11, 0], [11, 4], [11, 8], [11, 12]]) { x.beginPath(); x.arc(a, b, 1.15, 0, 7); x.fill(); }
+    map.addImage('pieux', x.getImageData(0, 0, 16, 16), { pixelRatio: 2 });
+    const picto = (nom, dessin) => { const c = document.createElement('canvas'); c.width = c.height = 56; const g = c.getContext('2d');
+      g.beginPath(); g.arc(28, 28, 25, 0, 7); g.fillStyle = '#f3ead2'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1a2e4a'; g.stroke(); dessin(g); map.addImage(nom, g.getImageData(0, 0, 56, 56), { pixelRatio: 2 }); };
+    picto('coq-creuse', g => { g.save(); g.translate(28, 29); g.rotate(-0.5); g.beginPath(); g.moveTo(-15, 2); g.bezierCurveTo(-14, -11, 2, -14, 13, -6); g.bezierCurveTo(17, 0, 12, 9, 2, 11); g.bezierCurveTo(-8, 13, -15, 9, -15, 2); g.fillStyle = '#a79c86'; g.fill();
+      g.strokeStyle = '#6d6452'; g.lineWidth = 1.6; for (const k of [0.45, 0.7]) { g.beginPath(); g.ellipse(-1, 0, 13 * k, 9 * k, 0.15, 0, 7); g.stroke(); } g.restore(); });
+    picto('coq-plate', g => { g.beginPath(); g.ellipse(28, 28, 15, 13, 0, 0, 7); g.fillStyle = '#c4b79a'; g.fill(); g.strokeStyle = '#7c6f55'; g.lineWidth = 1.6; for (const k of [0.4, 0.65, 0.88]) { g.beginPath(); g.ellipse(28, 29, 15 * k, 13 * k, 0, 0, 7); g.stroke(); } });
+    picto('coq-moule', g => { g.save(); g.translate(28, 28); g.rotate(-0.7); g.beginPath(); g.moveTo(-16, 0); g.bezierCurveTo(-10, -8, 8, -9, 16, -2); g.bezierCurveTo(12, 6, -6, 8, -16, 0); g.fillStyle = '#26324a'; g.fill();
+      g.strokeStyle = '#5c7aa6'; g.lineWidth = 1.3; g.beginPath(); g.moveTo(-14, 0); g.bezierCurveTo(-6, -3, 6, -3, 14, -2); g.stroke(); g.restore(); });
+    map.addSource('bouchots', { type: 'geojson', data: bouchots });
+    map.addLayer({ id: 'bouchots', type: 'fill', source: 'bouchots', minzoom: 11, paint: { 'fill-pattern': 'pieux', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 11, 0.35, 13, 0.7] } }, 'analyses');
+    map.addLayer({ id: 'bouchots-bord', type: 'line', source: 'bouchots', minzoom: 11, paint: { 'line-color': '#3e2c1c', 'line-width': 1, 'line-opacity': 0.45, 'line-dasharray': [2, 2] } }, 'analyses');
+  }
+  const ficheBouchots = '<span class="fort">Bouchots</span><small>Des files de pieux de chêne plantés dans l\'estran, autour desquels on enroule des cordes garnies de jeunes moules. Ils se découvrent à marée basse.</small><small>Ce sont des concessions : on ne ramasse pas les moules des pieux.</small>';
+  const masquesC = new Set();
+  const qCoq = {
+    theme: 'Coquillages', libelle: 'Huîtres et moules : où les voir ?',
+    aide: 'Bouchots : zones de la BD TOPO de l\'IGN, vérifiées sur la photo aérienne (les files de pieux du fond de baie, d\'Hillion à Jospinet). Il n\'existe pas de cadastre conchylicole publié pour les Côtes-d\'Armor : les concessions une à une et leurs titulaires ne sont pas connus ici. Huîtres et moules : signalements publiés en données ouvertes (GBIF : iNaturalist, Observation.org, BioObs, programme FOREVER sur l\'huître plate…), à l\'état sauvage le plus souvent. Un point dit où quelqu\'un a vu et signalé le coquillage, pas où il est ni où il manque. Pour la pêche à pied, se renseigner sur le classement sanitaire des zones et les tailles autorisées.',
+    async ouvrir(app) {
+      const c = app.repondre(qCoq.libelle, `<p class="etat"></p><div class="legende"></div>
+        <p class="petit">En pointillé brun, les bouchots du fond de baie. Les pictogrammes sont des huîtres et des moules signalées à l'état sauvage. Touche-les pour en savoir plus.</p>`);
+      map.setPaintProperty('bouchots-bord', 'line-opacity', 0.9); map.setPaintProperty('bouchots-bord', 'line-width', 1.6);
+      if (!map.getSource('coquillages')) map.addSource('coquillages', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'coquillages', type: 'symbol', source: 'coquillages', layout: { 'icon-image': ['concat', 'coq-', ['get', 'g']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.55, 14, 0.85], 'icon-allow-overlap': true } });
+      const filtrer = m => { if (map.getLayer('coquillages')) map.setFilter('coquillages', m.size ? ['!', ['in', ['get', 'g'], ['literal', [...m].filter(k => k !== 'bouchots')]]] : null); const b = m.has('bouchots') ? 'none' : 'visible'; map.setLayoutProperty('bouchots', 'visibility', b); map.setLayoutProperty('bouchots-bord', 'visibility', b); };
+      app.legende(c, [{ cle: 'bouchots', couleur: '#5a4026', texte: 'bouchots' }, ...COQ.map(k => ({ cle: k[2], couleur: { creuse: '#a79c86', plate: '#c4b79a', moule: '#26324a' }[k[2]], texte: k[1].toLowerCase() }))], filtrer, masquesC); filtrer(masquesC);
+      let tour = 0;
+      const charger = async () => {
+        const moi = ++tour, b = app.emprise(0.1);
+        app.occupe(true, 'Lecture des signalements…');
+        try {
+          const j = await (await fetch(`${GBIF}&${COQ.map(k => 'taxonKey=' + k[0]).join('&')}&decimalLatitude=${b[1].toFixed(4)},${b[3].toFixed(4)}&decimalLongitude=${b[0].toFixed(4)},${b[2].toFixed(4)}&limit=300`)).json();
+          if (moi !== tour || app.active !== qCoq) return;
+          const feats = (j.results || []).map(r => { const k = NOMC.get(r.speciesKey) || NOMC.get(r.acceptedTaxonKey) || NOMC.get(r.taxonKey); return k && { type: 'Feature', properties: { g: k[2], k: k[0], an: r.year || '', mois: r.month || 0, src: r.datasetName || '', lic: (r.license || '').replace(/.*licenses\/([a-z-]+).*/, 'CC $1').replace(/.*publicdomain.*/, 'CC0').toUpperCase().replace('CC CC', 'CC'), cle: r.key }, geometry: { type: 'Point', coordinates: [r.decimalLongitude, r.decimalLatitude] } }; }).filter(Boolean);
+          map.getSource('coquillages').setData({ type: 'FeatureCollection', features: feats });
+          const n = g => feats.filter(f => f.properties.g === g).length;
+          c.querySelector('.etat').innerHTML = feats.length ? `Dans la vue : <span class="fort">${n('creuse')}</span> huîtres creuses, <span class="fort">${n('plate')}</span> huîtres plates et <span class="fort">${n('moule')}</span> moules signalées${j.count > 300 ? ' (les 300 premiers signalements)' : ''}.` : 'Aucun signalement dans la vue : élargis, ou va voir les rochers de la côte.';
+        } catch (e) { if (moi === tour) c.querySelector('.etat').textContent = 'La base de signalements ne répond pas pour l\'instant.'; }
+        app.occupe(false);
+      };
+      app.suivre(qCoq, charger); await charger();
+    },
+    toucher(app, ll) {
+      const pt = map.project(ll), r = [[pt.x - 14, pt.y - 14], [pt.x + 14, pt.y + 14]];
+      const f = map.getLayer('coquillages') && map.queryRenderedFeatures(r, { layers: ['coquillages'] })[0];
+      if (f) { const p = f.properties, k = NOMC.get(+p.k); app.bulle(ll, `<span class="fort">${k[1]}</span><small>${k[3]}</small><small>Signalée${p.mois ? ' en ' + MOIS[p.mois - 1] : ''} ${p.an} · ${app.propre(p.src)}${p.lic ? ' (' + app.propre(p.lic) + ')' : ''} · <a href="https://www.gbif.org/occurrence/${p.cle}" target="_blank" rel="noopener">fiche</a></small>`); return; }
+      if (map.queryRenderedFeatures(r, { layers: ['bouchots'] }).length) { app.bulle(ll, ficheBouchots); return; }
+      app.sansBulle();
+    },
+    fermer(app) { app.retirer('coquillages'); app.sansBulle(); map.setPaintProperty('bouchots-bord', 'line-opacity', 0.45); map.setPaintProperty('bouchots-bord', 'line-width', 1); map.setLayoutProperty('bouchots', 'visibility', 'visible'); map.setLayoutProperty('bouchots-bord', 'visibility', 'visible'); }
+  };
+
     [q1, q3, q4, q2].forEach(q => famille('Mer', q));
     famille('Mer', P.themes.profondeurs);
     // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
     famille('Vie de la baie', q6);
     famille('Vie de la baie', P.themes.poissons);
+    famille('Vie de la baie', qCoq);
     famille('Vie de la baie', P.themes.natures);
   })();
 
