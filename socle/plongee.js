@@ -467,12 +467,12 @@
       const H = D.habitats, dans = [];
       for (let i = 0; i < H.length; i++) if (etages[i] >= L && H[i][0] > o && H[i][0] < e && H[i][1] > su && H[i][1] < no) dans.push(i);
       // Vue très inclinée : l'horizon ramène beaucoup de points ; on garde les plus proches du centre.
-      if (dans.length > 26) { dans.sort((p, q) => distM(H[p], [c.lng, c.lat]) - distM(H[q], [c.lng, c.lat])); dans.length = 26; }
+      if (dans.length > D.bancsMax) { dans.sort((p, q) => distM(H[p], [c.lng, c.lat]) - distM(H[q], [c.lng, c.lat])); dans.length = D.bancsMax; }
       visibles = dans;
       for (const i of dans) if (typeof large.get(i) !== 'number') versTerre(i);
     }
     // En vue large, le dessin ne rétrécit plus sous une taille lisible : le poisson est alors un signe, pas une échelle.
-    const taille = (z, cm) => (z <= 17 ? Math.max(0.5, 0.5 * Math.pow(2, (z - 14.6) / 2.4)) : Math.pow(1.7, Math.min(1, (z - 17) / 2.5))) * Math.pow(cm / 25, 0.4);
+    const taille = (z, cm) => (z <= 17 ? Math.max(0.5, 0.5 * Math.pow(2, (z - 14.6) / 2.4)) : Math.pow(1.7, Math.min(1, (z - 17) / 2.5))) * Math.pow(cm / 25, 0.4) * D.echellePoissons;
     function pas() {
       if (!actif) return false;
       const s = src(); if (!s) return false;
@@ -672,7 +672,8 @@
       fetch(racine + 'habitats.json').then(r => r.json()), fetch(racine + 'fond/index.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
     // Les herbiers n'existent que si le script de préparation les a trouvés (fonds.herbiers) : pas de requête perdue sinon.
     const herbiers = fonds.herbiers ? await fetch(racine + 'herbiers.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
-    D = { racine, index, fonds, habitats, herbiers, indexFond, zt: Math.max(...Object.keys(index.tuiles).map(Number)), zMonde: opts.zoomMonde || 12, zPoissons: opts.zoomPoissons || 13.8, nordFerme: opts.nordFerme !== false };
+    D = { racine, index, fonds, habitats, herbiers, indexFond, zt: Math.max(...Object.keys(index.tuiles).map(Number)), zMonde: opts.zoomMonde || 12, zPoissons: opts.zoomPoissons || 13.8, echellePoissons: opts.echellePoissons || 1, bancsMax: opts.bancsMax || 26,   // une carte pédagogique les veut plus gros et plus nombreux
+      nordFerme: opts.nordFerme !== false };
     const NV = fonds.niveaux || { haut: 0, moyen: 0, bas: 0 }, TX = Object.assign({ releve: 'relevé au lidar (1 m)', autre: 'modèle à 100 m : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN, HOMONIM Shom, natures de fond Shom' }, opts.textes || {});
     if (opts.especes) ESPECES = opts.especes;
     MER = NV.moyen;
@@ -681,7 +682,11 @@
     brancher();
     // Le relief du socle devient celui du secteur : terre et fonds marins. Le modèle de surface (arbres) n'a pas de sens ici.
     app.forcerSolNu(true);
+    // Relief déjà affiché (carte ouverte en 3D) : le retirer le temps du changement, sinon MapLibre recoud les tuiles
+    // anciennes et nouvelles (« dem dimension mismatch »).
+    const terrain = map.getTerrain(); if (terrain) map.setTerrain(null);
     map.getSource('relief').setTiles(['plongee://{z}/{x}/{y}']);
+    if (terrain) map.once('idle', () => { if (!map.getTerrain()) map.setTerrain(terrain); });
     const e = index.emprise;
     // Avec l'index des tuiles du fond, les zooms plus fins sont calculés dans la page (« le fond vu de près ») ; sans lui, la carte étire la dernière tuile, comme avant.
     if (indexFond) brancherFond();

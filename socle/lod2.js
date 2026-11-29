@@ -8,9 +8,12 @@
    bâtiment non : une maison reste une maison sur un relief accentué. */
 (function () {
   'use strict';
-  const PAS = 0.025, MARGE = 300, PORTEE = 1300, MAX = 6, ZMIN = 16, OPACITE = 0.88;
+  const PAS = 0.025, MARGE = 300, PORTEE = 1700, MAX = 8, ZMIN = 15, OPACITE = 0.88;
   // Couleurs « par usage » (BD TOPO, usage_1), dans l'ordre des codes de relais/lod2.py ; 0 : indifférencié. Les mêmes que les blocs.
   const USAGES = [[214, 210, 200], [232, 220, 194], [122, 166, 194], [154, 143, 181], [201, 180, 88], [201, 123, 99], [127, 176, 105], [207, 207, 207]];
+  // Toits « par usage » : dissociés des murs, teintés selon leur matériau (fichiers fonciers) : 1 tuiles, 2 ardoises, 3 zinc
+  // ou aluminium, 4 béton. Un toit au matériau inconnu prend la teinte du pays (cfg.toitDefaut : 'ardoise' ou 'tuile').
+  const TOITS = { 1: [176, 87, 60], 2: [79, 89, 101], 3: [154, 164, 171], 4: [168, 163, 154] }, TOIT_DEFAUT = { ardoise: 2, tuile: 1, zinc: 3 };
   let THREE = null;
 
   // Un fichier compressé par relais/lod2.py (gzip) ; servi déjà décompressé si le serveur s'en est chargé.
@@ -21,9 +24,9 @@
     return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   }
 
-  function decoder(buf) {
+  function decoder(buf, toitDefaut) {
     const dv = new DataView(buf), [ver, nvt, nit, nvm, nim] = [0, 4, 8, 12, 16].map(o => dv.getUint32(o, true));
-    if (ver !== 3) throw new Error('version de dalle inconnue : ' + ver);
+    if (ver !== 4) throw new Error('version de dalle inconnue : ' + ver);
     let o = 20;
     // c : couleur réaliste (murs : matériau ; toits : aucune, la photo les habille) ; cu : couleur par usage.
     const lire = (nv, ni, taille, murs) => {
@@ -35,9 +38,9 @@
         u[i] = brut.getUint16(p, true) * PAS - MARGE; v[i] = brut.getUint16(p + 2, true) * PAS - MARGE;
         z[i] = brut.getInt16(p + 4, true) / 100; s[i] = brut.getUint16(p + 6, true) / 10;
         if (c) { c[i * 3] = brut.getUint8(p + 8); c[i * 3 + 1] = brut.getUint8(p + 9); c[i * 3 + 2] = brut.getUint8(p + 10); }
-        // Par usage, les toits un peu plus sombres que les murs : les volumes se lisent encore.
-        const k = USAGES[brut.getUint8(p + (murs ? 11 : 8))] || USAGES[0], f = murs ? 1 : 0.8;
-        cu[i * 3] = k[0] * f; cu[i * 3 + 1] = k[1] * f; cu[i * 3 + 2] = k[2] * f;
+        // Par usage : les murs selon l'usage, les toits selon leur matériau.
+        const k = murs ? USAGES[brut.getUint8(p + 11)] || USAGES[0] : TOITS[brut.getUint8(p + 9)] || TOITS[toitDefaut];
+        cu[i * 3] = k[0]; cu[i * 3 + 1] = k[1]; cu[i * 3 + 2] = k[2];
       }
       return { u, v, z, s, c, cu, idx };
     };
@@ -53,6 +56,29 @@
     return pos;
   }
 
+  /* Façade commune, pour le style réaliste : un module de 3 m sur 3 m, enduit légèrement grenu, une fenêtre et un
+     cordon d'étage. La couleur du mur (son matériau) la teinte ; elle se répète le long des murs et sur la hauteur. */
+  let facade = null;
+  function texFacade() {
+    if (facade) return facade;
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+    x.fillStyle = '#f4f2ee'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 900; i++) { const g = 225 + Math.random() * 30 | 0; x.fillStyle = `rgb(${g},${g},${g - 4})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    x.fillStyle = '#d9d5cd'; x.fillRect(0, 122, 128, 6);                                   // cordon d'étage
+    x.fillStyle = '#e8e4dc'; x.fillRect(40, 30, 48, 64);                                   // encadrement
+    x.fillStyle = '#5f6b78'; x.fillRect(46, 36, 36, 54);                                   // vitre
+    x.fillStyle = '#8796a6'; x.fillRect(46, 36, 36, 10);                                   // reflet du ciel
+    x.fillStyle = '#e8e4dc'; x.fillRect(62, 36, 4, 54);                                    // meneau
+    facade = new THREE.CanvasTexture(c); facade.wrapS = facade.wrapT = THREE.RepeatWrapping; facade.colorSpace = THREE.SRGBColorSpace; facade.anisotropy = 4;
+    return facade;
+  }
+  // Coordonnées de façade d'un mur : le long du mur (selon sa normale) et sur la hauteur au-dessus du sol, en modules de 3 m.
+  function uvMurs(g, p) {
+    const n = g.attributes.normal.array, nv = p.u.length, uv = new Float32Array(nv * 2);
+    for (let i = 0; i < nv; i++) { const nx = n[i * 3], ny = n[i * 3 + 1], h = Math.hypot(nx, ny) || 1; uv[i * 2] = (p.u[i] * -ny + p.v[i] * nx) / h / 3; uv[i * 2 + 1] = p.z[i] / 3; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+
   function maillage(p, materiau, exag, avecUV) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions(p, exag), 3));
@@ -60,13 +86,15 @@
     g.setAttribute('color', new THREE.BufferAttribute(p.c || p.cu, 3, true));
     g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.computeVertexNormals();
+    if (!avecUV) uvMurs(g, p);
     return new THREE.Mesh(g, materiau);
   }
 
   function creer(app, base, opts) {
     const { map } = app;
     let index = null, actif = false, couche = null, renderer = null, camera = null, mode = 'reel';   // mode : 'reel' (photo, matériaux) ou 'usage'
-    const charges = new Map();   // nom → { scene, matrice, exag, parties, ids } ou { attente: true }
+    const charges = new Map();
+    if (/[?&]debug/.test(location.search)) window.__lod2 = { charges };   // nom → { scene, matrice, exag, parties, ids } ou { attente: true }
     const lumieres = () => { const a = new THREE.AmbientLight(0xffffff, 1.55), d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-0.45, -0.6, 1); return [a, d]; };
 
     // Mètres de la dalle → Mercator de MapLibre (0..1), z compris : l'altitude en mètres, à l'échelle du lieu.
@@ -79,29 +107,37 @@
     async function charger(nom) {
       const dl = index.dalles[nom]; charges.set(nom, { attente: true });
       try {
-        const [buf, tex] = await Promise.all([lireBinaire(base + nom + '.bin'), new THREE.TextureLoader().loadAsync(base + nom + '.webp')]);
-        if (!charges.has(nom)) { tex.dispose(); return; }
-        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-        const parties = decoder(buf), exag = exagActuelle(), scene = new THREE.Scene();
+        const buf = await lireBinaire(base + nom + '.bin');
+        if (!charges.has(nom)) return;
+        const parties = decoder(buf, TOIT_DEFAUT[app.cfg.toitDefaut] || 1), exag = exagActuelle(), scene = new THREE.Scene();
         // Un peu de transparence : la carte (rues, noms) se devine encore entre et derrière les bâtiments.
         const opt = { side: THREE.DoubleSide, transparent: true, opacity: OPACITE };
-        const mt = new THREE.MeshLambertMaterial({ ...opt, map: tex }), mtu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true }), mm = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
+        const mt = new THREE.MeshLambertMaterial({ ...opt }), mtu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
+        const mm = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true, map: texFacade() }), mmu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
+        // Style « plan » (sur le Plan IGN HD) : les toits de la couleur des bâtiments du plan, les murs gris, plus transparents.
+        const mtp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.8, color: 0xd68a8b }), mmp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.8, color: 0xbdbdbd });
         const meshes = [maillage(parties.toits, mt, exag, true), maillage(parties.murs, mm, exag, false)];
         scene.add(...meshes, ...lumieres());
-        const c = { scene, matrice: matrice(dl), exag, parties, meshes, mt, mtu, mode: 'reel', ids: dl.batiments };
-        teinter(c); charges.set(nom, c);
+        const c = { nom, scene, matrice: matrice(dl), exag, parties, meshes, mt, mtu, mm, mmu, mtp, mmp, mode: null, photo: null, ids: dl.batiments };
+        charges.set(nom, c); teinter(c);
         masquer(); map.triggerRepaint();
       } catch (e) { console.warn('LoD2', nom, e); charges.delete(nom); }
     }
-    // Réaliste : toits photo, murs selon le matériau. Par usage : aplats par catégorie, toits compris.
+    // Réaliste : toits photo, murs selon leur matériau sous une façade commune. Par usage : murs selon l'usage, toits selon leur matériau. Plan : deux teintes.
+    // La photo des toits ne se charge qu'en style réaliste ; en l'attendant, le toit garde la teinte de son matériau.
     function teinter(c) {
+      if (mode === 'reel' && !c.photo) c.photo = new THREE.TextureLoader().loadAsync(base + c.nom + '.webp').then(tex => {
+        if (charges.get(c.nom) !== c) { tex.dispose(); return; }
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; c.mt.map = tex; c.mt.needsUpdate = true; c.photoPrete = true; c.mode = null; teinter(c); map.triggerRepaint();
+      }).catch(() => {});
       if (c.mode === mode) return; c.mode = mode;
-      c.meshes[0].material = mode === 'usage' ? c.mtu : c.mt;
+      if (mode === 'plan') { c.meshes[0].material = c.mtp; c.meshes[1].material = c.mmp; return; }
+      c.meshes[0].material = mode === 'usage' || !c.photoPrete ? c.mtu : c.mt; c.meshes[1].material = mode === 'usage' ? c.mmu : c.mm;
       const col = c.meshes[1].geometry.attributes.color; col.array.set(mode === 'usage' ? c.parties.murs.cu : c.parties.murs.c); col.needsUpdate = true;
     }
     function liberer(nom) {
       const c = charges.get(nom); charges.delete(nom); if (!c || c.attente) return;
-      c.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); c.mt.map.dispose(); for (const m of [c.mt, c.mtu, c.meshes[1].material]) m.dispose();
+      c.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (c.mt.map) c.mt.map.dispose(); for (const m of [c.mt, c.mtu, c.mm, c.mmu, c.mtp, c.mmp]) m.dispose();
     }
     const exagActuelle = () => (map.getTerrain() || {}).exaggeration || 1;
 
@@ -149,7 +185,7 @@
     }
 
     const api = {
-      couleurs(m) { mode = m === 'usage' ? 'usage' : 'reel'; for (const c of charges.values()) if (!c.attente) teinter(c); map.triggerRepaint(); },
+      couleurs(m) { mode = ['usage', 'plan'].includes(m) ? m : 'reel'; for (const c of charges.values()) if (!c.attente) teinter(c); map.triggerRepaint(); },
       async maj(oui) {
         oui = !!oui && map.getZoom() >= ZMIN - 0.5;
         if (oui === actif && (!oui || index)) { if (oui) choisir(); return; }

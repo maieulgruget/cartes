@@ -131,12 +131,16 @@ Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : 
 
 ### Bâtiments en LoD2 (`socle/lod2.js`, `relais/lod2.py`)
 
-Sur la carte de la baie, la commune de Saint-Brieuc a ses bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft). Les toits sont texturés par la photo aérienne (25 cm), les murs teintés selon leur matériau (fichiers fonciers, via la BD TOPO : granit, enduit blanc cassé, brique, bois…).
+Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont leurs bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) : 49 dalles d'1 km, 32 500 bâtiments.
 
-- **Où** : seulement sur le fond gris, en vue 3D, à partir du zoom 15 — là où les blocs de la BD TOPO s'affichent déjà. Chaque bâtiment reconstruit remplace son bloc ; un bâtiment que Roofer n'a pas su reconstruire (annexes, toits mal couverts par le LiDAR) garde le sien.
-- **Poids** : par dalle de 1 km, environ 0,1 à 0,9 Mo de maillage (gzip) et 1 à 1,5 Mo de photo (WebP). Seules les dalles à moins de 1,3 km du centre de la vue sont chargées (six au plus), avec three.js (chargé à ce moment-là seulement).
-- **Préparer** : `LOD2_COMMUNE=22278 python3 relais/lod2.py baie -2.8216 48.4861 -2.7098 48.5355` (code INSEE et emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
-- **Limites** : la photo aérienne est redressée sur le sol, pas sur les toits : sur les immeubles hauts, la texture glisse un peu. Les façades ne sont pas photographiées (pas d'images obliques ouvertes) : leur couleur vient du matériau déclaré.
+- **Deux styles**, communs à toutes les cartes (réglage « Réalistes / Par usage » de la liste des fonds) :
+  - *réaliste* (d'office sur la photo aérienne) : toits texturés par la photo (25 cm), murs teintés selon leur matériau (fichiers fonciers via la BD TOPO : granit, enduit, brique, bois…) sous une façade commune (une fenêtre et un cordon tous les 3 m) ;
+  - *plan* (sur le Plan IGN HD, sans autre choix) : toits de la couleur des bâtiments du plan, murs et blocs gris, plus transparents ; volumes coupés d'office sur ce fond, à activer ;
+  - *par usage* (d'office sur le gris et les autres fonds) : murs selon l'usage BD TOPO, toits dissociés, teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne).
+- **Où** : en vue 3D, à partir du zoom 15 ; en volume d'office sur le fond gris et sur la photo (là où la carte a du LoD2), plats ailleurs ; « Plats / En volume » les retire ou les met. Chaque bâtiment reconstruit remplace son bloc BD TOPO ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
+- **Poids** : par dalle, 0,05 à 1,5 Mo de maillage (gzip) et 0,6 à 1,7 Mo de photo (WebP, chargée seulement en style réaliste). Seules les dalles à moins de 1,7 km du centre de la vue sont chargées (huit au plus), avec three.js (chargé à ce moment-là seulement).
+- **Préparer** : `LOD2_COMMUNE=22278 LOD2_AUTOUR=500 LOD2_PHOTO=1 python3 relais/lod2.py baie -2.85 48.47 -2.69 48.55` (code INSEE, couronne en mètres, photo des toits, emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté, `LOD2_RECONVERTIR=1` refait les fichiers sans relancer Roofer. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
+- **Limites** : la photo aérienne est redressée sur le sol, pas sur les toits : sur les immeubles hauts, la texture glisse un peu. Les façades ne sont pas photographiées (pas d'images obliques ouvertes) : leur couleur vient du matériau déclaré, la façade est un motif commun.
 
 ### « Voir la rue ici »
 
@@ -145,4 +149,8 @@ Dans les bulles (et, sans thème actif, d'un toucher sur la carte) : la photo de
 ### Balises de la carte Voile : le Shom
 
 `python3 relais/balises_shom.py` écrit `voile/balises.json` d'après la base « Balisage » du Shom (WFS, Licence Ouverte) : bouées et balises latérales, cardinales, de danger isolé, d'eaux saines et spéciales, chacune avec son feu (rythme, couleur, période, portée), et les feux seuls (phares, jetées). Côte méditerranéenne française, Corse comprise. Le fichier remplace la lecture d'OpenStreetMap, dont le service saturait et laissait la carte sans balises ; OSM reste interrogé hors des côtes françaises ou si le fichier manque. Le Shom n'y donne ni roches ni épaves. `relais/balises.py` (OSM) reste là pour mémoire.
+
+### La baie – Saint-Brieuc : la mer en entier et « Vie de la baie »
+
+La carte d'Alban installe le module de plongée avec les données de `plongee-baie/` (même baie) : fonds marins Litto3D et natures de fond partout en mer, relief terre et mer de la plongée (le modèle de surface est coupé). La famille **Vie de la baie** réunit les **Oiseaux** (chaque observation porte le dessin de son espèce, les groupes se défont dès le zoom 10), les **Poissons** (plus gros ×1,5, jusqu'à 40 bancs, dès le zoom 11,8 ; réglages `echellePoissons`, `bancsMax`, `zoomPoissons` du module) et les **Fonds** ; **Profondeurs** rejoint la famille Mer. Un regard pour le plaisir de savoir, pas pour la pêche.
 

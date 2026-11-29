@@ -5,17 +5,17 @@
 Pour chaque dalle LiDAR HD de 1 km touchant l'emprise : télécharge le nuage classé (COPC), les emprises de bâtiments
 de la BD TOPO et la photo aérienne (25 cm), lance Roofer (LoD2.2), puis écrit dans <carte>/lod2/ :
   - XXXX_YYYY.bin  le maillage compact de la dalle (format plus bas), compressé en gzip ;
-  - XXXX_YYYY.webp la photo de la dalle (25 cm), qui texture les toits ;
+  - XXXX_YYYY.webp la photo de la dalle (25 cm), seulement avec LOD2_PHOTO=1 (la carte ne texture plus les toits) ;
   - index.json     la liste des dalles, leur passage au Mercator, et les bâtiments reconstruits (pour masquer leurs
                    blocs extrudés de la BD TOPO).
 Les fichiers téléchargés et la sortie de Roofer restent dans un dossier de travail (LOD2_TRAVAIL, /tmp/lod2 par défaut),
 réutilisés si on relance. Roofer : https://github.com/3DBAG/roofer (binaire Linux de leurs versions publiées),
 chemin dans ROOFER.
 
-Format d'une dalle (petit-boutiste) : en-tête de 5 Uint32 — version (3), sommets des toits, indices des toits, sommets
+Format d'une dalle (petit-boutiste) : en-tête de 5 Uint32 — version (4), sommets des toits, indices des toits, sommets
 des murs, indices des murs ; puis pour les toits puis les murs : x, y en Uint16 (pas de 2,5 cm, origine 300 m au sud-ouest
 du coin de la dalle, en Lambert-93), z en Int16 (cm, au-dessus du sol du bâtiment), sol du bâtiment en Uint16 (dm,
-altitude IGN69) ; les toits ajoutent l'usage (Uint8) et un octet de bourrage, les murs une couleur RVB (3 × Uint8) puis
+altitude IGN69) ; les toits ajoutent l'usage puis le matériau du toit (2 × Uint8), les murs une couleur RVB (3 × Uint8) puis
 l'usage ; enfin les indices en Uint32.
 Le sol est gardé à part pour suivre l'exagération du relief de la carte : altitude affichée = sol × exagération + z.
 """
@@ -114,6 +114,7 @@ def convertir(chemin_cj, x0, y0):
         sol = float(min(V[i][2] for g in parties for surf in g['boundaries'][0] for ring in surf for i in ring))
         mur = MURS.get(str(at.get('materiaux_des_murs') or '0')[:1], MUR_DEFAUT)
         usage = USAGES.index(at.get('usage_1')) + 1 if at.get('usage_1') in USAGES else 0
+        toit = int(str(at.get('materiaux_de_la_toiture') or '0')[:1] or 0)   # 1 tuiles, 2 ardoises, 3 zinc ou aluminium, 4 béton, 0 inconnu
         faits.append(at['cleabs'])
         for g in parties:
             types = [s['type'] for s in g['semantics']['surfaces']]; vals = g['semantics']['values'][0]
@@ -123,7 +124,7 @@ def convertir(chemin_cj, x0, y0):
                 pts, tri = trianguler([V[r] for r in surf])
                 if not len(tri): continue
                 cible = toits if t == 'RoofSurface' else murs
-                q = np.empty((len(pts), 5), dtype=np.float64); q[:, 4] = usage
+                q = np.empty((len(pts), 6), dtype=np.float64); q[:, 4] = usage; q[:, 5] = toit
                 q[:, 0] = np.round((pts[:, 0] - x0 + MARGE) / PAS); q[:, 1] = np.round((pts[:, 1] - y0 + MARGE) / PAS)
                 q[:, 2] = np.round((pts[:, 2] - sol) * 100); q[:, 3] = round(sol * 10)
                 cible['p'].append(q); cible['i'].append(tri + cible['n']); cible['n'] += len(pts)
@@ -132,13 +133,14 @@ def convertir(chemin_cj, x0, y0):
         if not c['n']: return b'', 0, 0
         p = np.vstack(c['p']); i = np.concatenate(c['i']).astype('<u4')
         assert p[:, :2].min() >= 0 and p[:, :2].max() < 65536, 'bâtiment hors de la marge de la dalle'
-        rec = [('x', '<u2'), ('y', '<u2'), ('z', '<i2'), ('s', '<u2')] + ([('r', 'u1'), ('g', 'u1'), ('b', 'u1'), ('u', 'u1')] if couleur else [('u', 'u1'), ('_', 'u1')])
+        rec = [('x', '<u2'), ('y', '<u2'), ('z', '<i2'), ('s', '<u2')] + ([('r', 'u1'), ('g', 'u1'), ('b', 'u1'), ('u', 'u1')] if couleur else [('u', 'u1'), ('t', 'u1')])
         a = np.zeros(len(p), dtype=rec); a['x'], a['y'], a['z'], a['s'], a['u'] = p[:, 0], p[:, 1], p[:, 2], p[:, 3], p[:, 4]
+        if not couleur: a['t'] = p[:, 5]
         if couleur:
             col = np.vstack(c['c']); a['r'], a['g'], a['b'] = col[:, 0], col[:, 1], col[:, 2]
         return a.tobytes() + i.tobytes(), len(p), len(i)
     bt, nvt, nit = bloc(toits, False); bm, nvm, nim = bloc(murs, True)
-    return struct.pack('<5I', 3, nvt, nit, nvm, nim) + bt + bm, faits
+    return struct.pack('<5I', 4, nvt, nit, nvm, nim) + bt + bm, faits
 
 
 def affine_mercator(x0, y0):
@@ -178,7 +180,7 @@ def main():
         telecharger(d['url_npl'], os.path.join(w, 'pts.copc.laz'))
         if not os.path.exists(os.path.join(w, 'bati.json')): json.dump(batiments(x0, y0), open(os.path.join(w, 'bati.json'), 'w'))
         photo = os.path.join(sortie, nom + '.webp')
-        if not os.path.exists(photo):
+        if os.environ.get('LOD2_PHOTO') and not os.path.exists(photo):   # LOD2_PHOTO=1 : la photo de la dalle (25 cm), pour texturer les toits ; la carte ne s'en sert plus
             q = {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': 'ORTHOIMAGERY.ORTHOPHOTOS', 'STYLES': '', 'CRS': 'EPSG:2154',
                  'BBOX': f'{x0},{y0},{x0 + 1000},{y0 + 1000}', 'WIDTH': 4096, 'HEIGHT': 4096, 'FORMAT': 'image/jpeg'}
             telecharger(f'{GEOPF}/wms-r/wms?' + urllib.parse.urlencode(q), os.path.join(w, 'ortho.jpg'))
@@ -197,7 +199,7 @@ def main():
         index['dalles'][nom] = {'x0': x0, 'y0': y0, 'centre': centre, 'affine': A, 'batiments': sorted({c.replace('BATIMENT', '') for c in faits}),
                                 'nuage': d['date_debut_acquisition'][:10]}
         json.dump(index, open(index_p, 'w'), separators=(',', ':'))
-        print(nom, len(faits), 'bâtiments,', round(os.path.getsize(os.path.join(sortie, nom + '.bin')) / 1e6, 2), 'Mo +', round(os.path.getsize(photo) / 1e6, 2), 'Mo de photo')
+        print(nom, len(faits), 'bâtiments,', round(os.path.getsize(os.path.join(sortie, nom + '.bin')) / 1e6, 2), 'Mo')
 
 
 if __name__ == '__main__':
