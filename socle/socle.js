@@ -595,11 +595,13 @@
     /* Bâtiments en 3D : d'office sur le fond gris seulement ; le bouton de la liste des fonds les met ou les retire pour le
        fond en cours (null : le choix d'office). Sur la photo, les mettre ramène le relief au sol nu, sans quoi ils
        doubleraient ceux que le modèle de surface du LiDAR y dresse déjà. */
-    /* D'office : en volume sur le fond gris, et sur la photo là où la carte a ses bâtiments LoD2 (cfg.lod2) ; plats ailleurs.
+    /* Bâtiments en volume : à la demande, par le bouton rond sous celui des fonds (il reste en carte libre). Ils sont lourds
+       et servent selon les moments : on ne les a pas d'office. Allumés, ils le restent d'un fond à l'autre ; leur style suit le fond.
+       (Ancien choix d'office, gardé pour mémoire : en volume sur le fond gris, et sur la photo là où la carte a du LoD2.)
        Style d'office : réaliste sur la photo (toits photo, murs selon le matériau), par usage sur le gris et les autres
        fonds ; sur le Plan HD, un style propre (toits de la couleur du plan, murs gris), sans autre choix. */
-    let batiments = null;   // null : le choix d'office
-    function batOn() { return batiments === null ? fond === 'gris' || (!!cfg.lod2 && surPhoto()) : batiments; }
+    let batiments = false;
+    function batOn() { return batiments; }
     function couleurs() { return fond === 'plan' ? 'plan' : surPhoto() ? 'reel' : 'usage'; }
     const majBatiments = () => {
       const v = relief3d && batOn() && sourceRelief !== 'surface';
@@ -633,12 +635,13 @@
       couvert: picto('<path d="M6.6 14.6a4.1 4.1 0 0 1-.5-8 5 5 0 0 1 9.3-1.3 4.4 4.4 0 0 1 2.2 8.5 3.6 3.6 0 0 1-3 1H8.4a3.6 3.6 0 0 1-1.8-.2z"/><path d="M12 11v10"/><path d="m12 15.5 2.6-2.2"/>'),
       survol: picto('<path d="M4 19c2.5-6 5-2 7.5-7S16 5 20 5"/><path d="m16.8 3.6 3.6 1.3-1.3 3.6"/><circle cx="4" cy="19" r="1.3"/>'),
       ecran: picto('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'),
+      bati: picto('<path d="M3 20.5h18"/><path d="M5 20.5V10l5-3v13.5"/><path d="M10 20.5V4.5l9 3.6v12.4"/><path d="M13 10h1.6M13 13.2h1.6M13 16.4h1.6M7.2 13h.8M7.2 16h.8"/>'),
       retour: picto('<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2" transform="translate(0 -3.2)"/>')
     };
-    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un autour du centre de la vue, d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 3 L21 16 L16 14 L11 16 Z" fill="#e4572e"/><path d="M16 29 L11 16 L16 18 L21 16 Z" fill="#c9d2de"/><circle cx="16" cy="16" r="1.6" fill="#10192a"/></svg><span>N</span>'),
+    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un autour du centre de la vue, d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 3 L21 16 L16 14 L11 16 Z" fill="#e4572e"/><path d="M16 29 L11 16 L16 18 L21 16 Z" fill="#c9d2de"/><circle cx="16" cy="16" r="1.6" fill="#10192a"/></svg><span>N</span>'),
       bMaison = el('button', { class: 'rond', 'aria-label': 'Aller à la maison', title: 'Maison' }, PICTO.maison),
       bEcran = el('button', { class: 'rond ecran', 'aria-label': 'Affichage grand écran : la carte, son titre et la réponse du thème, rien d\'autre', title: 'Grand écran (touche F)' }, PICTO.ecran);
-    outils.append(bFond, b3d, bArbres, bSem, bSurvol, bNord, bIci, bMaison, bRetour, bEcran); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
+    outils.append(bFond, bBati, b3d, bArbres, bSem, bSurvol, bNord, bIci, bMaison, bRetour, bEcran); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
     const bas = el('div', { class: 'bas' }), reponse = el('div', { class: 'reponse', hidden: '' }), rang = el('div', { class: 'questions' }),
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
@@ -675,7 +678,7 @@
        mer), lire le terrain (relief, géologie, végétation), puis les cartes anciennes. */
     const FONDS = {
       plan: { groupe: 'reperer', nom: 'Plan HD', note: 'Plan IGN HD, drapé sur le relief', calques: ['plan'], estompe: 0 },
-      gris: { groupe: 'reperer', nom: 'Gris', note: 'fond sobre, bâtiments en volume de près', calques: [], estompe: 0.4 },
+      gris: { groupe: 'reperer', nom: 'Gris', note: 'fond sobre, pour lire les thèmes', calques: [], estompe: 0.4 },
       ortho: { groupe: 'reperer', nom: 'Photo', note: 'photographie aérienne, la plus fine disponible de près', calques: ['ortho', 'orthothr'], estompe: 0.12 },
       recent: { groupe: 'reperer', nom: 'Photo 2025', note: 'ortho-express 2025 là où elle existe : plus récente, moins soignée', calques: ['ortho', 'orthorecent', 'orthothr'], estompe: 0.12, photo: true },
       scan25: { groupe: 'activite', nom: 'Carte 25', note: 'carte de randonnée au 1/25 000 (SCAN 25)', calques: ['scan25'], estompe: 0, sansNoms: true },
@@ -697,7 +700,6 @@
     let fond = 'gris', nomsEteints = false;
     const surFond = [];   // fonctions prévenues à chaque changement de fond
     function mettreFond(f) {
-      batiments = null;
       if (!FONDS[f]) f = 'plan';
       fond = f; bFond.setAttribute('aria-label', 'Fond de carte : ' + FONDS[f].nom); bFond.title = 'Fond : ' + FONDS[f].nom;
       if ((f === 'gris') !== grisAllume) { grisAllume = f === 'gris'; for (const id of dessinGris) map.setLayoutProperty(id, 'visibility', grisAllume ? 'visible' : 'none'); }
@@ -721,13 +723,17 @@
          sur le gris, aux couleurs du plan sur le Plan HD) ; d'office ils sont en volume sur le gris et la photo. */
       const GROUPES = [['reperer', 'Se repérer'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain']];
       listeFonds.innerHTML = GROUPES.map(([g, t]) => { const l = fonds.filter(f => FONDS[f].groupe === g); return l.length ? `<p>${t}</p>` + l.map(ligne).join('') : ''; }).join('')
-        + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '')
-        + `<p>Calques</p><button class="bat" aria-pressed="${batOn()}">Bâtiments en volume<small>${batOn() ? 'affichés' : 'retirés'} ; en vue 3D, à partir du zoom 15${cfg.lod2 ? ', toits en pente là où ils sont calculés' : ''}</small></button>`;
+        + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
       listeFonds.hidden = false;
     }
     listeFonds.onclick = e => {
-      if (e.target.closest('.bat')) { batiments = !batOn(); poserRelief(); if (batiments && !relief3d) mettre3d(true); majBatiments(); ouvrirFonds(); return; }
       const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
+    bBati.onclick = e => {
+      e.stopPropagation(); batiments = !batiments; bBati.setAttribute('aria-pressed', String(batiments));
+      if (batiments && !relief3d) mettre3d(true);
+      if (batiments && map.getZoom() < 15) map.easeTo({ zoom: cfg.lod2 ? 16.1 : 15.3, duration: 900 });   // volumes dès le zoom 15, toits en pente dès le 16
+      poserRelief(); majBatiments();
+    };
     bFond.onclick = e => { e.stopPropagation(); if (listeFonds.hidden) ouvrirFonds(); else listeFonds.hidden = true; };
     document.addEventListener('click', e => { if (!listeFonds.hidden && !listeFonds.contains(e.target)) listeFonds.hidden = true; });
     b3d.onclick = () => mettre3d(!relief3d);
