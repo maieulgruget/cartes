@@ -181,7 +181,7 @@ Les thèmes suivent l'ordre de préparation d'une sortie.
 Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours en créneaux de trois heures (de 6 h à 21 h : temps, température, pluie, rafales ; option `creneaux`, car en Bretagne un cumul du jour ne dit pas grand-chose) (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
 
 ### Le fond en direct (`socle/direct.js`, La baie)
-Sans thème ouvert, trois choses du moment, discrètes : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), le vent sur la mer (petites flèches blanches et leur vitesse en km/h, modèle Open-Meteo de l'heure en cours sur 6 × 6 points autour de la vue, seulement là où le point du modèle est en mer) et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Radar et vent se rafraîchissent toutes les 10 minutes et s'effacent pendant les thèmes.
+Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi poser le vent sur la mer, en petites flèches, mais La baie s'en passe : le thème « Vent au sol » le donne quand on le cherche) : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Le radar se rafraîchit toutes les 10 minutes et s'efface pendant les thèmes.
 
 ### Liste des fonds
 
