@@ -129,3 +129,7 @@ Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : 
 - **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
+### Balises de la carte Voile : le Shom
+
+`python3 relais/balises_shom.py` écrit `voile/balises.json` d'après la base « Balisage » du Shom (WFS, Licence Ouverte) : bouées et balises latérales, cardinales, de danger isolé, d'eaux saines et spéciales, chacune avec son feu (rythme, couleur, période, portée), et les feux seuls (phares, jetées). Côte méditerranéenne française, Corse comprise. Le fichier remplace la lecture d'OpenStreetMap, dont le service saturait et laissait la carte sans balises ; OSM reste interrogé hors des côtes françaises ou si le fichier manque. Le Shom n'y donne ni roches ni épaves. `relais/balises.py` (OSM) reste là pour mémoire.
+
