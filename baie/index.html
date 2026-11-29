@@ -68,7 +68,7 @@
     maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.45 },
     especes: Socle.plongee.especesManche,
     zoomMonde: 10,      // au-delà du secteur, la mer prend ses fonds dans le relief mondial du zoom 10
-    zoomPoissons: 11.8, echellePoissons: 1.5, bancsMax: 40,   // carte pédagogique : les animaux de plus loin, plus gros et plus nombreux
+    zoomPoissons: 9.8, echellePoissons: 1.5, bancsMax: 40,   // carte pédagogique : les animaux de plus loin, plus gros et plus nombreux
     nordFerme: false,   // au nord du secteur, c'est le large (à Antibes, la terre)
     trouble: 0.15,   // eau de la Manche côtière, chargée : un ordre de grandeur
     textes: { releve: 'relevé Litto3D (lidar ou sondeur, 5 m)', autre: 'comblé entre deux relevés : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN-Région Bretagne, carte sédimentaire Shom' },
@@ -469,10 +469,9 @@
       m2.addSource('oiseaux', { type: 'geojson', data: vide, cluster: true, clusterRadius: 24, clusterMaxZoom: 10 });   // carte pédagogique : les groupes se défont tôt
       m2.addLayer({ id: 'oiseaux-groupes', type: 'circle', source: 'oiseaux', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 50, 22, 200, 27], 'circle-color': '#f3ead2', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.94 } });
       m2.addLayer({ id: 'oiseaux-nombre', type: 'symbol', source: 'oiseaux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#1a2e4a' } });
-      // Chaque observation porte le dessin de son espèce, assez grand pour se reconnaître ; le rond dessous (invisible) garde la cible du doigt.
-      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': 15, 'circle-opacity': 0 } });
-      await imagesOiseaux();
-      m2.addLayer({ id: 'oiseaux-pictos', type: 'symbol', source: 'oiseaux', filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['concat', 'ois-', ['to-string', ['get', 'k']]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 13, 0.75, 16, 1], 'icon-allow-overlap': true, 'symbol-sort-key': ['-', 0, ['get', 'an']] } });
+      // Chaque observation est un point coloré par groupe (limicoles, oies et canards, aigrette) : plus lisible qu'un dessin
+      // par espèce quand les signalements se serrent. Le dessin de l'espèce vient dans la bulle, au toucher.
+      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 14, 7], 'circle-color': ['match', ['get', 'g'], 'o', '#2a6fdb', 'h', '#ffffff', '#f08a24'], 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.2, 'circle-opacity': 0.9 } });
       // périmètres protégés, lus une fois pour toute la côte
       if (!perimetres) {
         const lire = async tn => { try { return await (await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${tn}&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=-3.15,48.45,-2.2,48.95,CRS:84&COUNT=30`)).json(); } catch (e) { return vide; } };
@@ -539,7 +538,7 @@
       q6.dernier = ll;
       // Un signalement touché : qui a été vu là, quand, et la fiche de l'espèce en trois lignes.
       const pt = map.project(ll), f = map.getLayer('oiseaux') ? map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: ['oiseaux'] })[0] : null;
-      if (f) { const pr = f.properties, e = OISEAUX.find(o => o[1] === pr.nom), quand = pr.an ? `${pr.jour ? pr.jour + ' ' : ''}${pr.mois ? MOIS[pr.mois - 1] + ' ' : ''}${pr.an}` : ''; app.bulle(ll, (e ? ficheOiseau(e[0], true) : `<span class="fort">${app.propre(pr.nom)}</span>`) + `<small>Signalé ici${quand ? ' le ' + quand : ''}${pr.nb > 1 ? ', ' + pr.nb + ' oiseaux' : ''}.</small>`); }
+      if (f) { const pr = f.properties, e = OISEAUX.find(o => o[1] === pr.nom), quand = pr.an ? `${pr.jour ? pr.jour + ' ' : ''}${pr.mois ? MOIS[pr.mois - 1] + ' ' : ''}${pr.an}` : ''; app.bulle(ll, (e ? `<span style="display:block;width:58px;margin:0 0 2px">${dessinOiseau(TRAITS[e[0]])}</span>` + ficheOiseau(e[0], true) : `<span class="fort">${app.propre(pr.nom)}</span>`) + `<small>Signalé ici${quand ? ' le ' + quand : ''}${pr.nb > 1 ? ', ' + pr.nb + ' oiseaux' : ''}.</small>`); }
       else app.sansBulle();
       q6.site(app, ll);
     },
@@ -571,7 +570,7 @@
           <p class="petit2" style="margin:5px 0 0">${meilleurs.length ? `Ici, on signale le plus en ${meilleurs.join(', ')}. ` : ''}Une part compare les espèces entre elles : ce n'est pas une chance de les voir.</p>`;
       } catch (e) { if (moi === q6.tourSite) cible.innerHTML = '<p class="petit2">Le site n\'a pas pu être lu (la base d\'observations ne répond pas).</p>'; }
     },
-    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
+    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
   };
   // ---------- 7. Coquillages : les bouchots, et les huîtres et les moules sauvages ----------
   /* Les bouchots du fond de baie (BD TOPO de l'IGN, vérifiés sur la photo : ce sont les files de pieux à moules) sont
