@@ -58,6 +58,7 @@ def main():
         pr = {'k': 'site', 'nom': propre(p['site'].title().replace('/', ' / ')), 'type': p.get('typologie') or '',
               'moy': nombre(p.get('moy_cumul'))}
         for a in ANS_SITES: pr[f'a{a}'] = nombre(p.get(f'cumul_{a}'))
+        c = g.representative_point(); pr['pt'] = [round(c.x, 5), round(c.y, 5)]   # où poser le cercle du site, toujours dans son emprise
         feats.append({'type': 'Feature', 'properties': pr, 'geometry': arrondir(g.simplify(0.0002))})
     for f in lire('enquete_communale_AV_bretagne'):
         g = f.get('geometry') and shape(f['geometry'])
