@@ -1033,10 +1033,12 @@
         div.onclick = e => { const s = e.target.closest('span[data-c]'); if (!s) return; const k = s.dataset.c; masques.has(k) ? masques.delete(k) : masques.add(k); s.classList.toggle('off', masques.has(k)); surChange(masques); };
         return masques;
       },
-      /* Bulle au point touché : un repère sur la carte et une courte réponse, là où l'on a posé le doigt. */
-      bulle(ll, html) {
+      /* Bulle au point touché : un repère sur la carte et une courte réponse, là où l'on a posé le doigt. « Voir la rue ici »
+         n'y figure que sur demande (opts.rue) : seulement quand on touche la carte sans thème ouvert, là où rien d'autre ne
+         répond ; les bulles des thèmes restent à leur sujet. */
+      bulle(ll, html, opts) {
         if (bulleCarte) bulleCarte.remove();
-        bulleCarte = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'bulle', maxWidth: '230px', offset: 10 }).setLngLat(ll).setHTML(html + (cfg.rue === false ? '' : '<p class="rue"><button class="b-rue">Voir la rue ici</button></p>')).addTo(map);
+        bulleCarte = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'bulle', maxWidth: '230px', offset: 10 }).setLngLat(ll).setHTML(html + (cfg.rue === false || !(opts && opts.rue) ? '' : '<p class="rue"><button class="b-rue">Voir la rue ici</button></p>')).addTo(map);
         const bRue = bulleCarte.getElement().querySelector('.b-rue'); if (bRue) bRue.onclick = e => { e.stopPropagation(); voirRue(ll, bRue.parentNode); };
         // Un toucher sur la bulle la ferme (et retire son repère) : on retrouve la carte sans avoir à toucher ailleurs.
         bulleCarte.getElement().addEventListener('click', e => { if (!e.target.closest('a, button')) app.sansBulle(); });
@@ -1178,7 +1180,7 @@
     map.on('sourcedata', () => { if (masque) appliquerMasque(); });
     let avale = 0;   // un appui long ne compte pas comme un toucher de la carte
     // Sans thème qui prenne le toucher, un toucher ouvre une petite bulle (« Voir la rue ici ») ; un second la referme.
-    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (cfg.rue !== false) { if (bulleCarte) app.sansBulle(); else app.bulle(e.lngLat, '<span class="fort">Ce point</span>'); } });
+    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (cfg.rue !== false) { if (bulleCarte) app.sansBulle(); else app.bulle(e.lngLat, '<span class="fort">Ce point</span>', { rue: true }); } });
 
     /* « Voir la rue ici » : la photo de rue Panoramax (base ouverte, soutenue par l'IGN) la plus proche à moins de 100 m,
        avec sa date et un lien vers sa visionneuse ; et toujours un lien Google Street View, qui ouvre la vue de rue la plus
