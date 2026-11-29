@@ -1263,7 +1263,18 @@
 
     if (T) {
       for (const k in themes) { const q = themes[k], o = q.ouvrir; q.ouvrir = async function (a) { await majMer(); return o.call(q, a); }; }
-      majMer();   // sans attendre : la carte s'ouvre au niveau moyen, puis prend la marée du moment
+      majMer().then(direct);   // sans attendre : la carte s'ouvre au niveau moyen, puis prend la marée du moment
+      /* La mer en direct : hors des thèmes de plongée (qui ont leur propre niveau, au curseur), le niveau de l'eau suit
+         la marée toutes les cinq minutes, et le sous-titre de la carte le dit. En vive-eau, la mer monte ici de plus
+         d'un mètre par heure : en cinq minutes, le trait de côte avance de quelques mètres sur une plage plate. */
+      const nos = new Set(Object.values(themes));
+      function direct() {
+        if (!serie || marePanne) { app.sousTitre(null); return; }
+        const t = Date.now(), monte = T.niveau(serie, t + 6e5) > T.niveau(serie, t), ex = T.extremes(serie, t, t + 14 * 36e5)[0];
+        app.sousTitre(`Mer à ${cote(MER)}, elle ${monte ? 'monte' : 'descend'}` + (ex ? ` · ${ex.pm ? 'PM' : 'BM'} ${hhmm(ex.t)}` : ''));
+      }
+      setInterval(async () => { if (document.hidden || nos.has(app.active)) return; await majMer(); direct(); }, 3e5);
+      document.addEventListener('visibilitychange', async () => { if (!document.hidden && !nos.has(app.active)) { await majMer(); direct(); } });
     }
     return { themes, altitude, especes: ESPECES };
   }

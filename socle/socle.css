@@ -90,6 +90,10 @@ body.libre .outils button.fond { opacity: 0.85; }
 .attente { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--muted); }
 .attente[hidden] { display: none; }
+/* La mer en direct (ou tout autre état du moment) en carte libre : le titre est caché, l'étiquette prend sa place. */
+.direct { display: none; }
+body.libre:not(.ecran) .direct:not([hidden]) { display: block; position: fixed; left: 14px; top: calc(22px + env(safe-area-inset-top)); z-index: 3; max-width: calc(100% - 110px);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; color: var(--text, #e8edf3); backdrop-filter: blur(6px); pointer-events: none; }
 .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(14,24,40,.6) !important; color: var(--muted); }
 .maplibregl-ctrl-attrib a { color: var(--muted); }
 .maplibregl-ctrl-bottom-right { bottom: auto; top: 0; right: auto; left: 0; display: none; }
