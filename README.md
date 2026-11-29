@@ -200,7 +200,7 @@ Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi pose
 - **Voile** (`houle: 'fleches'`) : le vent sur la mer et, en chevrons bleus, la houle dans le sens où elle va, avec sa hauteur (Open-Meteo Marine, 5 × 5 points).
 - **Plongée à Antibes** (`houle: 'titre'`) : la houle et la température de l'eau au centre de la vue.
 
-Ce que le direct a à dire en texte (0 °C, houle, eau) va au sous-titre ; en « carte seule », où le titre est rangé, une pastille discrète en bas à gauche le reprend.
+Ce que le direct a à dire en texte (0 °C, houle, eau) va au sous-titre, visible quand les boutons sont affichés ; en « carte seule », rien ne s'ajoute à l'écran (sur la Tarentaise, l'altitude reste écrite le long de la courbe du 0 °C).
 ### Stations et cols (Tarentaise)
 Le thème « Stations et cols » (famille Neige) pose six domaines (Les Arcs, La Rosière, Sainte-Foy, Tignes, Val d'Isère, La Plagne) avec l'épaisseur de neige que le bulletin d'avalanche de Haute-Tarentaise donne à l'altitude du village et vers le haut. Au-dessus de la dernière altitude du bulletin (souvent 2 500 m), la carte le dit au lieu d'extrapoler. C'est une estimation à l'échelle du massif, pas un relevé de station : les relevés de SkiRadar sont vides ou anciens pour la vallée, et Météo-France ne publie plus ses mesures nivologiques en fichiers ouverts. Chaque station renvoie à son site et à sa fiche skiradar.fr, d'où viennent les altitudes. Les cols fermés l'hiver (Petit-Saint-Bernard, Cormet de Roselend, Iseran ; positions et altitudes IGN) portent la date de réouverture annoncée par le Département au printemps 2026 et un lien vers savoie-route.fr, qui ne publie pas de flux.
 
