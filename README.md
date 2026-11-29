@@ -142,3 +142,7 @@ Sur la carte de la baie, la commune de Saint-Brieuc a ses bâtiments reconstruit
 
 Dans les bulles (et, sans thème actif, d'un toucher sur la carte) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m, sa date et un lien vers sa visionneuse ; et un lien Google Street View, sans clé d'API (Google ouvre la vue de rue la plus proche s'il en a une). Désactivé sur les cartes de la mer (`rue: false`).
 
+### Balises de la carte Voile : le Shom
+
+`python3 relais/balises_shom.py` écrit `voile/balises.json` d'après la base « Balisage » du Shom (WFS, Licence Ouverte) : bouées et balises latérales, cardinales, de danger isolé, d'eaux saines et spéciales, chacune avec son feu (rythme, couleur, période, portée), et les feux seuls (phares, jetées). Côte méditerranéenne française, Corse comprise. Le fichier remplace la lecture d'OpenStreetMap, dont le service saturait et laissait la carte sans balises ; OSM reste interrogé hors des côtes françaises ou si le fichier manque. Le Shom n'y donne ni roches ni épaves. `relais/balises.py` (OSM) reste là pour mémoire.
+
