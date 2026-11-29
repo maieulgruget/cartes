@@ -1181,7 +1181,11 @@
     map.on('sourcedata', () => { if (masque) appliquerMasque(); });
     let avale = 0;   // un appui long ne compte pas comme un toucher de la carte
     // Sans thème qui prenne le toucher, un toucher ouvre une petite bulle (« Voir la rue ici ») ; un second la referme.
-    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (bulleCarte) app.sansBulle(); else bullePoint(e.lngLat); });
+    /* Ce qui reste dessiné d'un thème fermé (les refuges gardés, par exemple) peut répondre au toucher avant le thème
+       ouvert : app.surToucher(f), où f(ll) rend true s'il a répondu. */
+    const avantToucher = [];
+    app.surToucher = f => avantToucher.push(f);
+    map.on('click', e => { if (Date.now() < avale) return; if (avantToucher.some(f => { try { return f(e.lngLat); } catch (x) { return false; } })) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (bulleCarte) app.sansBulle(); else bullePoint(e.lngLat); });
 
     /* Bulle d'un point touché sans thème ouvert. Elle dit ce que le fond affiché laisse attendre, sans plus :
          toujours    le lieu (le lieu-dit ou le sommet le plus proche, sinon l'adresse, sinon la commune) et l'altitude ;
