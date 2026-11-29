@@ -41,6 +41,7 @@
   const F = 'Europe/Paris', avaitVue = location.hash.length > 1;   // une adresse qui porte déjà une vue la garde
   const app = await Socle.creer({
     id: 'corse', racine: '../', titre: 'Mes randos', sousTitre: 'Corse et France',
+    chercher: 'Chercher un sommet, un col, un village, un refuge',   // ce que la recherche invite à trouver sur cette carte
     centre: [9.2300, 41.9400], zoom: 9.4, pitch: 50, bearing: -20, pitch3d: 60,
     recherche: { centre: [2.5, 46.5], rayonKm: 1100 },
     signets: [

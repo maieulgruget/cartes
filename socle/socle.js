@@ -494,6 +494,8 @@
        de calques de surfaces et de lignes sont éteints, pour ne garder que ses noms. Ils sont rallumés sur le fond gris.
        C'est le premier poste d'économie : le téléphone ne prépare plus un dessin que personne ne voit. */
     const fondInitial = cfg.fond || 'plan';
+    // Ce qu'on cherche dépend de la carte : un sommet en montagne, une plage ou une pointe sur la côte (cfg.chercher).
+    const invite = cfg.chercher || 'Chercher un lieu, une adresse';
     const dessinGris = style.layers.filter(l => l.type !== 'symbol' && l.type !== 'background' && !(l.layout && l.layout.visibility === 'none')).map(l => l.id);
     if (fondInitial !== 'gris') for (const l of style.layers) if (dessinGris.includes(l.id)) l.layout = Object.assign({}, l.layout, { visibility: 'none' });
     let grisAllume = fondInitial === 'gris';
@@ -1361,7 +1363,7 @@
     }
     /* Sur ordinateur, la recherche reste sous la main : une barre en haut de la carte, qui propose au fil de la frappe.
        Sur téléphone elle reste dans le menu, pour laisser l'écran à la carte. */
-    const barreRech = el('div', { class: 'rechbureau' }, `<div class="rech"><input type="text" class="q" placeholder="Chercher un sommet, un col, un hameau, une adresse" enterkeyhint="search" aria-label="Chercher un lieu">${PICTO.loupe}</div><ul class="res" hidden></ul>`);
+    const barreRech = el('div', { class: 'rechbureau' }, `<div class="rech"><input type="text" class="q" placeholder="${propre(invite)}" enterkeyhint="search" aria-label="Chercher un lieu">${PICTO.loupe}</div><ul class="res" hidden></ul>`);
     document.body.append(barreRech);
     {
       const champ = barreRech.querySelector('.q'), res = barreRech.querySelector('.res'); let t = null;
@@ -1377,7 +1379,7 @@
       /* Le menu, du plus utile au plus rare : chercher un lieu ; ses propres vues (des géosignets : un cadrage, son fond
          de carte, un nom), que l'on garde et que l'on retrouve ; les vues proposées par la carte, repliées ; deux réglages ;
          comprendre la carte (méthode et sources) ; les autres cartes. */
-      menu.innerHTML = `<div><h3>Chercher un sommet, un col, un hameau, une adresse</h3><div class="rech"><input type="text" class="q" placeholder="Nom du lieu" enterkeyhint="search"><button class="go" aria-label="Chercher">${PICTO.loupe}</button></div><ul class="res"></ul>
+      menu.innerHTML = `<div><h3>${propre(invite)}</h3><div class="rech"><input type="text" class="q" placeholder="Nom du lieu" enterkeyhint="search"><button class="go" aria-label="Chercher">${PICTO.loupe}</button></div><ul class="res"></ul>
         <h3>Mes vues</h3><ul class="lieux miennes"></ul>
         <div class="rech"><input type="text" class="nomvue" placeholder="Nom de la vue affichée" maxlength="40" enterkeyhint="done"><button class="garder">Garder</button></div>
         ${cfg.signets.length ? '<details class="pli"><summary>Vues proposées par la carte</summary><ul class="lieux proposees"></ul></details>' : ''}

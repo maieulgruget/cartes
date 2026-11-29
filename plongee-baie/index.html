@@ -29,6 +29,7 @@
   // Même carte que « Sous la surface » (Antibes), dans une mer à marée : le niveau de la mer est celui de l'instant.
   const app = await Socle.creer({
     id: 'plongee-baie', racine: '../', titre: 'Sous la baie', sousTitre: 'Baie de Saint-Brieuc, de Binic à Erquy',
+    chercher: 'Chercher une pointe, un rocher, une plage, un port',   // ce que la recherche invite à trouver sur cette carte
     centre: [-2.6500, 48.6200], zoom: 10.7, pitch: 0, bearing: 0, pitch3d: 38,
     limites: [[-3.10, 48.36], [-2.15, 48.86]],
     rue: false,   // carte de la mer : pas de « Voir la rue ici » dans les bulles

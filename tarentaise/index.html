@@ -32,6 +32,7 @@
   const ROSE = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
   const app = await Socle.creer({
     id: 'tarentaise', racine: '../', titre: 'Versant du soleil', sousTitre: 'Les Chapelles',
+    chercher: 'Chercher un sommet, un col, un hameau, une adresse',   // ce que la recherche invite à trouver sur cette carte
     centre: [6.7250, 45.6020], zoom: 12.4, pitch: 55, bearing: -25, pitch3d: 60,
     recherche: { centre: [6.7368, 45.5923], rayonKm: 60 },
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
