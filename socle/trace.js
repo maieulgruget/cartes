@@ -39,10 +39,15 @@
     let courant = null;      // nom du tracé enregistré que l'on a sous les yeux, tant qu'on ne l'a pas modifié
     const rangerGardes = () => { try { localStorage.setItem(cleGardes, JSON.stringify(gardes)); } catch (e) { } };
     const chemin = () => { const l = []; brins.forEach((b, i) => { for (let k = i ? 1 : 0; k < b.length; k++) l.push(b[k]); }); return l; };
+    /* À vélo (opts.reseau = 'velo') : l'IGN n'a pas de calcul propre au vélo. On prend son calcul piéton sur la BD TOPO, en
+       interdisant les sentiers et les escaliers et en évitant les grands axes (importance 1 et 2) : le tracé suit les
+       routes, les chemins, les voies vertes et les pistes cyclables. */
+    const VELO = [{ constraintType: 'banned', key: 'nature', operator: '=', value: 'sentier' }, { constraintType: 'banned', key: 'nature', operator: '=', value: 'escalier' },
+      { constraintType: 'avoid', key: 'importance', operator: '<=', value: 2 }].map(c => JSON.stringify(c)).join('|');
     async function brin(a, b) {
       if (!surSentiers) return [a, b];
       try {
-        const r = await fetch(`${S.GEOPF}/navigation/itineraire?resource=bdtopo-osrm&profile=pedestrian&optimization=shortest&start=${a[0]},${a[1]}&end=${b[0]},${b[1]}&geometryFormat=geojson&getSteps=false`);
+        const r = await fetch(`${S.GEOPF}/navigation/itineraire?${opts.reseau === 'velo' ? 'resource=bdtopo-pgr&constraints=' + encodeURIComponent(VELO) : 'resource=bdtopo-osrm'}&profile=pedestrian&optimization=shortest&start=${a[0]},${a[1]}&end=${b[0]},${b[1]}&geometryFormat=geojson&getSteps=false`);
         const g = r.ok ? (await r.json()).geometry : null, c = g && g.coordinates;
         if (!c || c.length < 2) return [a, b];
         // Le calcul part du chemin le plus proche : on raccorde aux points posés. Un détour démesuré (pas de sentier ici) : ligne droite.
@@ -248,7 +253,7 @@
         const c = app.repondre(q.libelle, `<p class="etat"></p><div class="profil"></div><div class="bilan"></div>
           <div class="puces horaire" style="margin-top:8px"><button class="hmoins" aria-label="Partir un quart d'heure plus tôt">− 15 min</button><button class="hdep" title="Toucher pour partir maintenant">Départ ${heure(depart)}</button><button class="hplus" aria-label="Partir un quart d'heure plus tard">+ 15 min</button></div>
           <div class="puces gardes" style="margin-top:8px"></div>
-          <div class="puces" style="margin-top:8px">${opts.sentiers ? `<button class="sent" aria-pressed="${surSentiers}">Suivre les sentiers</button>` : ''}<button class="undo">Retirer le dernier point</button><button class="raz">Effacer le tracé</button><button class="garde" aria-pressed="${gardeTrace}" title="Le tracé reste dessiné quand on passe à un autre thème">Garder sur la carte</button><button class="enr" title="Ranger ce tracé sous un nom, sur cet appareil, pour le ressortir plus tard">Enregistrer</button><button class="sup" hidden>Retirer de la liste</button><button class="gpx">GPX</button><button class="imp">Fiche à imprimer</button></div>`);
+          <div class="puces" style="margin-top:8px">${opts.sentiers ? `<button class="sent" aria-pressed="${surSentiers}">${opts.reseau === 'velo' ? 'Suivre routes et pistes' : 'Suivre les sentiers'}</button>` : ''}<button class="undo">Retirer le dernier point</button><button class="raz">Effacer le tracé</button><button class="garde" aria-pressed="${gardeTrace}" title="Le tracé reste dessiné quand on passe à un autre thème">Garder sur la carte</button><button class="enr" title="Ranger ce tracé sous un nom, sur cet appareil, pour le ressortir plus tard">Enregistrer</button><button class="sup" hidden>Retirer de la liste</button><button class="gpx">GPX</button><button class="imp">Fiche à imprimer</button></div>`);
         q._c = c;
         if (opts.sentiers) c.querySelector('.sent').onclick = e => { surSentiers = !surSentiers; e.currentTarget.setAttribute('aria-pressed', surSentiers); garder(); };
         c.querySelector('.undo').onclick = () => { pts.pop(); brins.length = Math.max(0, pts.length - 1); courant = null; garder(); calculer(app, c); majGardes(); };
