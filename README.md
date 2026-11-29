@@ -144,7 +144,7 @@ Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont
 
 ### « Voir la rue ici »
 
-Seulement d'un toucher sur la carte quand aucun thème n'est ouvert (les bulles des thèmes n'ont plus le bouton) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m, sa date et un lien vers sa visionneuse ; et un lien Google Street View, sans clé d'API (Google ouvre la vue de rue la plus proche s'il en a une). Désactivé sur les cartes de la mer (`rue: false`).
+Seulement d'un toucher sur la carte quand aucun thème n'est ouvert (les bulles des thèmes n'ont plus le bouton) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m et sa date ; la photo s'ouvre dans une fenêtre posée sur la carte (la visionneuse Panoramax intégrée, avec un lien pour l'ouvrir à part) ; et un lien Google Street View, sans clé d'API (Google ouvre la vue de rue la plus proche s'il en a une). Désactivé sur les cartes de la mer (`rue: false`).
 
 ### Balises de la carte Voile : le Shom
 
