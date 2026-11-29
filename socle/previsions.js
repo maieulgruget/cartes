@@ -3,7 +3,8 @@
    Repris du thème « Prévisions » de la carte Tarentaise, pour servir aussi aux cartes de la côte.
 
    app.question(Socle.previsions.theme({ fuseau, point: [lon, lat] | null, gel: true|false, aide, note }))
-   point : où s'ouvre le thème (rien : le centre de la carte) ; gel : l'altitude du 0 °C dans la bande horaire (montagne). */
+   point : où s'ouvre le thème (rien : le centre de la carte) ; gel : l'altitude du 0 °C dans la bande horaire (montagne) ;
+   creneaux : chaque jour en cinq créneaux de trois heures plutôt qu'en une case (temps changeant de la côte). */
 (function () {
   'use strict';
   const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
@@ -24,7 +25,7 @@
       return j && j.daily ? { d: j.daily, h: j.hourly || null, c: j.current || null, alt, nom } : null;
     }
     const q = {
-      plein: () => ({ bloc: ['.jours', '.detail'] }),
+      plein: () => ({ bloc: ['.jours', '.creneaux', '.detail'] }),
       theme: opts.theme || 'Prévisions', libelle: opts.libelle || 'Quel temps ici ?',
       aide: opts.aide || AIDE + (gel ? ' La bande horaire donne aussi l\'altitude du 0 °C. La neige annoncée est un cumul, sur la journée ou sur l\'heure.' : ''),
       async montrer(app, lon, lat) {
@@ -38,12 +39,27 @@
         const d = p.d, N = Math.min(3, d.time.length), nomJour = i => i === 0 ? 'auj.' : JOURS[new Date(d.time[i] + 'T12:00').getDay()] + ' ' + d.time[i].slice(8);
         const eau = (neige, pluie) => neige > 0.1 ? '<span class="fort">' + (neige < 1 ? neige.toFixed(1).replace('.', ',') : Math.round(neige)) + ' cm</span>' : pluie > 0.1 ? (pluie < 1 ? pluie.toFixed(1).replace('.', ',') : Math.round(pluie)) + ' mm' : '–';
         const jour = i => `<div><b>${nomJour(i)}</b><span class="picto">${PICTO(d.weather_code[i])}</span>${Math.round(d.temperature_2m_min[i])}° / ${Math.round(d.temperature_2m_max[i])}°<br>${eau(d.snowfall_sum[i], d.precipitation_sum[i])}<br>${ROSE[Math.round(d.wind_direction_10m_dominant[i] / 45) % 8]} ${Math.round(d.wind_gusts_10m_max[i])} km/h</div>`;
+        /* Créneaux (opts.creneaux) : là où le temps change dans la journée (la Bretagne), un cumul du jour ne dit pas grand-chose.
+           Chaque jour devient une ligne de cinq créneaux de trois heures, de 6 h à 21 h : le temps le plus marqué du créneau,
+           la température moyenne, la pluie cumulée, les rafales. Les créneaux passés d'aujourd'hui restent vides. */
+        const hh0 = p.h, maint = new Date().toLocaleString('sv-SE', { timeZone: fuseau }).slice(0, 13).replace(' ', 'T');
+        const CRENEAUX = [6, 9, 12, 15, 18];
+        const creneau = (i, h0) => {
+          const ks = hh0 ? hh0.time.map((t, k) => t.startsWith(d.time[i]) && +t.slice(11, 13) >= h0 && +t.slice(11, 13) < h0 + 3 ? k : -1).filter(k => k >= 0) : [];
+          if (!ks.length || (i === 0 && hh0.time[ks[ks.length - 1]].slice(0, 13) < maint)) return '<div style="opacity:0.3">·</div>';
+          const pl = ks.reduce((a, k) => a + (hh0.precipitation[k] || 0), 0), ne = ks.reduce((a, k) => a + (hh0.snowfall[k] || 0), 0), code = Math.max(...ks.map(k => hh0.weather_code[k]));
+          const tm = ks.reduce((a, k) => a + hh0.temperature_2m[k], 0) / ks.length, raf = Math.max(...ks.map(k => hh0.wind_gusts_10m[k]));
+          return `<div><span style="font-size:16px;line-height:1.2">${PICTO(code)}</span><br>${Math.round(tm)}°<br><span style="${pl >= 0.5 || ne > 0.1 ? 'color:#8fd0ff;font-weight:600' : 'opacity:0.6'}">${eau(ne, pl)}</span><br><small style="opacity:0.75">${Math.round(raf)}</small></div>`;
+        };
+        const lignes = opts.creneaux ? `<div class="creneaux" style="display:grid;grid-template-columns:44px repeat(5,1fr);gap:3px;font-size:11.5px;text-align:center;margin:6px 0">
+            <span></span>${CRENEAUX.map(h => `<span style="color:var(--muted);font-size:10.5px">${h}–${h + 3} h</span>`).join('')}
+            ${d.time.slice(0, N).map((t, i) => `<div class="jr" style="align-self:center;text-align:left;font-size:12px"><b style="color:var(--gold)">${nomJour(i)}</b><br><small style="opacity:0.75">${Math.round(d.temperature_2m_min[i])}/${Math.round(d.temperature_2m_max[i])}°</small></div>${CRENEAUX.map(h => creneau(i, h)).join('')}`).join('')}</div>` : '';
         const c = app.repondre(q.libelle, `<p class="etat"><span class="fort">${app.propre(p.nom || 'Point touché')}</span>${p.alt != null && isFinite(p.alt) && p.alt > 1 ? ', ' + Math.round(p.alt) + ' m' : ''}</p>
-          <div class="jours" style="grid-template-columns:repeat(${N},1fr)">${d.time.slice(0, N).map((t, i) => jour(i)).join('')}</div><div class="heures"></div>
-          <p class="petit">Dans chaque case : température, pluie (mm)${gel ? ' ou neige (cm)' : ''}, direction du vent et rafales (km/h)${gel ? ' ; dans la bande horaire, l\'altitude du 0 °C en plus' : ''}. Touche un jour pour ses heures, ou un autre endroit de la carte.${opts.note ? ' ' + opts.note : ''}</p>`);
+          ${opts.creneaux ? lignes : `<div class="jours" style="grid-template-columns:repeat(${N},1fr)">${d.time.slice(0, N).map((t, i) => jour(i)).join('')}</div>`}<div class="heures"></div>
+          <p class="petit">${opts.creneaux ? 'Par créneau de trois heures : le temps, la température, la pluie (mm) et les rafales (km/h). Touche un jour pour ses heures une à une, ou un autre endroit de la carte.' : `Dans chaque case : température, pluie (mm)${gel ? ' ou neige (cm)' : ''}, direction du vent et rafales (km/h)${gel ? ' ; dans la bande horaire, l\'altitude du 0 °C en plus' : ''}. Touche un jour pour ses heures, ou un autre endroit de la carte.`}${opts.note ? ' ' + opts.note : ''}</p>`);
         // Bulle au point touché : le temps qu'il fait maintenant, en trois valeurs.
         if (p.c) app.bulle({ lng: lon, lat }, `<span style="font-size:17px">${PICTO(p.c.weather_code)}</span> <span class="fort">${Math.round(p.c.temperature_2m)} °C</span> · vent ${ROSE[Math.round(p.c.wind_direction_10m / 45) % 8]} ${Math.round(p.c.wind_speed_10m)} km/h<small>maintenant, ${TEMPS(p.c.weather_code)} · rafales ${Math.round(p.c.wind_gusts_10m)} km/h</small>`);
-        const hh = p.h, cases = [...c.querySelectorAll('.jours > div')], bande = c.querySelector('.heures'), maintenant = new Date().toLocaleString('sv-SE', { timeZone: fuseau }).slice(0, 13).replace(' ', 'T');
+        const hh = p.h, cases = [...c.querySelectorAll(opts.creneaux ? '.creneaux .jr' : '.jours > div')], bande = c.querySelector('.heures'), maintenant = new Date().toLocaleString('sv-SE', { timeZone: fuseau }).slice(0, 13).replace(' ', 'T');
         const deplier = i => {
           cases.forEach((x, n) => x.setAttribute('aria-pressed', String(n === i)));
           if (!hh) { bande.innerHTML = ''; return; }
