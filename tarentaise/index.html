@@ -98,7 +98,7 @@
           n++; if (masques.has(p < 35 ? 'a' : p < 40 ? 'b' : p < 45 ? 'c' : 'd')) return null;
           return p < 35 ? [244, 211, 94, 200] : p < 40 ? [238, 150, 75, 210] : p < 45 ? [230, 57, 70, 215] : [157, 78, 221, 220];
         });
-        app.poser('pentes', g, url);
+        app.poser('pentes-aval', g, url);   // pas « pentes » : c'est déjà le nom du fond « Pentes » de l'IGN
         const ha = n * g.pas * g.pas / 1e4;
         c.querySelector('.etat').innerHTML = g.pas > 25 ? '<span class="fort">Zoome sur le secteur visé</span> : vues de loin, les pentes sont sous-estimées.' : 'Touche la carte pour connaître la pente et l\'orientation d\'un point.';
       };
@@ -125,7 +125,7 @@
       document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, pente de <span class="fort">${Math.round(p)}°</span> tournée vers le <span class="fort">${ROSE[Math.round(e / 45) % 8]}</span>.`;
       app.bulle(ll, `Pente de <span class="fort">${Math.round(p)}°</span> vers le ${ROSE[Math.round(e / 45) % 8]}<small>${Math.round(g.z[k])} m</small>`);
     },
-    fermer(app) { app.retirer('pentes'); }
+    fermer(app) { app.retirer('pentes-aval'); }
   };
 
   // ---------- 2. Prévisions : au village et en altitude ----------
