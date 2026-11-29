@@ -56,7 +56,7 @@
   famille('Lumière', Socle.lumiere.lumiere({ fuseau: F, theme: 'Ombres', note: 'Sous les tropiques, le soleil passe au nord une grande partie de l\'année, et presque à la verticale en été austral.' }));
   famille('Lumière', Socle.lumiere.rasante({ fuseau: F, noteRasante: 'Dans les cirques, le soleil bas du matin n\'atteint que les hauts de rempart tournés vers l\'est.' }));
   famille('Lumière', Socle.lumiere.anneau({ fuseau: F }));
-  app.question(Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));
+  famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
   famille('Drone', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Caméra' }));
   famille('Drone', Socle.drone.vol({ fuseau: F }));
   famille('Drone', Socle.arbres.cimes());

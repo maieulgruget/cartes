@@ -221,10 +221,10 @@
   famille('Lumière', Socle.lumiere.lumiere({ fuseau: F, theme: 'Ombres' }));
   famille('Lumière', Socle.lumiere.rasante({ fuseau: F }));
   famille('Lumière', Socle.lumiere.anneau({ fuseau: F }));
-  app.question(Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));
-  app.question(Socle.refuges.theme());
+  famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
   app.question(Socle.trace({ cle: 'corse', nom: 'Itinéraire en Corse', theme: 'Préparer', libelle: 'Par où passer la prochaine fois ?', sentiers: true, seuilPente: false,
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
+  app.question(Socle.refuges.theme());   // après le tracé : où dormir sur l'itinéraire
 
   if (randos.length) { app.choisir(qRandos); if (!avaitVue) cadrer(randos[etat.choisie]); }
 })();
