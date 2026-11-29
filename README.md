@@ -129,6 +129,14 @@ Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : 
 - **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
+### Maison de la Baie – Hillion (`maison-baie/`)
+
+Une carte pour la Maison de la Baie et ses visiteurs, autour de la réserve naturelle de la baie de Saint-Brieuc. Elle reprend la mer et la vie de la baie de `baie/` (marée, estran, passage, coquillages, algues vertes, oiseaux) et ajoute une famille « La réserve » en tête :
+
+- **Réserve** : la réserve naturelle nationale, les sites Natura 2000 « Baie de Saint-Brieuc – Est » (Oiseaux et Habitats) et les terrains du Conservatoire du littoral (BD TOPO de l'IGN), avec les règles du décret 98-324. La zone de protection renforcée n'est publiée nulle part en géométrie : la bulle la décrit, sans la tracer.
+- **Calme** : les reposoirs et zones d'alimentation des oiseaux nicheurs et hivernants, d'après les enjeux du GEOCA pour l'OFB (2024). Une règle des mois choisit le jour ; la carte montre les zones sensibles ce jour-là, colorées par usage, avec le niveau d'enjeu, les espèces et la recommandation dans la bulle.
+- **Données fournies** : `python3 relais/maison_baie.py` écrit `maison-baie/reserve.geojson` et `maison-baie/quietude.geojson` (Licence Ouverte). Les bouchots, les algues et les bâtiments 3D sont lus dans `baie/`.
+
 ### Bâtiments en LoD2 (`socle/lod2.js`, `relais/lod2.py`)
 
 Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont leurs bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) : 49 dalles d'1 km, 32 500 bâtiments.
