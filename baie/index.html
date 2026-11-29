@@ -1057,14 +1057,17 @@
   }
   const qVelo = Socle.trace({
     cle: 'baie-velo', nom: 'Balade à vélo', theme: 'Vélo', libelle: 'Où rouler ?', sentiers: true, seuilPente: false, allure: { plat: 13, montee: 400, descente: 2000 },
-    aide: 'Balade tracée au doigt : entre deux points, la carte suit les routes, les voies vertes et les chemins de la BD TOPO, par le calcul d\'itinéraire piéton de l\'IGN. Il n\'existe pas de calcul propre au vélo dans les données de l\'IGN : le tracé peut emprunter un sentier ou des marches, à vérifier sur la carte. La durée est celle d\'une balade tranquille, 13 km/h sur le plat, plus lente en côte, pauses non comptées. Les côtes sont mesurées par morceaux de cent mètres sur le relief de l\'IGN. Le vent est celui de l\'heure en cours au point de départ (modèle Open-Meteo), comparé au cap de chaque morceau du trajet ; il ne tient pas compte des haies et des vallées, qui abritent. En vert, les itinéraires cyclables balisés que connaît la BD TOPO : la Vélomaritime, la voie 8 vers Lorient et le Hentig Glas.',
-    intro: 'Touche la carte pour poser le départ (la maison, par exemple), puis chaque étape, et reviens au départ pour une boucle. En vert : les itinéraires cyclables balisés.',
+    aide: 'Balade tracée au doigt : entre deux points, la carte suit les routes, les voies vertes et les chemins de la BD TOPO, par le calcul d\'itinéraire piéton de l\'IGN. Il n\'existe pas de calcul propre au vélo dans les données de l\'IGN : le tracé peut emprunter un sentier ou des marches, à vérifier sur la carte. La durée est celle d\'une balade tranquille, 13 km/h sur le plat, plus lente en côte, pauses non comptées. Les côtes sont mesurées par morceaux de cent mètres sur le relief de l\'IGN. Le vent est celui de l\'heure en cours au point de départ (modèle Open-Meteo), comparé au cap de chaque morceau du trajet ; il ne tient pas compte des haies et des vallées, qui abritent. En vert, les itinéraires cyclables balisés que connaît la BD TOPO : la Vélomaritime, la voie 8 vers Lorient et le Hentig Glas. En vert clair, les aménagements locaux de la BD TOPO : pistes cyclables et voies vertes en trait plein, bandes cyclables en tirets ; la BD TOPO ne les connaît pas tous.',
+    intro: 'Touche la carte pour poser le départ (la maison, par exemple), puis chaque étape, et reviens au départ pour une boucle. En vert : les itinéraires cyclables balisés ; en vert clair, les pistes (trait plein) et bandes cyclables (tirets).',
     pied: 'Tracé calculé sur les routes et chemins de la BD TOPO (calcul piéton de l\'IGN).', analyse: analyseVelo
   });
   {
     const ouvrir = qVelo.ouvrir, fermer = qVelo.fermer;
     qVelo.ouvrir = async app => {
       if (!map.getSource('velo')) {
+        // Aménagements locaux d'abord (dessous) : pistes et voies vertes en trait plein, bandes cyclables en tirets.
+        map.addSource('velo-local', { type: 'geojson', data: 'velo-local.geojson' });
+        map.addLayer({ id: 'velo-local', type: 'line', source: 'velo-local', minzoom: 10, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#9be3b4', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 15, 3], 'line-opacity': 0.9, 'line-dasharray': ['match', ['get', 'k'], 'bande', ['literal', [2, 1.5]], ['literal', [1, 0]]] } });
         map.addSource('velo', { type: 'geojson', data: veloRoutes });
         map.addLayer({ id: 'velo-bord', type: 'line', source: 'velo', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#0e1622', 'line-width': 6, 'line-opacity': 0.55 } });
         map.addLayer({ id: 'velo', type: 'line', source: 'velo', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#5fd18a', 'line-width': 3.2 } });
@@ -1072,7 +1075,7 @@
       }
       return ouvrir.call(qVelo, app);
     };
-    qVelo.fermer = app => { app.retirer('velo-nom', 'velo', 'velo-bord'); return fermer.call(qVelo, app); };
+    qVelo.fermer = app => { app.retirer('velo-nom', 'velo', 'velo-bord', 'velo-local'); return fermer.call(qVelo, app); };
   }
 
   app.question(qVelo);
