@@ -1,0 +1,15 @@
+{
+  "nom": "Association Plongée Antibes",
+  "depart": {
+    "nom": "port de la Salis",
+    "c": [
+      7.13185,
+      43.57035
+    ]
+  },
+  "vitesse": 12,
+  "secours": {
+    "lignes": []
+  },
+  "sites": []
+}

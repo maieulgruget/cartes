@@ -137,6 +137,22 @@ Une carte pour la Maison de la Baie et ses visiteurs, autour de la réserve natu
 - **Calme** : les reposoirs et zones d'alimentation des oiseaux nicheurs et hivernants, d'après les enjeux du GEOCA pour l'OFB (2024). Une règle des mois choisit le jour ; la carte montre les zones sensibles ce jour-là, colorées par usage, avec le niveau d'enjeu, les espèces et la recommandation dans la bulle.
 - **Données fournies** : `python3 relais/maison_baie.py` écrit `maison-baie/reserve.geojson` et `maison-baie/quietude.geojson` (Licence Ouverte). Les bouchots, les algues et les bâtiments 3D sont lus dans `baie/`.
 
+### Carte d'un club de plongée (`plongee-apa/`, option `club` de `socle/plongee.js`)
+
+La carte de l'Association Plongée Antibes reprend les fonds de `plongee/` (aucune donnée en double) et s'ouvre sur le cap d'Antibes, autour du port de la Salis d'où part le club. Le module de plongée reçoit `club` (lu dans `plongee-apa/club.json`) :
+
+```json
+{ "nom": "…", "depart": { "nom": "port de la Salis", "c": [7.13185, 43.57035] }, "vitesse": 12,
+  "secours": { "lignes": ["…"] },
+  "sites": [{ "nom": "…", "c": [lon, lat], "prof": [haut, bas], "niveau": "niveau 1", "note": "…" }] }
+```
+
+- **Sortie** (« Où plonger à cette heure ? ») : pour l'heure choisie sur la règle (84 h), les sites sont classés — ceux que la limite de profondeur du groupe permet, puis les plus abrités (même calcul d'abri que « Conditions »), puis les sites du club, puis les plus proches. Chaque site porte sa distance par l'eau depuis le départ, le temps de route à la vitesse choisie et sa tranche d'eau. Toucher un site trace la route et ouvre sa fiche.
+- **Route en mer** : plus court chemin sur le masque terre-mer de `fonds.json` (mailles de 60 m, huit voisines), puis tendu entre mailles qui se voient. Un ordre de grandeur pour choisir, pas une route de navigation.
+- **Sites** : aux épaves du Shom et aux secs s'ajoutent les **tombants** du relevé (présents dans `fonds.json`, jusque-là inutilisés) et les sites du club (pavillon de plongée). Secs et tombants sans nom sont situés par le repère nommé le plus proche (`plongee/reperes.json`, écrit par `python3 relais/plongee_reperes.py` d'après la BD TOPO). Chaque fiche donne la position en degrés et minutes décimales.
+- **Secours** : CROSS (VHF 16, 196), 15, 112 en liens d'appel ; position du téléphone en degrés et minutes décimales, à copier ; lignes propres au club (`secours.lignes`).
+- **Saisir les sites du club** : dans « Sites », toucher la mer, « Ajouter un site ici », puis « Partager mes sites » : le lien porte la liste, à recopier dans `club.json`. Tant que le fichier est vide, la carte classe ce qu'elle sait seule (épaves, secs, tombants).
+
 ### Bâtiments en LoD2 (`socle/lod2.js`, `relais/lod2.py`)
 
 Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont leurs bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) : 49 dalles d'1 km, 32 500 bâtiments.
