@@ -801,6 +801,21 @@
     famille('Vie de la baie', P.themes.poissons);
     famille('Vie de la baie', qCoq);
     famille('Vie de la baie', P.themes.natures);
+
+    /* Bulle d'un point touché sans thème : sur l'estran, la mer à cet endroit en ce moment, et l'heure où elle l'atteint
+       ou le découvre dans les treize heures qui viennent. Le relief est celui de l'estran (LiDAR, NGF), comme la mer
+       peinte par les thèmes. Hors de l'estran (au large, ou à terre au-dessus des plus hautes mers), rien. */
+    app.point = async ll => {
+      if (map.getZoom() < 10) return null;   // de plus loin, le relevé de l'estran serait trop grossier
+      const s = await maree(); if (!s) return null;
+      const g = await estran(), k = app.indice(g, ll.lng, ll.lat), z = k >= 0 ? g.z[k] : NaN;
+      if (!(z === z) || z > 7.5 || z < -7) return null;
+      const t = Date.now(), niv = niveau(s, t), sous = niv > z;
+      let bascule = null; for (let u = t + 3e5; u <= t + 13 * 36e5; u += 3e5) if ((niveau(s, u) > z) !== sous) { bascule = u; break; }
+      const eau = h => h < 1 ? Math.round(h * 100) + ' cm' : h.toFixed(1).replace('.', ',') + ' m';
+      return { altitude: `sol à ${m(z)} (niveau des cartes terrestres)`, ligne: sous ? `<b>sous ${eau(niv - z)} d'eau</b> en ce moment${bascule ? ` · à sec vers ${hhmm(bascule)}` : ''}`
+        : `<b>à sec</b> en ce moment${bascule ? ` · la mer y arrive vers ${hhmm(bascule)}` : ' · la mer n\'y monte pas dans les treize heures'}` };
+    };
   })();
 
   // ====================== Les champignons ======================

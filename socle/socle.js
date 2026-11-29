@@ -1181,7 +1181,58 @@
     map.on('sourcedata', () => { if (masque) appliquerMasque(); });
     let avale = 0;   // un appui long ne compte pas comme un toucher de la carte
     // Sans thème qui prenne le toucher, un toucher ouvre une petite bulle (« Voir la rue ici ») ; un second la referme.
-    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (cfg.rue !== false) { if (bulleCarte) app.sansBulle(); else app.bulle(e.lngLat, '<span class="fort">Ce point</span>', { rue: true }); } });
+    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (bulleCarte) app.sansBulle(); else bullePoint(e.lngLat); });
+
+    /* Bulle d'un point touché sans thème ouvert. Elle dit ce que le fond affiché laisse attendre, sans plus :
+         toujours    le lieu (le lieu-dit ou le sommet le plus proche, sinon l'adresse, sinon la commune) et l'altitude ;
+                     la pente et l'orientation du versant quand le terrain penche (5° et plus) ;
+         selon le fond  la carte ancienne : son époque ; « Pentes » : la pente mise en avant ;
+         selon la carte  ce que la carte sait du point (app.point(ll), ou cfg.point, rend une ligne : la mer sur l'estran) ;
+         « Voir la rue »  seulement s'il y a une rue (adresse à moins de 60 m) ou une photo Panoramax à moins de 60 m.
+       Altitude, pente et orientation : altimétrie de l'IGN (RGE ALTI), cinq points à 15 m les uns des autres. Le lieu :
+       géocodage inverse de l'IGN. Tout est lu à la demande, et ce qui ne répond pas est simplement omis. */
+    app.bullePoint = ll => bullePoint(ll);   // pour un thème qui n'a rien sous le doigt et veut rendre la bulle du fond
+    const BOUSSOLE = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+    let tourPoint = 0;
+    async function bullePoint(ll) {
+      const moi = ++tourPoint, th = app.active, geo = 'https://data.geopf.fr/geocodage/reverse?lon=' + ll.lng.toFixed(6) + '&lat=' + ll.lat.toFixed(6);
+      app.bulle(ll, '<span class="fort">Ce point</span><small>Lecture du lieu…</small>');
+      const d = 15 / 111320, dl = d / Math.cos(ll.lat * RAD), pts = [[0, 0], [dl, 0], [-dl, 0], [0, d], [0, -d]].map(([x, y]) => [ll.lng + x, ll.lat + y]);
+      const lire = u => fetch(u).then(r => r.ok ? r.json() : null).catch(() => null);
+      const [adr, poi, alt] = await Promise.all([lire(geo + '&index=address&limit=1'), lire(geo + '&index=poi&limit=3'),
+        lire(`https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${pts.map(p => p[0].toFixed(6)).join('|')}&lat=${pts.map(p => p[1].toFixed(6)).join('|')}&resource=ign_rge_alti_wld&zonly=true`)]);
+      if (moi !== tourPoint || app.active !== th) return;
+      const a = adr && adr.features && adr.features[0] && adr.features[0].properties;
+      // Un lieu-dit, un sommet, un col à moins de 300 m nomme mieux le point qu'une adresse ; une commune, en dernier recours.
+      const lieux = ((poi && poi.features) || []).map(f => f.properties).filter(p => p && p.toponym), proche = lieux.find(p => p.distance <= 300 && !(p.category || []).includes('commune'));
+      const commune = (a && a.distance <= 2000 && a.city) || (lieux[0] && [].concat(lieux[0].city)[0]) || '';
+      const titre = proche ? proche.toponym : a && a.distance <= 80 ? a.label : commune || 'Ce point';
+      const lignes = [];
+      if (proche && commune && proche.toponym !== commune) lignes.push(propre(commune));
+      const z = alt && alt.elevations, ok = v => typeof v === 'number' && v > -500;
+      if (z && ok(z[0]) && Math.abs(z[0]) > 0.05) {   // 0 tout rond : la mer, que le relevé ne couvre pas
+        let txt = `altitude ${Math.round(z[0]).toLocaleString('fr-FR')} m`;
+        if (z.slice(1).every(ok)) {
+          const gx = (z[1] - z[2]) / 30, gy = (z[3] - z[4]) / 30, pente = Math.atan(Math.hypot(gx, gy)) / RAD;
+          if (pente >= 5) txt += ` · pente ${Math.round(pente)}°, versant ${BOUSSOLE[Math.round(((Math.atan2(-gx, -gy) / RAD) + 360) % 360 / 45) % 8]}`;
+          if (fond === 'pentes') txt = txt.replace(/pente (\d+)°/, '<b>pente $1°</b>') + (pente >= 30 ? ' · au-dessus de 30° : terrain d\'avalanche' : '');
+        }
+        lignes.push(txt);
+      }
+      if (FONDS[fond] && FONDS[fond].ancien) lignes.push(propre(FONDS[fond].nom + ' : ' + FONDS[fond].note));
+      const pointCarte = app.point || cfg.point;
+      // La carte peut rendre une ligne, ou { ligne, altitude } : sur l'estran, l'altitude du relevé de la carte remplace celle du service.
+      if (pointCarte) { try { const l = await pointCarte(ll); if (moi !== tourPoint || app.active !== th) return; if (l && typeof l === 'object') { if (l.altitude != null) { const i = lignes.findIndex(x => x.startsWith('altitude')); if (i >= 0) lignes.splice(i, 1, l.altitude); else lignes.push(l.altitude); } if (l.ligne) lignes.push(l.ligne); } else if (l) lignes.push(l); } catch (e) { /* la carte ne sait rien de ce point */ } }
+      // « Voir la rue » : une rue à moins de 60 m, sinon une photo Panoramax à moins de 60 m.
+      let rue = cfg.rue !== false && !!(a && a.distance <= 60);
+      if (cfg.rue !== false && !rue) {
+        const dLat = 60 / 111200, dLon = dLat / Math.cos(ll.lat * RAD);
+        const p = await lire(`https://api.panoramax.xyz/api/search?bbox=${ll.lng - dLon},${ll.lat - dLat},${ll.lng + dLon},${ll.lat + dLat}&limit=1`);
+        if (moi !== tourPoint || app.active !== th) return;
+        rue = !!(p && p.features && p.features.length);
+      }
+      app.bulle(ll, `<span class="fort">${propre(titre)}</span>${lignes.map(l => `<small>${l}</small>`).join('')}`, { rue });
+    }
 
     /* « Voir la rue ici » : la photo de rue Panoramax (base ouverte, soutenue par l'IGN) la plus proche à moins de 100 m,
        avec sa date et un lien vers sa visionneuse ; et toujours un lien Google Street View, qui ouvre la vue de rue la plus
