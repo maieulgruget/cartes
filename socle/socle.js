@@ -6,6 +6,7 @@
    - Analyses : grille d'altitudes de la vue courante, pentes et expositions, soleil, ombres portées. */
 (function () {
   'use strict';
+  const SOCLE_ICI = document.currentScript ? document.currentScript.src : location.href;   // pour lire les fichiers du socle (vigilance.json)
   const GEOPF = 'https://data.geopf.fr';
   const MNT = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
   const MNS = 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
@@ -1185,8 +1186,15 @@
     /* « Voir la rue ici » : la photo de rue Panoramax (base ouverte, soutenue par l'IGN) la plus proche à moins de 100 m,
        avec sa date et un lien vers sa visionneuse ; et toujours un lien Google Street View, qui ouvre la vue de rue la plus
        proche s'il y en a une (Google ne dit pas, sans clé d'API, s'il en a une avant qu'on l'ouvre). */
+    /* Clés publiques du site (socle/cles.json) : écrites au déploiement depuis les secrets du dépôt (pages.yml), jamais
+       dans le dépôt. La clé Google est bornée à l'adresse du site et à la seule Maps Embed API : elle se lit dans la
+       page, c'est la restriction qui la protège. Sans le fichier (en local), Street View s'ouvre à part, chez Google. */
+    let cles = null;
+    const lireCles = async () => cles || (cles = await fetch(new URL('cles.json', SOCLE_ICI).href).then(r => r.ok ? r.json() : {}).catch(() => ({})));
     async function voirRue(ll, ou) {
-      const g = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`, lienG = `<a href="${g}" target="_blank" rel="noopener">Street View (Google)</a>`;
+      const g = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`, lienG = `<a href="${g}" target="_blank" rel="noopener" class="ouvrir-google">Street View (Google)</a>`;
+      // Avec la clé, Street View s'ouvre dans la même fenêtre que Panoramax, sur la vue la plus proche du point.
+      const cleG = (await lireCles()).googleMaps, brancherG = () => { if (!cleG) return; ou.querySelectorAll('.ouvrir-google').forEach(a => { a.onclick = e => { e.preventDefault(); e.stopPropagation(); fenetreRue(`https://www.google.com/maps/embed/v1/streetview?key=${encodeURIComponent(cleG)}&location=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}&fov=90&language=fr`, 'Street View (Google)', g); }; }); };
       ou.innerHTML = '<small>Recherche d\'une photo de rue…</small>';
       const dLat = 100 / 111200, dLon = dLat / Math.cos(ll.lat * RAD);
       let f = null;
@@ -1195,7 +1203,7 @@
         const l = (await r.json()).features || [];
         for (const x of l) { x._d = distKm(x.geometry.coordinates, [ll.lng, ll.lat]); if (!f || x._d < f._d) f = x; }
       } catch (err) { f = null; }
-      if (!f) { ou.innerHTML = `<small>Pas de photo Panoramax à moins de 100 m.</small>${lienG}`; return; }
+      if (!f) { ou.innerHTML = `<small>Pas de photo Panoramax à moins de 100 m.</small>${lienG}`; brancherG(); return; }
       const [lo, la] = f.geometry.coordinates, quand = f.properties.datetime ? new Date(f.properties.datetime).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
       const vue = `https://api.panoramax.xyz/?focus=pic&map=19/${la.toFixed(6)}/${lo.toFixed(6)}&pic=${f.id}`;
       ou.innerHTML = `<a href="${vue}" target="_blank" rel="noopener" class="ouvrir-pano"><img src="${f.assets.thumb.href}" alt="Photo de rue" style="display:block;width:100%;border-radius:6px;margin:4px 0"></a>`
@@ -1203,9 +1211,10 @@
       // La photo s'ouvre dans une fenêtre posée sur la carte (la visionneuse de Panoramax, qui accepte d'être intégrée) :
       // on se promène dans la rue sans quitter la carte.
       ou.querySelectorAll('.ouvrir-pano').forEach(a => { a.onclick = e => { e.preventDefault(); e.stopPropagation(); fenetreRue(vue, 'Panoramax' + (quand ? ', ' + quand : '')); }; });
+      brancherG();
     }
-    function fenetreRue(url, titre) {
-      const fond = el('div', { class: 'fenetre-rue' }, `<div class="fr-boite"><div class="fr-tete"><b>${propre(titre)}</b><a href="${url}" target="_blank" rel="noopener">Ouvrir à part ↗</a><button class="fr-x" aria-label="Fermer la photo">×</button></div><iframe src="${url}" title="${propre(titre)}" allow="fullscreen; accelerometer; gyroscope" loading="lazy"></iframe></div>`);
+    function fenetreRue(url, titre, aPart) {
+      const fond = el('div', { class: 'fenetre-rue' }, `<div class="fr-boite"><div class="fr-tete"><b>${propre(titre)}</b><a href="${aPart || url}" target="_blank" rel="noopener">Ouvrir à part ↗</a><button class="fr-x" aria-label="Fermer la photo">×</button></div><iframe src="${url}" title="${propre(titre)}" allow="fullscreen; accelerometer; gyroscope" loading="lazy"></iframe></div>`);
       const fermer = () => { fond.remove(); document.removeEventListener('keydown', touche); };
       const touche = e => { if (e.key === 'Escape') fermer(); };
       fond.querySelector('.fr-x').onclick = fermer; fond.onclick = e => { if (e.target === fond) fermer(); };

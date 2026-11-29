@@ -144,7 +144,9 @@ Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont
 
 ### « Voir la rue ici »
 
-Seulement d'un toucher sur la carte quand aucun thème n'est ouvert (les bulles des thèmes n'ont plus le bouton) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m et sa date ; la photo s'ouvre dans une fenêtre posée sur la carte (la visionneuse Panoramax intégrée, avec un lien pour l'ouvrir à part) ; et un lien Google Street View, sans clé d'API (Google ouvre la vue de rue la plus proche s'il en a une). Désactivé sur les cartes de la mer (`rue: false`).
+Seulement d'un toucher sur la carte quand aucun thème n'est ouvert (les bulles des thèmes n'ont plus le bouton) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m et sa date ; la photo s'ouvre dans une fenêtre posée sur la carte (la visionneuse Panoramax intégrée, avec un lien pour l'ouvrir à part) ; et Google Street View, qui s'ouvre dans la même fenêtre (Maps Embed API, gratuite) quand la clé est déployée, sinon à part chez Google. Désactivé sur les cartes de la mer (`rue: false`).
+
+La clé Google vient du secret `GOOGLE_MAPS_CLE` : l'action `pages.yml` publie le site et écrit au passage `socle/cles.json`, ignoré par git. La clé se lit donc dans la page publiée, jamais dans le dépôt ; ce qui la protège, c'est sa restriction chez Google à `maieulgruget.github.io/*` et à la seule Maps Embed API. Cela suppose le réglage Settings → Pages → Source : « GitHub Actions ».
 
 ### Balises de la carte Voile : le Shom
 
