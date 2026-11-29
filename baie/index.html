@@ -719,7 +719,7 @@
         return;
       }
       if (map.queryRenderedFeatures(r, { layers: ['bouchots'] }).length) { app.bulle(ll, ficheBouchots); return; }
-      app.sansBulle();
+      app.bullePoint(ll);   // rien du thème sous le doigt : la bulle du fond (lieu, altitude…)
     },
     fermer(app) { qCoq.poser = null; app.retirer('coquillages-dessins', 'coquillages'); app.sansBulle(); map.setPaintProperty('bouchots-bord', 'line-opacity', 0.45); map.setPaintProperty('bouchots-bord', 'line-width', 1); map.setLayoutProperty('bouchots', 'visibility', 'visible'); map.setLayoutProperty('bouchots-bord', 'visibility', 'visible'); }
   };
@@ -794,7 +794,7 @@
         app.bulle(ll, `<span class="fort">${app.propre(p.nom)}</span><small>${max > 0 ? `${fmt(tot)} m³ d'algues ramassées de 1997 à 2022, d'après la commune.${cetteAnnee ? ' ' + cetteAnnee : ''}` : 'Aucun ramassage déclaré de 1997 à 2022.'}</small>${max > 0 ? barres(vals, max, an) + '<small>1997 à 2022</small>' : ''}${p.signal ? `<small>Premier signalement : ${p.signal}.</small>` : ''}${p.obs ? `<small style="font-style:italic">${app.propre(p.obs.replace(/^\d{4}\s*:\s*/, ''))}</small>` : ''}`);
         return;
       }
-      app.sansBulle();
+      app.bullePoint(ll);   // rien du thème sous le doigt : la bulle du fond (lieu, altitude…)
     },
     fermer(app) { qAlgues.dernier = null; app.retirer('algues-nom', 'algues-cercles', 'algues-pts', 'algues-bord', 'algues-sites', 'algues-bassin', 'algues-communes', 'algues'); app.sansBulle(); }
   };
@@ -1363,7 +1363,7 @@
       }
       const l = map.queryRenderedFeatures(boite(8), { layers: ['bus-lignes'] })[0];
       if (l) { const li = R.lignes[l.properties.l]; app.bulle(ll, `<span class="fort">${li.r ? 'Car BreizhGo' : 'Ligne'} ${app.propre(li.c)}</span><small>${app.propre(li.n)}</small>`); return; }
-      app.sansBulle();
+      app.bullePoint(ll);   // rien du thème sous le doigt : la bulle du fond (lieu, altitude…)
     },
     fermer(app) { clearInterval(qBus.minuteur); app.retirer('bus-code', 'bus', 'bus-3d', 'bus-boites', 'bus-arrets-nom', 'bus-arrets', 'bus-lignes-nom', 'bus-lignes', 'bus-lignes-bord'); app.sansBulle(); }
   };
