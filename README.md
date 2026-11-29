@@ -133,12 +133,12 @@ Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : 
 
 Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont leurs bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft) : 49 dalles d'1 km, 32 500 bâtiments.
 
-- **Deux styles**, communs à toutes les cartes (réglage « Réalistes / Par usage » de la liste des fonds) :
-  - *réaliste* (d'office sur la photo aérienne) : toits texturés par la photo (25 cm), murs teintés selon leur matériau (fichiers fonciers via la BD TOPO : granit, enduit, brique, bois…) sous une façade commune (une fenêtre et un cordon tous les 3 m) ;
-  - *plan* (sur le Plan IGN HD, sans autre choix) : toits de la couleur des bâtiments du plan, murs et blocs gris, plus transparents ; volumes coupés d'office sur ce fond, à activer ;
-  - *par usage* (d'office sur le gris et les autres fonds) : murs selon l'usage BD TOPO, toits dissociés, teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne).
-- **Où** : en vue 3D, à partir du zoom 15 ; en volume d'office sur le fond gris et sur la photo (là où la carte a du LoD2), plats ailleurs ; « Plats / En volume » les retire ou les met. Chaque bâtiment reconstruit remplace son bloc BD TOPO ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
-- **Poids** : par dalle, 0,05 à 1,5 Mo de maillage (gzip) et 0,6 à 1,7 Mo de photo (WebP, chargée seulement en style réaliste). Seules les dalles à moins de 1,7 km du centre de la vue sont chargées (huit au plus), avec three.js (chargé à ce moment-là seulement).
+- **Un style par fond**, commun à toutes les cartes, sans réglage :
+  - *réaliste* sur la photo aérienne : toits texturés par la photo (50 cm), murs teintés selon leur matériau (fichiers fonciers via la BD TOPO : granit, enduit, brique, bois…) sous un enduit clair commun, sans fenêtres inventées ;
+  - *par usage* sur le gris et les autres fonds : murs selon l'usage BD TOPO, toits dissociés, teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne) ;
+  - *plan* sur le Plan IGN HD : toits de la couleur des bâtiments du plan, murs crème très transparents.
+- **Où** : en vue 3D, à partir du zoom 15 ; en volume d'office sur le fond gris et sur la photo (là où la carte a du LoD2), plats ailleurs ; le bouton « Bâtiments en volume », en bas de la liste des fonds (donc aussi en plein écran et en carte libre), les retire ou les met. Chaque bâtiment reconstruit remplace son bloc BD TOPO ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
+- **Poids** : par dalle, 0,05 à 1,5 Mo de maillage (gzip) et 0,2 à 0,6 Mo de photo (WebP, 2 048 px, chargée seulement en style réaliste). Seules les dalles à moins de 1,5 km du centre de la vue sont chargées (six au plus), avec three.js (chargé à ce moment-là seulement).
 - **Préparer** : `LOD2_COMMUNE=22278 LOD2_AUTOUR=500 LOD2_PHOTO=1 python3 relais/lod2.py baie -2.85 48.47 -2.69 48.55` (code INSEE, couronne en mètres, photo des toits, emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté, `LOD2_RECONVERTIR=1` refait les fichiers sans relancer Roofer. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
 - **Limites** : la photo aérienne est redressée sur le sol, pas sur les toits : sur les immeubles hauts, la texture glisse un peu. Les façades ne sont pas photographiées (pas d'images obliques ouvertes) : leur couleur vient du matériau déclaré, la façade est un motif commun.
 
@@ -153,4 +153,8 @@ Dans les bulles (et, sans thème actif, d'un toucher sur la carte) : la photo de
 ### La baie – Saint-Brieuc : la mer en entier et « Vie de la baie »
 
 La carte d'Alban installe le module de plongée avec les données de `plongee-baie/` (même baie) : fonds marins Litto3D et natures de fond partout en mer, relief terre et mer de la plongée (le modèle de surface est coupé). La famille **Vie de la baie** réunit les **Oiseaux** (chaque observation porte le dessin de son espèce, les groupes se défont dès le zoom 10), les **Poissons** (plus gros ×1,5, jusqu'à 40 bancs, dès le zoom 11,8 ; réglages `echellePoissons`, `bancsMax`, `zoomPoissons` du module) et les **Fonds** ; **Profondeurs** rejoint la famille Mer. Un regard pour le plaisir de savoir, pas pour la pêche.
+
+### Liste des fonds
+
+Rangée par usage : *Se repérer* (Plan HD, Gris, Photo), *Pour l'activité* (Carte 25, Pentes, Carte marine), *Lire le terrain* (Relief, Géologie, Infrarouge), *Cartes anciennes* ; puis le bouton « Bâtiments en volume ». Chaque fond porte son groupe (`groupe` dans la table des fonds de `socle/socle.js`).
 

@@ -8,7 +8,7 @@
    bâtiment non : une maison reste une maison sur un relief accentué. */
 (function () {
   'use strict';
-  const PAS = 0.025, MARGE = 300, PORTEE = 1700, MAX = 8, ZMIN = 15, OPACITE = 0.88;
+  const PAS = 0.025, MARGE = 300, PORTEE = 1500, MAX = 6, ZMIN = 15, OPACITE = 0.88;
   // Couleurs « par usage » (BD TOPO, usage_1), dans l'ordre des codes de relais/lod2.py ; 0 : indifférencié. Les mêmes que les blocs.
   const USAGES = [[214, 210, 200], [232, 220, 194], [122, 166, 194], [154, 143, 181], [201, 180, 88], [201, 123, 99], [127, 176, 105], [207, 207, 207]];
   // Toits « par usage » : dissociés des murs, teintés selon leur matériau (fichiers fonciers) : 1 tuiles, 2 ardoises, 3 zinc
@@ -57,19 +57,15 @@
     return pos;
   }
 
-  /* Façade commune, pour le style réaliste : un module de 3 m sur 3 m, enduit légèrement grenu, une fenêtre et un
-     cordon d'étage. La couleur du mur (son matériau) la teinte ; elle se répète le long des murs et sur la hauteur. */
+  /* Façade commune, pour le style réaliste : un enduit clair, légèrement grenu, avec un cordon discret tous les 3 m. La
+     couleur du mur (son matériau) la teinte. Pas de fenêtres : on ne sait pas où elles sont, mieux vaut ne pas en inventer. */
   let facade = null;
   function texFacade() {
     if (facade) return facade;
     const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-    x.fillStyle = '#f4f2ee'; x.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 900; i++) { const g = 225 + Math.random() * 30 | 0; x.fillStyle = `rgb(${g},${g},${g - 4})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
-    x.fillStyle = '#d9d5cd'; x.fillRect(0, 122, 128, 6);                                   // cordon d'étage
-    x.fillStyle = '#e8e4dc'; x.fillRect(40, 30, 48, 64);                                   // encadrement
-    x.fillStyle = '#5f6b78'; x.fillRect(46, 36, 36, 54);                                   // vitre
-    x.fillStyle = '#8796a6'; x.fillRect(46, 36, 36, 10);                                   // reflet du ciel
-    x.fillStyle = '#e8e4dc'; x.fillRect(62, 36, 4, 54);                                    // meneau
+    x.fillStyle = '#f6f4ef'; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 700; i++) { const g = 232 + Math.random() * 22 | 0; x.fillStyle = `rgb(${g},${g},${g - 3})`; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    x.fillStyle = '#e6e2da'; x.fillRect(0, 124, 128, 4);                                   // cordon d'étage
     facade = new THREE.CanvasTexture(c); facade.wrapS = facade.wrapT = THREE.RepeatWrapping; facade.colorSpace = THREE.SRGBColorSpace; facade.anisotropy = 4;
     return facade;
   }
@@ -115,8 +111,8 @@
         const opt = { side: THREE.DoubleSide, transparent: true, opacity: OPACITE };
         const mt = new THREE.MeshLambertMaterial({ ...opt }), mtu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
         const mm = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true, map: texFacade() }), mmu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
-        // Style « plan » (sur le Plan IGN HD) : les toits de la couleur des bâtiments du plan, les murs gris, plus transparents.
-        const mtp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.8, color: 0xd68a8b }), mmp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.8, color: 0xbdbdbd });
+        // Style « plan » (sur le Plan IGN HD) : les toits de la couleur des bâtiments du plan, les murs crème, plus transparents.
+        const mtp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.85, color: 0xd68a8b }), mmp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.55, color: 0xf1e6c8 });
         const meshes = [maillage(parties.toits, mt, exag, true), maillage(parties.murs, mm, exag, false)];
         scene.add(...meshes, ...lumieres());
         const c = { nom, scene, matrice: matrice(dl), exag, parties, meshes, mt, mtu, mm, mmu, mtp, mmp, mode: null, photo: null, ids: dl.batiments };
