@@ -580,7 +580,8 @@
     await new Promise(res => map.once('load', res));
     const exag0 = cfg.exageration || 1;
     const surPhoto = () => fond === 'ortho' || fond === 'recent';
-    let exag = exag0, relief3d = false, arbres = true, solNu = false, sourceRelief = 'relief';
+    // cfg.couvert = false : le couvert (arbres et bâtiments du modèle de surface, sous la photo) est éteint à l'ouverture.
+    let exag = exag0, relief3d = false, arbres = cfg.couvert !== false, solNu = false, sourceRelief = 'relief';
     /* « Arbres » : en vue 3D rapprochée (zoom 14,5 et plus), le relief passe du sol nu au modèle de surface du LiDAR HD :
        la forêt, les haies et les bâtiments prennent du volume sous l'image du fond. De plus loin, le sol nu revient :
        le modèle de surface coûte quatre fois plus de lectures, pour un grain qui ne se verrait pas.
@@ -588,7 +589,10 @@
        courbes et les noms. Sur la photo ils sont là d'office, et le bouton « Couvert » (qui n'apparaît que sur ce fond) les retire.
        Un thème qui dresse ses propres volumes (les cimes, arbre par arbre) demande le sol nu : app.forcerSolNu. */
     const ZARBRES = 14.5;
-    const poserRelief = () => { const s = arbres && !solNu && surPhoto() && !batOn() && map.getZoom() >= ZARBRES ? 'surface' : 'relief'; if (relief3d && (s !== sourceRelief || !map.getTerrain())) map.setTerrain({ source: s, exaggeration: exag }); sourceRelief = s; };
+    const poserRelief = () => { const s = arbres && !solNu && surPhoto() && !batOn() && map.getZoom() >= ZARBRES ? 'surface' : 'relief'; if (relief3d && (s !== sourceRelief || !map.getTerrain())) map.setTerrain({ source: s, exaggeration: exagDe(s) }); sourceRelief = s; };
+    /* Le modèle de surface n'est jamais exagéré : une maison ou un arbre garde sa vraie hauteur. Exagéré (×2 sur les cartes
+       de la côte), il faisait des bâtiments des collines où la photo se tordait. L'exagération reste pour le sol nu. */
+    const exagDe = s => s === 'surface' ? 1 : exag;
     // Les bâtiments en volume ne s'affichent que sur le fond gris, en vue 3D : ailleurs ils cachent plus qu'ils n'aident. Avec les arbres, le relief les porte déjà.
     // cfg.lod2 : dossier des bâtiments reconstruits en LoD2 (socle/lod2.js), qui remplacent les blocs là où ils existent.
     let lod2 = null;
@@ -641,7 +645,7 @@
     const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un autour du centre de la vue, d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 3 L21 16 L16 14 L11 16 Z" fill="#e4572e"/><path d="M16 29 L11 16 L16 18 L21 16 Z" fill="#c9d2de"/><circle cx="16" cy="16" r="1.6" fill="#10192a"/></svg><span>N</span>'),
       bMaison = el('button', { class: 'rond', 'aria-label': 'Aller à la maison', title: 'Maison' }, PICTO.maison),
       bEcran = el('button', { class: 'rond ecran', 'aria-label': 'Affichage grand écran : la carte, son titre et la réponse du thème, rien d\'autre', title: 'Grand écran (touche F)' }, PICTO.ecran);
-    outils.append(bFond, bBati, b3d, bArbres, bSem, bSurvol, bNord, bIci, bMaison, bRetour, bEcran); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
+    outils.append(bFond, b3d, bArbres, bSem, bBati, bSurvol, bNord, bIci, bMaison, bRetour, bEcran); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
     const bas = el('div', { class: 'bas' }), reponse = el('div', { class: 'reponse', hidden: '' }), rang = el('div', { class: 'questions' }),
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
@@ -1391,7 +1395,7 @@
       menu.querySelector('.partager').onclick = partager;
       menu.querySelector('.exag').onclick = e => {
         exag = exag > exag0 ? exag0 : exag0 * 1.8; e.target.setAttribute('aria-pressed', exag > exag0);
-        if (!relief3d) mettre3d(true); else map.setTerrain({ source: sourceRelief, exaggeration: exag });
+        if (!relief3d) mettre3d(true); else map.setTerrain({ source: sourceRelief, exaggeration: exagDe(sourceRelief) });
       };
       menu.querySelector('.autres').onclick = e => { const b = e.target.closest('button[data-u]'); if (b) location.href = b.dataset.u; };
       // Page « méthode » : tous les thèmes de la carte, ce qu'ils calculent, leurs limites ; puis les sources.
