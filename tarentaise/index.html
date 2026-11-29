@@ -265,6 +265,74 @@
     fermer(app) { app.retirer('neige'); }
   };
 
+  // ---------- Stations et cols : la neige au pied et en haut des domaines, les routes fermées l'hiver ----------
+  /* Aucune donnée ouverte ne dit aujourd'hui l'enneigement mesuré des stations (les relevés publiés par SkiRadar sont
+     vides ou anciens pour la vallée), ni l'état des cols au jour le jour (savoie-route.fr ne publie pas de flux).
+     Le thème dit donc ce qu'on sait : l'épaisseur que le bulletin d'avalanche donne aux altitudes du village et du
+     sommet de chaque domaine (une estimation à l'échelle du massif, pas un relevé de la station), le lien vers la
+     station, et pour les cols leur fermeture d'hiver, avec la date de réouverture annoncée au printemps 2026.
+     Altitudes et domaines : skiradar.fr (données factuelles, réutilisables en citant la source). Cols : IGN. */
+  const STATIONS = [
+    { nom: 'Les Arcs', id: 'les-arcs', ll: [6.8078, 45.5717], village: 1600, sommet: 3226, domaine: 'Paradiski', site: 'https://www.lesarcs.com/' },
+    { nom: 'La Rosière', id: 'la-rosiere', ll: [6.8492, 45.6272], village: 1850, sommet: 2800, domaine: 'Espace San Bernardo', site: 'https://www.larosiere.net/' },
+    { nom: 'Sainte-Foy', id: 'sainte-foy-tarentaise', ll: [6.8972, 45.5761], village: 1550, sommet: 2620, domaine: 'Sainte-Foy-Tarentaise', site: 'https://www.saintefoy-ski.com/' },
+    { nom: 'Tignes', id: 'tignes', ll: [6.9094, 45.4697], village: 2100, sommet: 3456, domaine: 'Tignes – Val d\'Isère', site: 'https://www.tignes.net/' },
+    { nom: 'Val d\'Isère (La Daille)', id: 'la-daille', ll: [6.9638, 45.4612], village: 1800, sommet: 3455, domaine: 'Tignes – Val d\'Isère', site: 'https://www.valdisere.com/' },
+    { nom: 'La Plagne', id: 'la-plagne-centre', ll: [6.6784, 45.5058], village: 1981, sommet: 3250, domaine: 'Paradiski', site: 'https://www.la-plagne.com/', voisin: true }
+  ];
+  const COLS = [
+    { nom: 'Col du Petit-Saint-Bernard', ll: [6.8839, 45.6804], alt: 2188, route: 'RD 1090, vers l\'Italie', rouvre: '22 mai 2026' },
+    { nom: 'Cormet de Roselend', ll: [6.6904, 45.6917], alt: 1968, route: 'RD 902, vers Beaufort', rouvre: '13 mai 2026' },
+    { nom: 'Col de l\'Iseran', ll: [7.0306, 45.4171], alt: 2764, route: 'RD 902, vers la Maurienne', rouvre: '12 juin 2026' }
+  ];
+  const qStations = {
+    theme: 'Stations et cols', libelle: 'Combien de neige en station, et les cols ?',
+    aide: 'Pour chaque domaine, l\'épaisseur de neige que le bulletin d\'avalanche du jour donne à l\'altitude du village et à celle du sommet, moyenne des versants nord et sud. C\'est une estimation à l\'échelle du massif : elle ne voit ni la neige de culture, ni le damage, ni ce que le vent a soufflé. Le bulletin d\'enneigement de chaque station, quand elle l\'a ouvert, se lit sur son site. Aucune donnée ouverte ne publie aujourd\'hui ces relevés pour la vallée. Les cols de la Route des Grandes Alpes et du Petit-Saint-Bernard ferment l\'hiver : ils ferment aux premières neiges de l\'automne, et le Département annonce leur réouverture au printemps, après déneigement. L\'état du jour est sur savoie-route.fr. Altitudes des domaines : skiradar.fr ; cols : IGN.',
+    async ouvrir(app) {
+      await lireBera(); const b = bera && bera.massifs['6'], enn = b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
+      const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
+      // épaisseur moyenne nord-sud à l'altitude z ; rien sous la limite moyenne de la neige
+      const cm = z => { if (!enn) return null; const lim = ((enn.limiteNord || 0) + (enn.limiteSud || 0)) / 2; return z < lim ? 0 : lireCourbe(N.map(n => [n.alti, ((n.n || 0) + (n.s || 0)) / 2]), z); };
+      const dire = v => v == null ? '?' : v < 5 ? 'pas de neige' : v < 10 ? 'moins de 10 cm' : `≈ ${Math.round(v / 10) * 10} cm`;
+      // Le bulletin donne ses épaisseurs jusqu'à une altitude (souvent 2 500 m) : au-dessus, on le dit plutôt que d'extrapoler.
+      const haut = N && N.length ? N[N.length - 1].alti : null, fr = n => n.toLocaleString('fr-FR');
+      const direSommet = z => haut && z > haut + 100 ? `${dire(cm(haut))} à ${fr(haut)} m` : dire(cm(z));
+      qStations.cm = cm; qStations.dire = dire; qStations.direSommet = direSommet; qStations.b = b;
+      const c = app.repondre(qStations.libelle, `<p class="etat">${enn ? `Bulletin d'avalanche de Haute-Tarentaise : limite de la neige vers ${Math.round(((enn.limiteNord || 0) + (enn.limiteSud || 0)) / 2 / 50) * 50} m.` : 'Pas de bulletin d\'avalanche du jour : les épaisseurs ne sont pas estimées.'}</p>
+        <div style="display:grid;grid-template-columns:1fr auto auto;gap:3px 10px;font-size:13px;margin:4px 0">${'<span class="petit2">domaine</span><span class="petit2">au village</span><span class="petit2">en haut</span>' + STATIONS.map(s => `<span>${app.propre(s.nom)}</span><span>${dire(cm(s.village))}</span><span>${direSommet(s.sommet)}</span>`).join('')}</div>
+        <p class="petit2" style="margin:4px 0 6px">Estimation tirée du bulletin, pas un relevé de station. Fermés l'hiver : Petit-Saint-Bernard, Cormet de Roselend, Iseran. <a href="https://www.savoie-route.fr/" target="_blank" rel="noopener">État des routes du jour</a></p>
+        <div class="legende"><span><i style="background:#ffffff;border-radius:50%"></i>station</span><span><i style="background:#d8432f"></i>col fermé l'hiver</span></div>
+        <p class="petit">Touche une station pour ses altitudes et le lien vers son bulletin, ou un col pour sa fermeture d'hiver.</p>`);
+      if (!map.hasImage('picto-station')) {
+        const dessin = (nom, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'); f(g); map.addImage(nom, g.getImageData(0, 0, 48, 48), { pixelRatio: 2 }); };
+        dessin('picto-station', g => { g.beginPath(); g.arc(24, 24, 21, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1a2e4a'; g.stroke(); g.strokeStyle = '#2f6db3'; g.lineWidth = 2.6; g.lineCap = 'round';
+          for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(24 - 12 * Math.cos(a), 24 - 12 * Math.sin(a)); g.lineTo(24 + 12 * Math.cos(a), 24 + 12 * Math.sin(a)); g.stroke(); } });
+        dessin('picto-col', g => { g.beginPath(); g.arc(24, 24, 21, 0, 7); g.fillStyle = '#d8432f'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = '#ffffff'; g.fillRect(11, 20, 26, 8); });
+      }
+      const pts = [...STATIONS.map((s, i) => ({ type: 'Feature', properties: { k: 's', i, nom: s.nom }, geometry: { type: 'Point', coordinates: s.ll } })),
+        ...COLS.map((s, i) => ({ type: 'Feature', properties: { k: 'c', i, nom: s.nom }, geometry: { type: 'Point', coordinates: s.ll } }))];
+      if (!map.getSource('stations-cols')) map.addSource('stations-cols', { type: 'geojson', data: { type: 'FeatureCollection', features: pts } });
+      map.addLayer({ id: 'stations-cols', type: 'symbol', source: 'stations-cols', layout: { 'icon-image': ['match', ['get', 'k'], 's', 'picto-station', 'picto-col'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 0.85], 'icon-allow-overlap': true,
+        'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 } });
+    },
+    toucher(app, ll) {
+      const pt = map.project(ll), f = map.getLayer('stations-cols') && map.queryRenderedFeatures([[pt.x - 16, pt.y - 16], [pt.x + 16, pt.y + 16]], { layers: ['stations-cols'] })[0];
+      if (!f) { app.sansBulle(); return; }
+      const fr = n => n.toLocaleString('fr-FR');
+      if (f.properties.k === 's') {
+        const s = STATIONS[f.properties.i], cm = qStations.cm, dire = qStations.dire;
+        app.bulle(ll, `<span class="fort">${app.propre(s.nom)}</span><small>${app.propre(s.domaine)} · village ${fr(s.village)} m, sommet ${fr(s.sommet)} m</small>`
+          + (qStations.b ? `<small>D'après le bulletin d'avalanche${s.voisin ? ' de Haute-Tarentaise (La Plagne relève du massif voisin de la Vanoise)' : ''} : au village, ${dire(cm(s.village))} ; vers le haut, ${qStations.direSommet(s.sommet)}. Une estimation, pas un relevé.</small>` : '')
+          + `<small><a href="${s.site}" target="_blank" rel="noopener">Bulletin neige de la station</a> · <a href="https://skiradar.fr/stations/${s.id}" target="_blank" rel="noopener">skiradar.fr</a></small>`);
+      } else {
+        const c = COLS[f.properties.i];
+        app.bulle(ll, `<span class="fort">${app.propre(c.nom)}</span><small>${fr(c.alt)} m · ${app.propre(c.route)}</small><small>Fermé l'hiver, de l'automne au printemps. Au printemps 2026, le Département avait annoncé sa réouverture pour le ${c.rouvre}.</small><small><a href="https://www.savoie-route.fr/" target="_blank" rel="noopener">État des routes du jour</a></small>`);
+      }
+    },
+    fermer(app) { app.retirer('stations-cols'); app.sansBulle(); }
+  };
+
   // ---------- Itinéraire : profil, temps, pentes traversées et dominantes, soleil ----------
   const T = Socle.traceOutils, L = Socle.lumiere;
   const qTrace = Socle.trace({
@@ -311,6 +379,7 @@
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', unite: 'kmh', exageration: 1, theme: 'Vent en altitude', niveaux: [{ cle: '10m', alt: null, nom: 'au sol', coul: '#ffffff' }, { cle: '800hPa', alt: 2000, nom: 'vers 2 000 m', coul: '#ffd166' }, { cle: '700hPa', alt: 3000, nom: 'vers 3 000 m', coul: '#ff7b9c' }] }));
   famille('Neige', qNeige);
   famille('Neige', qGel);
+  famille('Neige', qStations);
   famille('Soleil', Socle.lumiere.lumiere({ theme: 'À une heure', libelle: 'Où est le soleil à cette heure ?', fuseau: 'Europe/Paris', note: 'Neige de printemps ou versant resté à l\'ombre : l\'heure d\'arrivée du soleil décide de la qualité de la neige.' }));
   famille('Soleil', Socle.lumiere.duree({ theme: 'Sur la journée', fuseau: 'Europe/Paris', noteDuree: 'Un versant qui ne voit le soleil que deux heures en décembre garde sa neige froide : c\'est ce qui dit à quelle heure passer.' }));
   app.question(qPentes);
