@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/pluie.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/refuges.js"></script>
 </head>
@@ -354,8 +355,10 @@
   };
 
   // ---------- 2. Pluie et température ----------
+  // La pluie des 14 derniers jours en nappe sur toute la vue ; sous la légende, l'écart dans la vue.
+  const nappePluie = Socle.pluie.nappe(app, { surMaj: s => { const e = document.querySelector('.reponse .nappe-etendue'); if (e) e.innerHTML = s ? (Math.round(s.max) - Math.round(s.min) < 3 ? `Pluie des 14 derniers jours : <span class="fort">${Math.round(s.min)} mm</span> à peu près partout dans la vue.` : `Pluie des 14 derniers jours : de <span class="fort">${Math.round(s.min)}</span> à <span class="fort">${Math.round(s.max)} mm</span> dans la vue.`) + ' Mailles du modèle de 1 à 3 km : une vallée ou une côte se distingue, pas un bois de son voisin.' : 'La nappe de pluie ne se charge pas pour l\'instant.'; } });
   const q2 = {
-    plein: () => ({ bloc: '.pluie' }),
+    plein: () => ({ bloc: ['.pluie', '.nappe-pluie'] }),
     theme: 'Pluie', libelle: 'A-t-il assez plu ?',
     aide: 'Pluie et température des quatorze derniers jours, d\'après le modèle Open-Meteo. Sans point touché, ce sont celles du centre de la carte (arrondi au dixième de degré, soit une dizaine de kilomètres), ramenées à 1 100 m. En touchant la carte, ce sont celles de l\'endroit touché, à son altitude. Dans les deux cas la valeur est celle d\'une maille du modèle, de quelques kilomètres de côté : elle ne distingue pas deux vallons voisins. La règle retenue : environ 25 mm de pluie, puis 5 à 14 jours sans gel. C\'est un modèle météo, pas un pluviomètre : un orage local peut lui échapper.',
     async ouvrir(app) {
@@ -375,15 +378,16 @@
         <div style="display:flex;gap:4px"><div style="display:flex;flex-direction:column;justify-content:space-between;height:70px;font-size:9px;color:#9aa8bb;text-align:right;min-width:30px"><span>${haut} mm</span><span>${haut / 2}</span><span>0</span></div>
         <div style="flex:1;display:flex;gap:1px;align-items:flex-end;background:linear-gradient(#ffffff22,#ffffff22) 0 0/100% 1px no-repeat, linear-gradient(#ffffff22,#ffffff22) 0 35px/100% 1px no-repeat, linear-gradient(#ffffff44,#ffffff44) 0 70px/100% 1px no-repeat">${barres}</div></div></div>`;
       const pousse = p.pluieAv >= 25 && p.t7 > 5 && p.tmin3 > -1;
-      const c2 = app.repondre(q2.libelle, `<p class="etat" style="margin:0 0 8px">${ou}</p>${graphique}${pt ? '<p style="margin:6px 0"><button class="centre" style="padding:4px 11px;font-size:12.5px">Revenir au secteur du centre de la carte</button></p>' : ''}
+      const c2 = app.repondre(q2.libelle, `<p class="etat" style="margin:0 0 8px">${ou}</p>${graphique}${Socle.pluie.legende()}<p class="petit2 nappe-etendue" style="margin:2px 0 6px"></p>${pt ? '<p style="margin:6px 0"><button class="centre" style="padding:4px 11px;font-size:12.5px">Revenir au secteur du centre de la carte</button></p>' : ''}
         <p><span class="fort">${Math.round(p.pluie14)} mm</span> en 14 jours, dont ${Math.round(p.pluie5)} mm sur les 5 derniers. À ${altTxt} : <span class="fort">${p.t7.toFixed(0)} °C</span> de moyenne sur 7 jours, minimum de ${p.tmin3.toFixed(0)} °C ces 3 derniers jours.</p>
         <p>${pousse ? '<span class="fort">Conditions de pousse réunies</span> : une pluie franche il y a 5 à 14 jours, puis de la douceur.' : p.tmin3 <= -1 ? 'Le gel de ces derniers jours a sans doute arrêté la pousse au-dessus de ' + Math.round(((p.alt != null ? p.alt : REF.alt) - (0 - p.tmin3) / 6.5 * 1000) / 100) * 100 + ' m.' : p.pluieAv < 25 ? 'Pas assez de pluie il y a une à deux semaines : la pousse, s\'il y en a une, sera dans les fonds humides et les versants nord.' : 'Trop froid pour une pousse franche.'}</p>
         <p class="petit">Règle de cueilleur : il faut environ 25 mm de pluie, puis 5 à 14 jours sans gel. Chaque barre est un jour (millimètres de pluie).</p>`);
+      nappePluie.montrer();
       const bc = c2 && c2.querySelector('.centre'); if (bc) bc.onclick = () => { q2.point = null; app.sansBulle(); q2.ouvrir(app); };
       if (!pt && !q2.suivi) { q2.suivi = true; app.suivre(q2, () => { const c = map.getCenter(); if (!q2.point && c.lat.toFixed(1) + ',' + c.lng.toFixed(1) !== clePasse) q2.ouvrir(app); }); }   // on ne relit que si le secteur a changé
     },
     toucher(app, ll) { q2.point = ll; q2.ouvrir(app); },
-    fermer(app) { q2.point = null; q2.suivi = false; app.sansBulle(); }
+    fermer(app) { q2.point = null; q2.suivi = false; app.sansBulle(); nappePluie.retirer(); }
   };
 
   // ---------- 3. Quelle forêt ici ----------
