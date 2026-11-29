@@ -1,7 +1,10 @@
 /* Thème « Refuges » : où dormir, où s'abriter. Les refuges gardés, cabanes et gîtes d'étape de refuges.info (données
    CC BY-SA 2.0, tenues par des bénévoles), lus pour la vue affichée. Toucher un refuge ouvre sa fiche : places, eau,
    bois, poêle, accès, remarques, date de la dernière mise à jour ; la fiche s'imprime, avec la carte autour.
-   Réglages (opts) : theme, libelle, famille, types (identifiants refuges.info ; par défaut 10, 7, 9). */
+   Réglages (opts) : theme, libelle, famille, types (identifiants refuges.info ; par défaut 10, 7, 9).
+   Comme le tracé, les refuges peuvent rester sur la carte quand on change de thème (« Garder les refuges sur la carte »,
+   retenu dans ce navigateur) : plus discrets, par-dessus les autres thèmes, et une pastille permet de les masquer ou de
+   rouvrir le thème. Touchés pendant un autre thème, ils donnent leur nom et un bouton vers leur fiche. */
 (function () {
   'use strict';
   const S = window.Socle, API = 'https://www.refuges.info/api/bbox';
@@ -24,7 +27,35 @@
   function theme(opts) {
     opts = opts || {};
     const types = opts.types || [10, 7, 9], masques = new Set();
-    let tour = 0, lu = null, refuges = new Map(), choisi = null;
+    let tour = 0, lu = null, refuges = new Map(), choisi = null, appli = null, pastille = null;
+    const cleGarde = 'refuges-garde-' + location.pathname;
+    let garde = true; try { const v = localStorage.getItem(cleGarde); if (v != null) garde = v === '1'; } catch (e) { }
+    const IDS = ['refuges-groupes', 'refuges-nombre', 'refuges-choisi', 'refuges'];
+    // Discrets quand ils sont gardés sous un autre thème : un peu transparents, sans anneau, au-dessus de tout.
+    function discrets(m, oui) {
+      if (!m.getLayer('refuges')) return;
+      m.setPaintProperty('refuges', 'icon-opacity', oui ? 0.85 : 1);
+      m.setLayoutProperty('refuges-choisi', 'visibility', oui ? 'none' : 'visible');
+      if (oui) for (const id of IDS) m.moveLayer(id);
+    }
+    function majPastille() {
+      const voir = !!appli && appli.active !== q && garde && !!appli.map.getLayer('refuges');
+      if (!voir) { if (pastille) pastille.hidden = true; return; }
+      if (!pastille) {
+        pastille = document.createElement('div'); pastille.className = 'pastilletrace pastillerefuges';
+        pastille.innerHTML = `<button class="p" aria-expanded="false" title="Refuges gardés sur la carte"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M12 3 22 20H2z"/></svg>Refuges</button>
+          <div class="choix" hidden><button class="m">Masquer les refuges</button><button class="r">Ouvrir le thème</button></div>`;
+        document.body.append(pastille);
+        const b = pastille.querySelector('.p'), choix = pastille.querySelector('.choix'), plier = () => { choix.hidden = true; b.setAttribute('aria-expanded', 'false'); };
+        b.onclick = () => { choix.hidden = !choix.hidden; b.setAttribute('aria-expanded', String(!choix.hidden)); };
+        pastille.querySelector('.m').onclick = () => { plier(); garde = false; try { localStorage.setItem(cleGarde, '0'); } catch (e) { } appli.retirer('refuges-nombre', 'refuges-groupes', 'refuges-choisi', 'refuges'); majPastille(); };
+        pastille.querySelector('.r').onclick = () => { plier(); appli.choisir(q); };
+        document.addEventListener('pointerdown', e => { if (!pastille.contains(e.target)) plier(); });
+        // Sous la pastille du tracé quand elle est là, pour ne pas la couvrir.
+        setInterval(() => { if (pastille.hidden) return; const t = [...document.querySelectorAll('.pastilletrace:not(.pastillerefuges)')].find(x => !x.hidden && x.offsetParent !== null); pastille.style.transform = t ? `translateY(${Math.round(t.getBoundingClientRect().height + 8)}px)` : ''; }, 400);
+      }
+      pastille.hidden = false;
+    }
     const vide = { type: 'FeatureCollection', features: [] };
     const P = t => S.echapper ? S.echapper(t) : String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const texte = t => P(String(t || '').trim()).replace(/\n+/g, '<br>');
@@ -120,7 +151,23 @@
       theme: opts.theme || 'Refuges', libelle: opts.libelle || 'Où dormir, où s\'abriter ?', famille: opts.famille,
       aide: 'Refuges gardés, cabanes non gardées et gîtes d\'étape recensés par refuges.info, lus pour la vue affichée. La fiche reprend ce que le site sait du lieu : places, eau, bois, poêle, accès, remarques, et la date de sa dernière mise à jour. Ces fiches sont tenues par des bénévoles : une cabane peut avoir été fermée, abîmée ou rénovée depuis. De loin, les refuges voisins sont regroupés en pastilles (rouges quand elles contiennent un refuge gardé) : zoome ou touche-les pour les défaire. Un refuge absent de refuges.info n\'apparaît pas.',
       async ouvrir(app) {
-        const c = q._c = app.repondre(q.libelle, `<p class="etat"></p><div class="ref-liste"></div><div class="ref-fiche"></div><div class="legende"></div>`);
+        appli = app; majPastille(); discrets(app.map, false);
+        const c = q._c = app.repondre(q.libelle, `<p class="etat"></p><div class="ref-liste"></div><div class="ref-fiche"></div><div class="legende"></div>
+          <div class="puces" style="margin-top:6px"><button class="garde" aria-pressed="${garde}">Garder les refuges sur la carte</button></div>`);
+        c.querySelector('.garde').onclick = e => { garde = !garde; e.currentTarget.setAttribute('aria-pressed', garde); try { localStorage.setItem(cleGarde, garde ? '1' : '0'); } catch (x) { } };
+        if (!q._branche) {   // une fois : les refuges gardés répondent au toucher sous les autres thèmes
+          q._branche = true;
+          app.surToucher(ll => {
+            const m = app.map; if (app.active === q || !garde || !m.getLayer('refuges')) return false;
+            const pt = m.project(ll), f = m.queryRenderedFeatures([[pt.x - 14, pt.y - 14], [pt.x + 14, pt.y + 14]], { layers: ['refuges'] })[0]; if (!f) return false;
+            const id = +f.properties.id, r = refuges.get(id), t = TYPES[f.properties.t];
+            app.bulle(ll, `<span class="fort">${P(f.properties.nom)}</span><small>${t ? t[0] : ''}${r && r.alt ? ' · ' + Math.round(r.alt) + ' m' : ''}</small><button class="ref-ouvrir" style="margin-top:6px">Voir sa fiche</button>`);
+            setTimeout(() => { const bt = document.querySelector('.ref-ouvrir'); if (bt) bt.onclick = ev => { ev.stopPropagation(); choisi = id; app.choisir(q); }; }, 0);
+            return true;
+          });
+          // Un autre thème pose ses couches par-dessus en s'ouvrant : on remet les refuges gardés au-dessus.
+          app.auChoix(qq => { if (qq !== q && garde && app.map.getLayer('refuges')) [900, 3000].forEach(t => setTimeout(() => { if (app.active !== q && app.map.getLayer('refuges')) discrets(app.map, true); }, t)); });
+        }
         app.legende(c, types.map(t => ({ cle: t, couleur: TYPES[t][1], texte: TYPES[t][0] })), () => { dessiner(app); dire(app, c); }, masques);
         c.querySelector('.ref-liste').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) fiche(app, c, +b.dataset.id, true); };
         dessiner(app); if (choisi) fiche(app, c, choisi);
@@ -136,7 +183,11 @@
       },
       // La croix du bloc désélectionne le refuge : la fiche part, l'anneau sur la carte aussi, la liste reste.
       plein: app => ({ bloc: ['.ref-liste', '.ref-fiche'], consigne: 'Touche un refuge pour sa fiche.', fermerBloc() { if (!choisi) return false; choisi = null; const c = q._c; c.querySelector('.ref-fiche').innerHTML = ''; dessiner(app); dire(app, c); return true; } }),
-      fermer(app) { tour++; app.retirer('refuges-nombre', 'refuges-groupes', 'refuges-choisi', 'refuges'); }
+      fermer(app) {
+        tour++;
+        if (garde && refuges.size) { discrets(app.map, true); setTimeout(majPastille, 0); }   // gardés : ils restent, en retrait
+        else app.retirer('refuges-nombre', 'refuges-groupes', 'refuges-choisi', 'refuges');
+      }
     };
     return q;
   }
