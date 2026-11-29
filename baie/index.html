@@ -1109,7 +1109,93 @@
     qVelo.fermer = app => { app.retirer('velo-nom', 'velo', 'velo-bord', 'velo-local'); return fermer.call(qVelo, app); };
   }
 
-  app.question(qVelo);
+  // ---------- Bus : le réseau TUB, ses prochains passages, et ses bus d'après les horaires ----------
+  /* Les horaires publiés par Saint-Brieuc Armor Agglomération, réduits par relais/transports.py (lignes régulières,
+     sans les circuits scolaires). TUB ne publie pas la position de ses bus en données ouvertes : les bus de la carte
+     sont placés d'après l'horaire, à la minute, le long du tracé de leur ligne. Un retard ne se voit donc pas. */
+  const JOURS_BUS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
+  const heureParis = () => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+    const jour = dec => { const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day - dec)); return [d.toISOString().slice(0, 10).replace(/-/g, ''), (d.getUTCDay() + 6) % 7]; };
+    return { min: +p.hour * 60 + +p.minute + +p.second / 60, auj: jour(0), hier: jour(1) };
+  };
+  const hhmm = m => { m = Math.round(m) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
+  const qBus = {
+    theme: 'Bus', libelle: 'Où sont les bus ?',
+    aide: 'Le réseau TUB de Saint-Brieuc : ses lignes régulières, ses arrêts et ses bus. TUB ne publie pas la position de ses bus en données ouvertes : chaque bus est placé d\'après l\'horaire, à la minute, le long du tracé de sa ligne. Un bus en retard ou en avance ne se voit pas. Touche un arrêt pour ses prochains passages, toujours d\'après l\'horaire. Les circuits scolaires (TE, S, P) ne sont pas montrés. Source : horaires publiés par Saint-Brieuc Armor Agglomération sur transport.data.gouv.fr (licence ODbL).',
+    async ouvrir(app) {
+      if (!qBus.R) { app.occupe(true, 'Lecture des horaires…'); try { qBus.R = await (await fetch('transports.json')).json(); } catch (e) { qBus.R = null; } app.occupe(false); }
+      const R = qBus.R; if (app.active !== qBus) return;
+      if (!R) { app.repondre(qBus.libelle, '<p>Les horaires du réseau n\'ont pas pu être lus.</p>'); return; }
+      const c = app.repondre(qBus.libelle, `<p class="etat"></p><div class="legende"></div>
+        <p class="petit2" style="margin:6px 0 0">Bus placés d'après l'horaire, pas en direct : TUB ne publie pas la position de ses bus. Touche un arrêt pour ses prochains passages.</p>
+        <p class="petit">Horaires valables du ${R.debut ? R.debut.slice(6) + '/' + R.debut.slice(4, 6) : '?'} au ${R.fin ? R.fin.slice(6) + '/' + R.fin.slice(4, 6) + '/' + R.fin.slice(0, 4) : '?'}. ${app.propre(R.source)}.</p>`);
+      // Longueurs cumulées de chaque tracé (en degrés corrigés de la latitude : c'est une proportion qui compte).
+      if (!qBus.cumuls) qBus.cumuls = R.formes.map(f => { const k = Math.cos(48.5 * Math.PI / 180), cum = [0]; for (let i = 1; i < f.length; i++) cum.push(cum[i - 1] + Math.hypot((f[i][0] - f[i - 1][0]) * k, f[i][1] - f[i - 1][1])); return cum; });
+      const point = (fi, fr) => { const f = R.formes[fi], cum = qBus.cumuls[fi], L = cum[cum.length - 1] * Math.min(1, Math.max(0, fr)); let a = 0, b = cum.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= L) a = m; else b = m; } const t = (L - cum[a]) / Math.max(1e-12, cum[b] - cum[a]); return [f[a][0] + (f[b][0] - f[a][0]) * t, f[a][1] + (f[b][1] - f[a][1]) * t]; };
+      const actif = (sid, [ymd, dow]) => { const s = R.services[sid]; if (!s) return false; if (s[4].includes(ymd)) return false; if (s[3].includes(ymd)) return true; return s[0][dow] === '1' && s[1] <= ymd && ymd <= s[2]; };
+      // Les courses du jour, et celles de la veille qui roulent encore après minuit (heures au-delà de 24:00).
+      const courses = () => { const h = heureParis(); if (qBus.jour !== h.auj[0]) { qBus.jour = h.auj[0]; qBus.duJour = [...R.courses.filter(k => actif(k[1], h.auj)).map(k => [k, 0]), ...R.courses.filter(k => actif(k[1], h.hier)).map(k => [k, 1440])]; } return { h, liste: qBus.duJour }; };
+      qBus.courses = courses; qBus.point = point;
+      const PRINC = 5, masques = qBus.masques || (qBus.masques = new Set());
+      const visible = li => !masques.has(li < PRINC ? String(li) : 'autres');
+      // Les lignes, puis les arrêts, puis les bus.
+      const traces = R.formes.map((f, i) => ({ type: 'Feature', properties: { l: R.formesLignes[i], coul: R.lignes[R.formesLignes[i]].coul }, geometry: { type: 'LineString', coordinates: f } }));
+      map.addSource('bus-lignes', { type: 'geojson', data: { type: 'FeatureCollection', features: traces } });
+      map.addLayer({ id: 'bus-lignes', type: 'line', source: 'bus-lignes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'coul'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 14, 3.5], 'line-opacity': 0.75 } });
+      map.addSource('bus-arrets', { type: 'geojson', data: { type: 'FeatureCollection', features: R.arrets.map((a, i) => ({ type: 'Feature', properties: { i, nom: a[2] }, geometry: { type: 'Point', coordinates: [a[0], a[1]] } })) } });
+      map.addLayer({ id: 'bus-arrets', type: 'circle', source: 'bus-arrets', minzoom: 12.5, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 2.5, 16, 5], 'circle-color': '#ffffff', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.4 } });
+      map.addLayer({ id: 'bus-arrets-nom', type: 'symbol', source: 'bus-arrets', minzoom: 15, layout: { 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 11.5, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
+      map.addSource('bus', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      map.addLayer({ id: 'bus', type: 'circle', source: 'bus', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 5, 15, 10], 'circle-color': ['get', 'coul'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.8 } });
+      map.addLayer({ id: 'bus-code', type: 'symbol', source: 'bus', minzoom: 11.5, layout: { 'text-field': ['get', 'c'], 'text-font': ['Source Sans Pro Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 11.5, 8, 15, 11], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['get', 'txt'] } });
+      const filtrer = () => { const f = ['any', ...R.lignes.map((_, li) => li).filter(visible).map(li => ['==', ['get', 'l'], li])]; map.setFilter('bus-lignes', f); map.setFilter('bus', f); map.setFilter('bus-code', f); };
+      app.legende(c, [...R.lignes.slice(0, PRINC).map((l, i) => ({ cle: String(i), couleur: l.coul, texte: l.c })), { cle: 'autres', couleur: '#8a94a6', texte: 'autres lignes' }], () => { filtrer(); poser(); }, masques);
+      const poser = () => {
+        if (app.active !== qBus) return;
+        const { h, liste } = courses(), feats = [];
+        for (const [k, dec] of liste) {
+          const t = h.min + dec - k[3], ecarts = R.temps[k[4]]; if (t < 0 || t > ecarts[ecarts.length - 1]) continue;
+          const m = R.motifs[k[0]]; if (!visible(m[0])) continue;
+          let i = 0; while (i < ecarts.length - 2 && ecarts[i + 1] <= t) i++;
+          const r = ecarts[i + 1] > ecarts[i] ? (t - ecarts[i]) / (ecarts[i + 1] - ecarts[i]) : 0, fr = m[3][i] + (m[3][i + 1] - m[3][i]) * r, l = R.lignes[m[0]];
+          feats.push({ type: 'Feature', properties: { l: m[0], c: l.c, coul: l.coul, txt: l.txt, d: R.destinations[k[2]], s: m[2][i + 1], a: hhmm(k[3] + ecarts[i + 1]) }, geometry: { type: 'Point', coordinates: point(m[1], fr) } });
+        }
+        if (map.getSource('bus')) map.getSource('bus').setData({ type: 'FeatureCollection', features: feats });
+        const perime = R.fin && h.auj[0] > R.fin;
+        c.querySelector('.etat').innerHTML = perime ? `Les horaires de la carte ont expiré le ${R.fin.slice(6)}/${R.fin.slice(4, 6)} : il faut relancer le relais.`
+          : `<span class="fort">${feats.length} bus</span> en route d'après l'horaire, ${JOURS_BUS[h.auj[1]]} à ${hhmm(h.min)}.`;
+      };
+      filtrer(); poser(); clearInterval(qBus.minuteur); qBus.minuteur = setInterval(poser, 5000);
+    },
+    toucher(app, ll) {
+      const R = qBus.R; if (!R || !map.getLayer('bus')) return;
+      const pt = map.project(ll), boite = r => [[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]];
+      const b = map.queryRenderedFeatures(boite(14), { layers: ['bus'] })[0];
+      if (b) { const p = b.properties; app.bulle(ll, `<span class="fort">Ligne ${app.propre(p.c)} → ${app.propre(p.d)}</span><small>Prochain arrêt : ${app.propre(R.arrets[p.s][2])}, à ${p.a} d'après l'horaire.</small><small>Position tirée de l'horaire, pas du bus lui-même.</small>`); return; }
+      const a = map.queryRenderedFeatures(boite(12), { layers: ['bus-arrets'] })[0];
+      if (a) {
+        const ia = a.properties.i, { h, liste } = qBus.courses(), passages = [];
+        for (const [k, dec] of liste) {
+          const m = R.motifs[k[0]], j = m[2].indexOf(ia); if (j < 0 || j === m[2].length - 1) continue;   // au terminus, on descend : ce n'est pas un départ
+          const quand = k[3] + R.temps[k[4]][j] - dec, dans = quand - h.min; if (dans < -0.5 || dans > 90) continue;
+          passages.push([dans, quand, m[0], R.destinations[k[2]]]);
+        }
+        passages.sort((x, y) => x[0] - y[0]);
+        const lignes = passages.slice(0, 8).map(([dans, quand, li, d]) => { const l = R.lignes[li]; return `<span style="display:flex;gap:6px;align-items:center;margin:2px 0"><b style="background:${l.coul};color:${l.txt};border-radius:4px;padding:0 5px;font-size:11.5px">${app.propre(l.c)}</b><span style="flex:1">${app.propre(d)}</span><span>${dans < 1 ? 'maintenant' : Math.round(dans) + ' min'}</span></span>`; }).join('');
+        app.bulle(ll, `<span class="fort">${app.propre(a.properties.nom)}</span>${passages.length ? `<small>Prochains passages d'après l'horaire :</small>${lignes}` : '<small>Aucun passage prévu dans l\'heure et demie.</small>'}`);
+        return;
+      }
+      const l = map.queryRenderedFeatures(boite(8), { layers: ['bus-lignes'] })[0];
+      if (l) { const li = R.lignes[l.properties.l]; app.bulle(ll, `<span class="fort">Ligne ${app.propre(li.c)}</span><small>${app.propre(li.n)}</small>`); return; }
+      app.sansBulle();
+    },
+    fermer(app) { clearInterval(qBus.minuteur); app.retirer('bus-code', 'bus', 'bus-arrets-nom', 'bus-arrets', 'bus-lignes'); app.sansBulle(); }
+  };
+
+  // Se déplacer : à vélo, en bus.
+  famille('Se déplacer', qVelo);
+  famille('Se déplacer', qBus);
   // Météo : le temps des trois jours (pour une balade à vélo), puis le vent au sol et en altitude.
   famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true, point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));

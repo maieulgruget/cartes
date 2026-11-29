@@ -1,0 +1,26 @@
+name: Horaires des bus
+# Relit chaque lundi les horaires publiés par le réseau TUB (ils changent avec les saisons) et refait baie/transports.json.
+on:
+  schedule:
+    - cron: "41 3 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  horaires:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install shapely
+      - name: Lire les horaires
+        run: python relais/transports.py
+      - name: Déposer le fichier
+        if: success()
+        run: |
+          git config user.name "relais-bus"
+          git config user.email "actions@users.noreply.github.com"
+          git add baie/transports.json
+          git diff --cached --quiet || (git commit -m "Horaires des bus" && git pull --rebase origin main && git push origin HEAD:main)
