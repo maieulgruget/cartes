@@ -12,6 +12,11 @@
   const RGEALTI = 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES';   // comprend les fonds proches de la côte (Litto3D)
   const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
   const R = 20037508.342789244, RAD = Math.PI / 180;
+  /* Couleurs des bâtiments de la BD TOPO. Par usage : une teinte par catégorie (mêmes teintes que socle/lod2.js). Réalistes :
+     celle du matériau des murs (premier chiffre du code des fichiers fonciers ; l'enduit blanc cassé par défaut). */
+  const COULEUR_USAGE = ['match', ['get', 'usage_1'], 'Résidentiel', '#e8dcc2', 'Commercial et services', '#7aa6c2', 'Industriel', '#9a8fb5', 'Agricole', '#c9b458', 'Religieux', '#c97b63', 'Sportif', '#7fb069', 'Annexe', '#cfcfcf', '#d6d2c8'];
+  const COULEUR_MATERIAU = ['match', ['slice', ['to-string', ['coalesce', ['get', 'materiaux_des_murs'], '0']], 0, 1], '1', '#b9ad9c', '2', '#c8a878', '3', '#d6d2ca', '4', '#a8553e', '5', '#ece6da', '6', '#9b7653', '#e6dfd2'];
+  const LEGENDE_USAGE = [['Habitat', '#e8dcc2'], ['Commerce, services', '#7aa6c2'], ['Industrie', '#9a8fb5'], ['Agricole', '#c9b458'], ['Culte', '#c97b63'], ['Sport', '#7fb069'], ['Annexe', '#cfcfcf']];
 
   // ---------- Géométrie ----------
   const versMerc = (lon, lat) => [lon * R / 180, Math.log(Math.tan((90 + lat) * Math.PI / 360)) * R / Math.PI];
@@ -242,6 +247,16 @@
     const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);
     let brut = null;
     try { const r = await fetch(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z}/${x}/${y}.jpeg`); if (r.ok) brut = await r.arrayBuffer(); } catch (e) { /* tuile absente : blanc */ }
+    /* Le Plan HD a des trous (tuiles jamais produites, au sud de Saint-Brieuc par exemple) : on agrandit le morceau de la
+       tuile parente, jusqu'à quatre niveaux au-dessus, plutôt que de laisser un carré blanc. Plus flou, mais à sa place. */
+    for (let k = 1; !brut && k <= 4 && z - k >= 6; k++) {
+      try {
+        const r = await fetch(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z - k}/${x >> k}/${y >> k}.jpeg`); if (!r.ok) continue;
+        const im = await createImageBitmap(await r.blob()), n = 1 << k, t = 256 / n;
+        ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, (x % n) * t, (y % n) * t, t, t, 0, 0, 256, 256);
+        brut = await (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
+      } catch (e) { /* on essaie plus haut */ }
+    }
     // Loin de la mer (tout est au-dessus de 4 m), il n'y a rien à repeindre : la tuile part sans être décodée.
     const lim = await bornesAlti(z, x, y);
     if (brut && lim && lim.min > 4) return brut;
@@ -552,9 +567,10 @@
     if (cfg.sansNoms) style.layers = style.layers.filter(l => !(l.type === 'symbol' && cfg.sansNoms.includes(l['source-layer'])));
     const textes = style.layers.filter(l => l.type === 'symbol').map(l => l.id);
     style.layers.splice(style.layers.findIndex(l => l.id === 'analyses') + 1, 0,
-      { id: 'batiments3d', type: 'fill-extrusion', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15.3, layout: { visibility: 'none' },
-        paint: { 'fill-extrusion-height': ['coalesce', ['get', 'hauteur'], 4], 'fill-extrusion-opacity': 0.8, 'fill-extrusion-vertical-gradient': true,
-          'fill-extrusion-color': ['match', ['get', 'usage_1'], 'Résidentiel', '#e8dcc2', 'Agricole', '#c9b458', 'Commercial et services', '#7aa6c2', 'Industriel', '#9a8fb5', 'Religieux', '#c97b63', 'Sportif', '#7fb069', 'Annexe', '#cfcfcf', '#dcdcdc'] } });
+      // Bâtiments à plat, colorés par usage (réglage « Par usage » sans volumes).
+      { id: 'batiments2d', type: 'fill', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 15, layout: { visibility: 'none' }, paint: { 'fill-color': COULEUR_USAGE, 'fill-opacity': 0.75, 'fill-outline-color': 'rgba(60, 60, 60, 0.35)' } },
+      { id: 'batiments3d', type: 'fill-extrusion', source: 'bdtopo', 'source-layer': 'batiment', minzoom: 16, layout: { visibility: 'none' },
+        paint: { 'fill-extrusion-height': ['coalesce', ['get', 'hauteur'], 4], 'fill-extrusion-opacity': 0.8, 'fill-extrusion-vertical-gradient': true, 'fill-extrusion-color': COULEUR_MATERIAU } });
 
     document.body.append(el('div', { id: 'carte' }));
     const map = new maplibregl.Map({
@@ -575,9 +591,23 @@
        courbes et les noms. Sur la photo ils sont là d'office, et le bouton « Couvert » (qui n'apparaît que sur ce fond) les retire.
        Un thème qui dresse ses propres volumes (les cimes, arbre par arbre) demande le sol nu : app.forcerSolNu. */
     const ZARBRES = 14.5;
-    const poserRelief = () => { const s = arbres && !solNu && surPhoto() && map.getZoom() >= ZARBRES ? 'surface' : 'relief'; if (relief3d && (s !== sourceRelief || !map.getTerrain())) map.setTerrain({ source: s, exaggeration: exag }); sourceRelief = s; };
+    const poserRelief = () => { const s = arbres && !solNu && surPhoto() && !batOn() && map.getZoom() >= ZARBRES ? 'surface' : 'relief'; if (relief3d && (s !== sourceRelief || !map.getTerrain())) map.setTerrain({ source: s, exaggeration: exag }); sourceRelief = s; };
     // Les bâtiments en volume ne s'affichent que sur le fond gris, en vue 3D : ailleurs ils cachent plus qu'ils n'aident. Avec les arbres, le relief les porte déjà.
-    const majBatiments = () => map.setLayoutProperty('batiments3d', 'visibility', relief3d && fond === 'gris' && sourceRelief !== 'surface' ? 'visible' : 'none');
+    // cfg.lod2 : dossier des bâtiments reconstruits en LoD2 (socle/lod2.js), qui remplacent les blocs là où ils existent.
+    let lod2 = null;
+    /* Bâtiments en 3D : d'office sur le fond gris seulement ; le bouton de la liste des fonds les met ou les retire pour le
+       fond en cours (null : le choix d'office). Sur la photo, les mettre ramène le relief au sol nu, sans quoi ils
+       doubleraient ceux que le modèle de surface du LiDAR y dresse déjà. */
+    let batiments = null, couleursBat = 'reel';   // couleursBat : 'reel' (matériaux, photo des toits) ou 'usage'
+    function batOn() { return batiments === null ? fond === 'gris' : batiments; }
+    const majBatiments = () => {
+      const v = relief3d && batOn() && sourceRelief !== 'surface';
+      map.setLayoutProperty('batiments3d', 'visibility', v ? 'visible' : 'none');
+      map.setPaintProperty('batiments3d', 'fill-extrusion-color', couleursBat === 'usage' ? COULEUR_USAGE : COULEUR_MATERIAU);
+      map.setLayoutProperty('batiments2d', 'visibility', !v && couleursBat === 'usage' ? 'visible' : 'none');
+      if (lod2) { lod2.couleurs(couleursBat); lod2.maj(v); }
+    };
+    map.on('zoomend', () => { if (lod2) majBatiments(); });
     /* Photos aux remparts redessinés : seulement en vue 3D (voir « remparts »). ?remparts=0 dans l'adresse les retire, pour comparer. */
     const avecRemparts = cfg.remparts !== false && new URLSearchParams(location.search).get('remparts') !== '0';
     const TUILES_PHOTO = { ortho: [wmts(PHOTO, 'image/jpeg'), 'ignphoto://' + PHOTO + '/{z}/{x}/{y}'],
@@ -665,6 +695,7 @@
     let fond = 'gris', nomsEteints = false;
     const surFond = [];   // fonctions prévenues à chaque changement de fond
     function mettreFond(f) {
+      batiments = null;
       if (!FONDS[f]) f = 'plan';
       fond = f; bFond.setAttribute('aria-label', 'Fond de carte : ' + FONDS[f].nom); bFond.title = 'Fond : ' + FONDS[f].nom;
       if ((f === 'gris') !== grisAllume) { grisAllume = f === 'gris'; for (const id of dessinGris) map.setLayoutProperty(id, 'visibility', grisAllume ? 'visible' : 'none'); }
@@ -684,10 +715,21 @@
     function ouvrirFonds() {
       const ligne = f => `<button data-f="${f}" aria-pressed="${f === fond}">${FONDS[f].nom}<small>${FONDS[f].note}</small></button>`;
       const anciens = fonds.filter(f => FONDS[f].ancien);
-      listeFonds.innerHTML = fonds.filter(f => !FONDS[f].ancien).map(ligne).join('') + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
+      const puce = (cl, oui, t) => `<span class="${cl}" role="button" aria-pressed="${oui}">${t}</span>`;
+      listeFonds.innerHTML = `<p>Bâtiments</p><div class="reglebat">${puce('b-plats', !batOn(), 'Plats')}${puce('b-volume', batOn(), 'En volume')}</div>`
+        + `<div class="reglebat">${puce('b-reel', couleursBat !== 'usage', 'Réalistes')}${puce('b-usage', couleursBat === 'usage', 'Par usage')}</div>`
+        + (couleursBat === 'usage' ? `<div class="legbat">${LEGENDE_USAGE.map(([t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>` : '')
+        + `<small class="notebat">${batOn() ? (cfg.lod2 ? 'Toits en pente à Saint-Brieuc (LiDAR HD), volumes ailleurs' : 'Volumes de la BD TOPO') + ', en vue 3D à partir du zoom 16.' : 'Les volumes viennent en vue 3D, à partir du zoom 16.'}</small><p>Fonds</p>` + fonds.filter(f => !FONDS[f].ancien).map(ligne).join('') + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
       listeFonds.hidden = false;
     }
-    listeFonds.onclick = e => { const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
+    listeFonds.onclick = e => {
+      const r = e.target.closest('.reglebat > span');
+      if (r) {
+        if (r.classList.contains('b-plats') || r.classList.contains('b-volume')) { batiments = r.classList.contains('b-volume'); poserRelief(); if (batiments && !relief3d) mettre3d(true); }
+        else couleursBat = r.classList.contains('b-usage') ? 'usage' : 'reel';
+        majBatiments(); ouvrirFonds(); return;
+      }
+      const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
     bFond.onclick = e => { e.stopPropagation(); if (listeFonds.hidden) ouvrirFonds(); else listeFonds.hidden = true; };
     document.addEventListener('click', e => { if (!listeFonds.hidden && !listeFonds.contains(e.target)) listeFonds.hidden = true; });
     b3d.onclick = () => mettre3d(!relief3d);
@@ -752,7 +794,7 @@
       get fond() { return fond; }, mettreFond, mettre3d, surFond, altitudeMonde,
       // Marges d'un cadrage (fitBounds) : celles du téléphone, où le panneau occupe le bas ; sur ordinateur la colonne est déjà comptée par la marge de la carte.
       marges(telephone) { return bureau() ? { top: 80, bottom: 50, left: 50, right: 90 } : telephone; }, get bureau() { return bureau(); }, ecran,
-      get relief3d() { return relief3d; }, libre, survol, mettreArbres, get arbres() { return arbres; }, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
+      get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
       occupe(oui, texte) { attente.textContent = texte || 'Calcul…'; attente.hidden = !oui; },
       // Emprise de la vue courante, élargie d'une marge (fraction), bornée pour rester raisonnable en vue inclinée.
       emprise(marge) {
@@ -981,7 +1023,8 @@
       /* Bulle au point touché : un repère sur la carte et une courte réponse, là où l'on a posé le doigt. */
       bulle(ll, html) {
         if (bulleCarte) bulleCarte.remove();
-        bulleCarte = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'bulle', maxWidth: '230px', offset: 10 }).setLngLat(ll).setHTML(html).addTo(map);
+        bulleCarte = new maplibregl.Popup({ closeButton: false, closeOnClick: false, className: 'bulle', maxWidth: '230px', offset: 10 }).setLngLat(ll).setHTML(html + (cfg.rue === false ? '' : '<p class="rue"><button class="b-rue">Voir la rue ici</button></p>')).addTo(map);
+        const bRue = bulleCarte.getElement().querySelector('.b-rue'); if (bRue) bRue.onclick = e => { e.stopPropagation(); voirRue(ll, bRue.parentNode); };
         // Un toucher sur la bulle la ferme (et retire son repère) : on retrouve la carte sans avoir à toucher ailleurs.
         bulleCarte.getElement().addEventListener('click', e => { if (!e.target.closest('a, button')) app.sansBulle(); });
         const d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
@@ -1117,7 +1160,28 @@
     }
     map.on('sourcedata', () => { if (masque) appliquerMasque(); });
     let avale = 0;   // un appui long ne compte pas comme un toucher de la carte
-    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); });
+    // Sans thème qui prenne le toucher, un toucher ouvre une petite bulle (« Voir la rue ici ») ; un second la referme.
+    map.on('click', e => { if (Date.now() < avale) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (cfg.rue !== false) { if (bulleCarte) app.sansBulle(); else app.bulle(e.lngLat, '<span class="fort">Ce point</span>'); } });
+
+    /* « Voir la rue ici » : la photo de rue Panoramax (base ouverte, soutenue par l'IGN) la plus proche à moins de 100 m,
+       avec sa date et un lien vers sa visionneuse ; et toujours un lien Google Street View, qui ouvre la vue de rue la plus
+       proche s'il y en a une (Google ne dit pas, sans clé d'API, s'il en a une avant qu'on l'ouvre). */
+    async function voirRue(ll, ou) {
+      const g = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`, lienG = `<a href="${g}" target="_blank" rel="noopener">Street View (Google)</a>`;
+      ou.innerHTML = '<small>Recherche d\'une photo de rue…</small>';
+      const dLat = 100 / 111200, dLon = dLat / Math.cos(ll.lat * RAD);
+      let f = null;
+      try {
+        const r = await fetch(`https://api.panoramax.xyz/api/search?bbox=${ll.lng - dLon},${ll.lat - dLat},${ll.lng + dLon},${ll.lat + dLat}&limit=40`);
+        const l = (await r.json()).features || [];
+        for (const x of l) { x._d = distKm(x.geometry.coordinates, [ll.lng, ll.lat]); if (!f || x._d < f._d) f = x; }
+      } catch (err) { f = null; }
+      if (!f) { ou.innerHTML = `<small>Pas de photo Panoramax à moins de 100 m.</small>${lienG}`; return; }
+      const [lo, la] = f.geometry.coordinates, quand = f.properties.datetime ? new Date(f.properties.datetime).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }) : '';
+      const vue = `https://api.panoramax.xyz/?focus=pic&map=19/${la.toFixed(6)}/${lo.toFixed(6)}&pic=${f.id}`;
+      ou.innerHTML = `<a href="${vue}" target="_blank" rel="noopener"><img src="${f.assets.thumb.href}" alt="Photo de rue" style="display:block;width:100%;border-radius:6px;margin:4px 0"></a>`
+        + `<small>Panoramax${quand ? ', ' + quand : ''}, à ${Math.round(f._d * 1000)} m</small><a href="${vue}" target="_blank" rel="noopener">Ouvrir la photo</a> · ${lienG}`;
+    }
 
     /* Carte libre : un appui long sur la carte range le titre, les boutons et le panneau, pour ne garder que la carte,
        le bouton des fonds et un petit repère ; un nouvel appui long, ou un toucher du repère, fait tout revenir. */
@@ -1352,6 +1416,7 @@
     // Fond d'ouverture : celui de la carte, sinon le Plan IGN HD. Le dernier fond choisi n'est pas repris.
     mettreFond(fonds.includes(params.get('fond')) ? params.get('fond') : fonds.includes(cfg.fond) ? cfg.fond : 'plan');
     if (params.has('ecran')) ecran(true, false);
+    if (cfg.lod2 && window.Socle.lod2) app._lod2(window.Socle.lod2.creer(app, cfg.lod2));
     window.carteApp = app;
     return app;
   }
