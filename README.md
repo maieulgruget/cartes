@@ -129,3 +129,16 @@ Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : 
 - **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
+### Bâtiments en LoD2 (`socle/lod2.js`, `relais/lod2.py`)
+
+Sur la carte de la baie, la commune de Saint-Brieuc a ses bâtiments reconstruits avec leurs toits en pente (LoD2.2), à partir du LiDAR HD de l'IGN (vol de mars 2025), par [Roofer](https://github.com/3DBAG/roofer) (3DBAG, TU Delft). Les toits sont texturés par la photo aérienne (25 cm), les murs teintés selon leur matériau (fichiers fonciers, via la BD TOPO : granit, enduit blanc cassé, brique, bois…).
+
+- **Où** : seulement sur le fond gris, en vue 3D, à partir du zoom 15 — là où les blocs de la BD TOPO s'affichent déjà. Chaque bâtiment reconstruit remplace son bloc ; un bâtiment que Roofer n'a pas su reconstruire (annexes, toits mal couverts par le LiDAR) garde le sien.
+- **Poids** : par dalle de 1 km, environ 0,1 à 0,9 Mo de maillage (gzip) et 1 à 1,5 Mo de photo (WebP). Seules les dalles à moins de 1,3 km du centre de la vue sont chargées (six au plus), avec three.js (chargé à ce moment-là seulement).
+- **Préparer** : `LOD2_COMMUNE=22278 python3 relais/lod2.py baie -2.8216 48.4861 -2.7098 48.5355` (code INSEE et emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
+- **Limites** : la photo aérienne est redressée sur le sol, pas sur les toits : sur les immeubles hauts, la texture glisse un peu. Les façades ne sont pas photographiées (pas d'images obliques ouvertes) : leur couleur vient du matériau déclaré.
+
+### « Voir la rue ici »
+
+Dans les bulles (et, sans thème actif, d'un toucher sur la carte) : la photo de rue [Panoramax](https://panoramax.fr) la plus proche à moins de 100 m, sa date et un lien vers sa visionneuse ; et un lien Google Street View, sans clé d'API (Google ouvre la vue de rue la plus proche s'il en a une). Désactivé sur les cartes de la mer (`rue: false`).
+

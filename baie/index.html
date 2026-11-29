@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/lod2.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
@@ -32,8 +33,9 @@
   const app = await Socle.creer({
     id: 'baie', racine: '../', titre: 'Autour de la baie', sousTitre: 'Saint-Brieuc : mer, oiseaux, champignons, vélo',
     centre: [-2.7300, 48.5150], zoom: 11.6, pitch: 40, bearing: -10, pitch3d: 50, exageration: 2,
-    limites: [[-3.75, 48.10], [-1.65, 49.25]],
+    limites: [[-4.80, 47.52], [-0.60, 49.83]],   // l'emprise de la carte des marées, élargie d'un niveau de zoom
     fondsEnPlus: ['littoral', 'photo1950', 'infrarouge'],
+    lod2: 'lod2/',   // bâtiments reconstruits en LoD2 sur Saint-Brieuc (relais/lod2.py), sur le fond gris en vue 3D
     recherche: { centre: [-2.76, 48.51], rayonKm: 60 },
     maison: { nom: 'Saint-Michel', centre: [-2.7571, 48.5186], zoom: 14.5 },   // le quartier, en attendant mieux
     signets: [
