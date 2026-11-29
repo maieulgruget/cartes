@@ -40,6 +40,10 @@
   const provenance = w => (Math.atan2(-w[0], -w[1]) / RAD + 360) % 360;
   /* Unité d'affichage : les nœuds en mer (par défaut), les km/h à terre (opts.unite = 'kmh'). Les calculs restent en nœuds. */
   const KMH = 1.852, enKmh = kn => Math.round(kn * KMH), dire2 = (kn, u) => u === 'kmh' ? enKmh(kn) + ' km/h' : Math.round(kn) + ' nœuds';
+  /* Petite flèche du vent pour les bulles : elle pointe là où va le vent, et tient compte de la rotation de la carte
+     (un vent d'ouest pointe vers la droite de l'écran tant que le nord est en haut). */
+  const fleche = (w, map) => { if (force(w) < 1) return ''; const a = (provenance(w) + 180 - (map ? map.getBearing() : 0)) % 360;
+    return `<svg viewBox="-10 -10 20 20" width="18" height="18" style="vertical-align:-4px;margin-right:4px" aria-hidden="true"><circle r="9.2" fill="rgba(26,46,74,0.85)"/><g transform="rotate(${a.toFixed(0)})"><path d="M0-7L4.2 3.5 0 1.4-4.2 3.5z" fill="#ffffff"/><path d="M0 1.4V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/></g></svg>`; };
   const phrase = (w, u) => { const kn = force(w); return kn < 1 ? 'calme' : `<span class="fort">${dire2(kn, u)}</span> de ${rose(provenance(w))} (force ${beaufort(kn)}), rafales ${u === 'kmh' ? enKmh(w[2]) : Math.round(w[2])}`; };
   // Libellés des classes de la légende, dans l'unité choisie.
   const libelles = u => u !== 'kmh' ? CLASSES.map(k => k[2]) : CLASSES.map((k, i) => { const bas = i ? enKmh(CLASSES[i - 1][0]) : 0; return i === CLASSES.length - 1 ? bas + ' et plus' : bas + ' à ' + (enKmh(k[0]) - 1); });
@@ -144,7 +148,7 @@
       },
       toucher(app, ll) {
         q.dernier = ll; if (!ch) return; const w = vent(ch, h, ll.lng, ll.lat);
-        app.bulle(ll, w ? `${phrase(w, UN)}<small>à ${hhmm(ch.heures[h])}, à 10 m de hauteur${UN === 'kmh' ? '' : ' · ' + enKmh(force(w)) + ' km/h'}</small>` : 'Hors de la zone lue : déplace la carte.');
+        app.bulle(ll, w ? `${fleche(w, app.map)}${phrase(w, UN)}<small>à ${hhmm(ch.heures[h])}, à 10 m de hauteur${UN === 'kmh' ? '' : ' · ' + enKmh(force(w)) + ' km/h'}</small>` : 'Hors de la zone lue : déplace la carte.');
       },
       fermer(app) {
         tour++; cancelAnimationFrame(anim); anim = null; if (vider) app.map.off('move', vider); removeEventListener('resize', q._caler);
@@ -257,7 +261,7 @@
       toucher(app, ll) {
         q.dernier = ll; if (!ch) return;
         const ws = ch.couches.map(k => vent(k, h, ll.lng, ll.lat));
-        app.bulle(ll, ws.some(w => !w) ? 'Hors de la zone lue : déplace la carte.' : `<span class="fort">Vent à ${hhmm(ch.heures[h])}</span>` + NIV.map((v, i) => `<small>${v.nom} : <span class="fort">${dire2(force(ws[i]), UN)}</span> de ${rose(provenance(ws[i]))}</small>`).join(''));
+        app.bulle(ll, ws.some(w => !w) ? 'Hors de la zone lue : déplace la carte.' : `<span class="fort">Vent à ${hhmm(ch.heures[h])}</span>` + NIV.map((v, i) => `<small>${fleche(ws[i], app.map)}${v.nom} : <span class="fort">${dire2(force(ws[i]), UN)}</span> de ${rose(provenance(ws[i]))}</small>`).join(''));
       },
       fermer(app) {
         q.dernier = null;
