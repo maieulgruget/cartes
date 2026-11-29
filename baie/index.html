@@ -324,7 +324,7 @@
     const z = g.z[k], d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
     if (map.getSource('pointmer')) map.getSource('pointmer').setData(d);
     else { map.addSource('pointmer', { type: 'geojson', data: d }); map.addLayer({ id: 'pointmer', type: 'circle', source: 'pointmer', paint: { 'circle-radius': 7, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
-    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; return; }
+    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; app.bulle(ll, 'Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
     for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
@@ -333,6 +333,8 @@
       ? `Prochain créneau à sec : ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>.` + courbe(s, t0, z, MARGE)
       : (niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures.' : 'Il reste sous l\'eau dans les 48 heures.'))
       + ' <span class="petit">Un point à sec peut être coupé de la côte par un chenal plus bas : regarde tout le trajet, et vérifie les horaires officiels.</span>' + mention(s, t0);
+    // La même réponse en bref dans une bulle sur le point, comme les thèmes Niveau et Profondeur ; le détail reste au panneau.
+    app.bulle(ll, `<span class="fort">${plages.length ? `À sec ${jour(suiv[0])} de ${hhmm(suiv[0])} à ${hhmm(suiv[1])}` : niveau(s, t0) < z ? 'Hors d\'eau pendant 48 h' : 'Sous l\'eau pendant 48 h'}</span><small>sol à ${m(z)}, avec 50 cm de marge</small>`);
   }
   const q4 = {
     theme: 'Passage', libelle: 'Quand puis-je passer ici ?',
@@ -659,7 +661,7 @@
   const qCoq = {
     plein: () => ({ bloc: '.fiche', rangees: ['.esp'] }),
     theme: 'Coquillages', libelle: 'Huîtres et moules : où les voir ?',
-    aide: 'Bouchots : zones de la BD TOPO de l\'IGN, vérifiées sur la photo aérienne (les files de pieux du fond de baie, d\'Hillion à Jospinet). Il n\'existe pas de cadastre conchylicole publié pour les Côtes-d\'Armor : les concessions une à une et leurs titulaires ne sont pas connus ici. Huîtres et moules : signalements publiés en données ouvertes (GBIF : iNaturalist, Observation.org, BioObs, programme FOREVER sur l\'huître plate…), à l\'état sauvage le plus souvent. Un dessin dit où quelqu\'un a vu et signalé le coquillage, pas où il est ni où il manque. De loin, la carte regroupe les signalements proches : un seul dessin par case de l\'écran, celui du coquillage le plus signalé dans la case, un peu plus grand quand la case en rassemble beaucoup ; tous les signalements sont montrés dès le zoom 15. Pour la pêche à pied, se renseigner sur le classement sanitaire des zones et les tailles autorisées.',
+    aide: 'Bouchots : zones de la BD TOPO de l\'IGN, vérifiées sur la photo aérienne (les files de pieux du fond de baie, d\'Hillion à Jospinet). Il n\'existe pas de cadastre conchylicole publié pour les Côtes-d\'Armor : les concessions une à une et leurs titulaires ne sont pas connus ici. Huîtres et moules : signalements publiés en données ouvertes (GBIF : iNaturalist, Observation.org, BioObs, programme FOREVER sur l\'huître plate…), à l\'état sauvage le plus souvent. Un dessin dit où quelqu\'un a vu et signalé le coquillage, pas où il est ni où il manque. De loin, la carte regroupe les signalements proches : un seul dessin par petite case de l\'écran, celui du coquillage le plus signalé dans la case, un peu plus grand quand la case en rassemble beaucoup ; tous les signalements sont montrés, à leur place, dès le zoom 13. Pour la pêche à pied, se renseigner sur le classement sanitaire des zones et les tailles autorisées.',
     async ouvrir(app) {
       const c = app.repondre(qCoq.libelle, `<div class="vignettes esp"><button data-k="tous" aria-pressed="${coq === 'tous'}">${TOUS_C}<span>Tous</span></button>${COQ.map(k => `<button data-k="${k[2]}" aria-pressed="${coq === k[2]}">${dessinCoq(k[2])}<span>${k[1]}</span></button>`).join('')}</div><div class="fiche"></div>
         <p class="etat"></p><div class="legende"></div>
@@ -672,12 +674,12 @@
       map.addLayer({ id: 'coquillages-dessins', type: 'symbol', source: 'coquillages', layout: { 'icon-image': ['concat', 'coqn-', ['get', 'g']], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, ['*', 0.6, gros], 13, ['*', 0.85, gros], 16, ['*', 1.05, gros]], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       const bouch = () => { const b = masquesC.has('bouchots') ? 'none' : 'visible'; map.setLayoutProperty('bouchots', 'visibility', b); map.setLayoutProperty('bouchots-bord', 'visibility', b); };
       app.legende(c, [{ cle: 'bouchots', couleur: '#5a4026', texte: 'bouchots' }], bouch, masquesC); bouch();
-      // Généralisation, comme les oiseaux : par case d'écran, le coquillage le plus signalé ; 60 pixels de loin, 30 de près, tous dès le zoom 15.
+      // Généralisation légère : les coquillages sont fixes et bien placés. Par case d'écran, le plus signalé ; 40 pixels de loin, 20 ensuite, tous dès le zoom 13.
       const poser = () => {
         if (!qCoq.feats || !map.getSource('coquillages')) return;
         const vis = qCoq.feats.filter(f => coq === 'tous' || f.properties.g === coq), z = map.getZoom();
-        if (z >= 15) { map.getSource('coquillages').setData({ type: 'FeatureCollection', features: vis }); return; }
-        const T = z < 12 ? 60 : 30, cases = new Map();
+        if (z >= 13) { map.getSource('coquillages').setData({ type: 'FeatureCollection', features: vis }); return; }
+        const T = z < 11 ? 40 : 20, cases = new Map();
         for (const f of vis) { const p = map.project(f.geometry.coordinates), cle = Math.floor(p.x / T) + ':' + Math.floor(p.y / T); if (!cases.has(cle)) cases.set(cle, []); cases.get(cle).push(f); }
         const out = [];
         for (const l of cases.values()) {
@@ -740,19 +742,23 @@
         <div class="ligne"><button class="moy" aria-pressed="true">Moyenne</button><input type="range" class="an" min="2002" max="2022" value="2022" style="flex:1;min-width:120px"><span class="fort quand"></span></div>
         <div class="barres" style="display:flex;align-items:flex-end;gap:2px;height:46px;margin:4px 0 2px">${total.map((v, i) => `<button data-a="${ANS_AV[i]}" title="${ANS_AV[i]} : ${Math.round(v)} ha" style="flex:1;min-width:0;padding:0;border:0;border-radius:2px 2px 0 0;height:${Math.max(3, Math.round(46 * v / tmax))}px;background:#5aa83c;opacity:0.55"></button>`).join('')}</div>
         <p class="petit2" style="margin:0 0 6px">Surface d'échouage de toute la baie, chaque année de 2002 à 2022. Touche une barre pour voir l'année.</p>
-        <div class="legende"><span><i style="background:rgba(160,214,110,0.55)"></i>quelques hectares</span><span><i style="background:#3f9b2f"></i>une centaine</span><span><i style="background:#1d5e16"></i>plusieurs centaines</span><span><i style="background:transparent;border:1.5px dashed #c9b26a"></i>bassin versant de la baie</span></div>
+        <div class="legende"><span><i style="width:8px;height:8px;border-radius:50%;background:#4f9e35"></i>10 ha</span><span><i style="width:13px;height:13px;border-radius:50%;background:#4f9e35;align-self:center"></i>100 ha</span><span><i style="width:18px;height:18px;border-radius:50%;background:#4f9e35;align-self:center"></i>300 ha et plus</span><span><i style="background:transparent;border:1.5px dashed #c9b26a"></i>bassin versant de la baie</span></div>
         <p class="petit2" style="margin:6px 0 0">En se décomposant, les amas d'algues dégagent de l'hydrogène sulfuré, un gaz toxique. Ne pas marcher sur les dépôts, surtout quand ils forment une croûte, ni s'attarder dans les vasières et les estuaires où ils s'accumulent, comme celui du Gouessant entre Hillion et Morieux ; suivre les panneaux et les fermetures d'accès. L'été, Air Breizh mesure ce gaz près des plages : <a href="https://www.airbreizh.asso.fr/" target="_blank" rel="noopener">airbreizh.asso.fr</a>.</p>
         <p class="petit">Touche un site, en mer, pour son histoire année par année, ou une commune de la côte pour ce qu'elle a ramassé. Le pointillé doré entoure les terres dont les rivières se jettent dans la baie : c'est là que se joue l'azote qui nourrit les ulves.${bassin ? ` Il suit le périmètre du ${app.propre(bassin.properties.nom)} (${app.propre(bassin.properties.porteurs)})${bassin.properties.url ? `, <a href="${app.propre(bassin.properties.url)}" target="_blank" rel="noopener">texte du contrat</a>` : ''}.` : ''}</p>`);
       if (!map.getSource('algues')) map.addSource('algues', { type: 'geojson', data: d });
       map.addLayer({ id: 'algues-communes', type: 'fill', source: 'algues', filter: ['==', ['get', 'k'], 'commune'], paint: { 'fill-color': '#000', 'fill-opacity': 0 } }, 'analyses');
       map.addLayer({ id: 'algues-bassin', type: 'line', source: 'algues', filter: ['==', ['get', 'k'], 'bassin'], paint: { 'line-color': '#c9b26a', 'line-width': 1.8, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'analyses');
-      map.addLayer({ id: 'algues-sites', type: 'fill', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'fill-color': '#3f9b2f', 'fill-opacity': 0.6 } }, 'analyses');
-      map.addLayer({ id: 'algues-bord', type: 'line', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'line-color': '#1d5e16', 'line-width': 1.2, 'line-opacity': 0.8 } }, 'analyses');
-      map.addLayer({ id: 'algues-nom', type: 'symbol', source: 'algues', filter: ['==', ['get', 'k'], 'site'], minzoom: 9.5, layout: { 'text-field': '', 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-max-width': 8 }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#1d3a14', 'text-halo-width': 1.6 } });
+      // Chaque site : son secteur en pointillé discret, et un cercle dont la surface dit les hectares d'échouage.
+      map.addLayer({ id: 'algues-sites', type: 'fill', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'fill-color': '#5aa83c', 'fill-opacity': 0.07 } }, 'analyses');
+      map.addLayer({ id: 'algues-bord', type: 'line', source: 'algues', filter: ['==', ['get', 'k'], 'site'], paint: { 'line-color': '#2f7d24', 'line-width': 1, 'line-opacity': 0.55, 'line-dasharray': [3, 2] } }, 'analyses');
+      if (!map.getSource('algues-pts')) map.addSource('algues-pts', { type: 'geojson', data: { type: 'FeatureCollection', features: sites.map(f => ({ type: 'Feature', properties: f.properties, geometry: { type: 'Point', coordinates: f.properties.pt } })) } });
+      map.addLayer({ id: 'algues-cercles', type: 'circle', source: 'algues-pts', paint: { 'circle-color': '#4f9e35', 'circle-opacity': 0.72, 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.5, 'circle-radius': 6 } });
+      map.addLayer({ id: 'algues-nom', type: 'symbol', source: 'algues-pts', minzoom: 9, layout: { 'text-field': '', 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-max-width': 8, 'text-radial-offset': 0.9, 'text-variable-anchor': ['top', 'bottom', 'left', 'right'] }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#1d3a14', 'text-halo-width': 1.6 } });
       const dessiner = () => {
         const v = an ? ['coalesce', ['get', 'a' + an], 0] : ['coalesce', ['get', 'moy'], 0];
-        map.setPaintProperty('algues-sites', 'fill-color', ['interpolate', ['linear'], v, 0, 'rgba(160,214,110,0.10)', 2, 'rgba(160,214,110,0.45)', 20, 'rgba(110,190,70,0.6)', 100, 'rgba(63,155,47,0.72)', 400, 'rgba(29,94,22,0.85)']);
-        map.setPaintProperty('algues-sites', 'fill-opacity', 1);
+        // Rayon en pixels ∝ racine des hectares (la surface du cercle suit la surface échouée), un peu plus grand de près.
+        const r = ['*', ['sqrt', ['max', v, 0]], 1.5];
+        map.setPaintProperty('algues-cercles', 'circle-radius', ['interpolate', ['linear'], ['zoom'], 9, ['max', 2.5, ['*', r, 0.8]], 12, ['max', 3, ['*', r, 1.4]]]);
         map.setLayoutProperty('algues-nom', 'text-field', ['format', ['get', 'nom'], {}, '\n', {}, ['case', ['>=', v, 0.5], ['concat', ['to-string', ['round', v]], ' ha'], 'presque rien'], { 'font-scale': 0.9 }]);
         c.querySelector('.moy').setAttribute('aria-pressed', !an);
         c.querySelector('.quand').textContent = an || '2002-2022';
@@ -772,7 +778,7 @@
     toucher(app, ll) {
       qAlgues.dernier = ll;
       const pt = map.project(ll), an = qAlgues.annee ? qAlgues.annee() : 0;
-      const s = map.getLayer('algues-sites') && map.queryRenderedFeatures(pt, { layers: ['algues-sites'] })[0];
+      const s = map.getLayer('algues-cercles') && (map.queryRenderedFeatures([[pt.x - 10, pt.y - 10], [pt.x + 10, pt.y + 10]], { layers: ['algues-cercles'] })[0] || map.queryRenderedFeatures(pt, { layers: ['algues-sites'] })[0]);
       const barres = (vals, max, choisi) => `<span style="display:flex;align-items:flex-end;gap:1px;height:30px;margin:4px 0 2px">${vals.map(([a, v]) => `<i title="${a}" style="flex:1;height:${v == null ? 1 : Math.max(1, Math.round(30 * v / (max || 1)))}px;background:${v == null ? 'rgba(255,255,255,0.15)' : '#5aa83c'};opacity:${!choisi || a === choisi ? 0.95 : 0.4}"></i>`).join('')}</span>`;
       if (s) {
         const p = s.properties, vals = ANS_AV.map(a => [a, p['a' + a] == null ? null : +p['a' + a]]), max = Math.max(...vals.map(x => x[1] || 0));
@@ -790,7 +796,7 @@
       }
       app.sansBulle();
     },
-    fermer(app) { qAlgues.dernier = null; app.retirer('algues-nom', 'algues-bord', 'algues-sites', 'algues-bassin', 'algues-communes', 'algues'); app.sansBulle(); }
+    fermer(app) { qAlgues.dernier = null; app.retirer('algues-nom', 'algues-cercles', 'algues-pts', 'algues-bord', 'algues-sites', 'algues-bassin', 'algues-communes', 'algues'); app.sansBulle(); }
   };
 
     [q1, q3, q4, q2].forEach(q => famille('Mer', q));

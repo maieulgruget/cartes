@@ -286,7 +286,7 @@
     const z = g.z[k], d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
     if (map.getSource('pointmer')) map.getSource('pointmer').setData(d);
     else { map.addSource('pointmer', { type: 'geojson', data: d }); map.addLayer({ id: 'pointmer', type: 'circle', source: 'pointmer', paint: { 'circle-radius': 7, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
-    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; return; }
+    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; app.bulle(ll, 'Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
     for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
@@ -295,6 +295,8 @@
       ? `Prochain créneau à sec : ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>.` + courbe(s, t0, z, MARGE)
       : (niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures.' : 'Il reste sous l\'eau dans les 48 heures.'))
       + ' <span class="petit">Un point à sec peut être coupé de la côte par un chenal plus bas : regarde tout le trajet, et vérifie les horaires officiels.</span>' + mention(s, t0);
+    // La même réponse en bref dans une bulle sur le point, comme les thèmes Niveau et Profondeur ; le détail reste au panneau.
+    app.bulle(ll, `<span class="fort">${plages.length ? `À sec ${jour(suiv[0])} de ${hhmm(suiv[0])} à ${hhmm(suiv[1])}` : niveau(s, t0) < z ? 'Hors d\'eau pendant 48 h' : 'Sous l\'eau pendant 48 h'}</span><small>sol à ${m(z)}, avec 50 cm de marge</small>`);
   }
   const q4 = {
     theme: 'Passage', libelle: 'Quand puis-je passer ici ?',
