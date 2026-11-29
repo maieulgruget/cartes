@@ -20,6 +20,7 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
 <script src="../socle/vent.js"></script>
+<script src="../socle/direct.js"></script>
 <script src="../socle/fonds.js"></script>
 <script src="../socle/cetaces.js"></script>
 </head>
@@ -646,6 +647,8 @@
     source: 'Signalements de cétacés rassemblés par GBIF.org : Tethys Research Institute, EcoOcéan Institut, Observatoire Pelagis, lignes de ferries (Fixed-Line-Transect), iNaturalist, DREAL Corse (OGREVA), OceanCare, Cybelle Méditerranée et d\'autres.',
     aide: 'Ces points sont des signalements publiés en données ouvertes (GBIF.org) : relevés scientifiques en bateau et en avion, lignes de ferries suivies en continu, observations de naturalistes et de plaisanciers. Les échouages et les synthèses ramenées au centre de mailles de 10 km sont écartés, comme les points tombés à terre. Ils disent où l\'on a cherché autant que où sont les animaux : il y en a beaucoup en mer Ligure, très suivie, et peu ailleurs. C\'est pourquoi les couleurs ne comptent pas les animaux : dans chaque maille de 5 km environ, elles donnent la part de l\'espèce parmi les cétacés signalés, comparée à sa part sur toute la carte. Une part compare les espèces entre elles et gomme en bonne partie le poids des observateurs ; elle dit où une espèce domine, pas combien il y en a. Seules les mailles où l\'espèce est plus présente que d\'habitude sont peintes, et pas celles de moins de six signalements. La frise des mois compte les signalements de l\'espèce : elle dit quand on la voit, sachant qu\'on sort bien plus en mer l\'été. La plupart des données datent de 1990 à 2015. Les animaux en mouvement sont un décor : ils nagent dans les mailles où l\'espèce domine, en nombre suivant le mois, mais ne disent pas où ils sont aujourd\'hui. La ligne dorée marque les limites en mer du sanctuaire Pelagos (accord de 1999 entre la France, Monaco et l\'Italie). Règles d\'approche : arrêté ministériel du 1er juillet 2011 modifié (100 m dans les aires marines protégées) et recommandations du ministère ; seul le texte officiel fait foi.'
   }));
+  // Le fond en direct, sans thème ouvert : la pluie au radar, le vent et la houle sur la mer, la lumière de l'heure.
+  Socle.direct.installer(app, { houle: 'fleches' });
 })();
 </script>
 </body>

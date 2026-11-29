@@ -20,6 +20,7 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
 <script src="../socle/plongee.js"></script>
+<script src="../socle/direct.js"></script>
 </head>
 <body>
 <script>
@@ -60,6 +61,8 @@
   // Bascule en 3D ; une vue reçue par un lien garde son inclinaison.
   const incl = app.map.getPitch();
   setTimeout(() => { app.mettre3d(true); if (incl > 5) setTimeout(() => app.map.easeTo({ pitch: incl, duration: 300 }), 750); }, 400);
+  // Le fond en direct, sans thème ouvert : la houle et la température de l'eau dans le sous-titre, la pluie au radar.
+  Socle.direct.installer(app, { vent: false, houle: 'titre' });
 })();
 </script>
 </body>
