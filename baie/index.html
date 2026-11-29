@@ -358,11 +358,11 @@
   /* Vignettes des oiseaux : une silhouette composée à partir de quelques traits (taille du bec et sa courbure, longueur
      des pattes, couleurs du dos, du ventre et de la tête, marques). Elles aident à se repérer dans la liste ; ce ne sont
      pas des planches d'identification. */
-  function dessinOiseau(o) {
+  function dessinOiseau(o, nu) {
     const cou = o.cou || 0, hx = cou ? 30 : 28.5, hy = cou ? 8.5 : 13.5, L = o.b, by = hy + 0.4, bx = hx + 3.2;
     const fin = [bx + L, by + (o.bc || 0) * L * 0.38], ctl = [bx + L * 0.55, by - (o.bc || 0) * L * 0.05];
     const sol = 28 + o.p;
-    return `<svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="${Math.min(36, sol)}" width="40" height="${40 - Math.min(36, sol)}" fill="#d9c79c"/>
+    return `<svg viewBox="0 0 40 40" aria-hidden="true">${nu ? '' : `<rect width="40" height="40" rx="7" fill="#c9dce8"/><rect y="${Math.min(36, sol)}" width="40" height="${40 - Math.min(36, sol)}" fill="#d9c79c"/>`}
       <path d="M15.5 27.5V${sol}h2.2M21 27.5V${sol}h2.2" fill="none" stroke="${o.pk}" stroke-width="1.3" stroke-linecap="round"/>
       ${cou ? `<path d="M24.5 19.5Q29 16 ${hx - 0.5} ${hy + 2}" fill="none" stroke="${o.nk || o.t || o.c}" stroke-width="3.6" stroke-linecap="round"/>` : ''}
       <path d="M8.5 20.5L2.5 17.5 8 24.5z" fill="${o.c}"/><ellipse cx="17.5" cy="22" rx="10.5" ry="6.4" fill="${o.c}" transform="rotate(-8 17.5 22)"/>
@@ -407,6 +407,16 @@
   };
   const ficheOiseau = (cle, courte) => { const f = FICHES[cle], o = NOMO.get(+cle); if (!f || !o) return ''; return courte ? `<span class="fort">${app.propre(o[1])}</span><small>${f.taille} · ${f.quand}</small><small>${f.mange}</small>` : `<div class="ficheo"><p style="margin:8px 0 2px"><span class="fort">${app.propre(o[1])}</span> <i style="color:var(--muted)">${f.latin}</i> · ${f.taille} · dans la baie ${f.quand}.</p><p class="petit2" style="margin:2px 0">${f.signe}</p><p class="petit2" style="margin:2px 0"><b>Ce qu'il mange</b> : ${f.mange}</p><p class="petit2" style="margin:2px 0"><b>Où le chercher</b> : ${f.ou}</p></div>`; };
   // Les vignettes deviennent des symboles de carte (une fois), en double résolution ; « ois-0 » pour une espèce hors liste.
+  // Silhouettes sans cadre pour la carte, en double résolution, avec un léger halo clair qui les détache du fond.
+  async function imagesSilhouettes() {
+    await Promise.all(OISEAUX.map(o => new Promise(res => {
+      const id = 'oisn-' + o[0]; if (map.hasImage(id)) return res();
+      const im = new Image(80, 80); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+        x.shadowColor = 'rgba(255,255,255,0.85)'; x.shadowBlur = 5; x.drawImage(im, 8, 8, 80, 80); x.shadowBlur = 0; x.drawImage(im, 8, 8, 80, 80);
+        if (!map.hasImage(id)) map.addImage(id, x.getImageData(0, 0, 96, 96), { pixelRatio: 2 }); res(); };
+      im.onerror = () => res(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(dessinOiseau(TRAITS[o[0]], true).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" '));
+    })));
+  }
   async function imagesOiseaux() {
     const charger = (id, svg) => new Promise(res => { if (map.hasImage(id)) return res(); const im = new Image(56, 56); im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 112; const x = c.getContext('2d');
       x.save(); x.beginPath(); x.roundRect(2, 2, 108, 108, 22); x.clip(); x.drawImage(im, 2, 2, 108, 108); x.restore(); x.lineWidth = 5; x.strokeStyle = '#ffffff'; x.beginPath(); x.roundRect(2.5, 2.5, 107, 107, 22); x.stroke();
@@ -466,13 +476,13 @@
         <p class="etat"></p><div class="site"></div><p class="maree"></p><div class="legende"></div>`);
       q6._c = c;
       const m2 = map, vide = { type: 'FeatureCollection', features: [] };
-      // De loin, les observations voisines se regroupent en une pastille qui porte leur nombre ; elle se défait en zoomant.
-      m2.addSource('oiseaux', { type: 'geojson', data: vide, cluster: true, clusterRadius: 24, clusterMaxZoom: 10 });   // carte pédagogique : les groupes se défont tôt
-      m2.addLayer({ id: 'oiseaux-groupes', type: 'circle', source: 'oiseaux', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 13, 10, 17, 50, 22, 200, 27], 'circle-color': '#f3ead2', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.5, 'circle-opacity': 0.94 } });
-      m2.addLayer({ id: 'oiseaux-nombre', type: 'symbol', source: 'oiseaux', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'text-allow-overlap': true }, paint: { 'text-color': '#1a2e4a' } });
-      // Chaque observation est un point coloré par groupe (limicoles, oies et canards, aigrette) : plus lisible qu'un dessin
-      // par espèce quand les signalements se serrent. Le dessin de l'espèce vient dans la bulle, au toucher.
-      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 14, 7], 'circle-color': ['match', ['get', 'g'], 'o', '#2a6fdb', 'h', '#ffffff', '#f08a24'], 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.2, 'circle-opacity': 0.9 } });
+      /* Comme les poissons : chaque observation porte la silhouette de son espèce, sans cadre. De loin, la carte généralise :
+         un seul oiseau par case d'écran, celui de l'espèce la plus signalée dans la case ; tous les signalements dès le
+         zoom 15. Le rond dessous (invisible) garde la cible du doigt. */
+      m2.addSource('oiseaux', { type: 'geojson', data: vide });
+      m2.addLayer({ id: 'oiseaux', type: 'circle', source: 'oiseaux', paint: { 'circle-radius': 15, 'circle-opacity': 0 } });
+      await imagesSilhouettes();
+      m2.addLayer({ id: 'oiseaux-pictos', type: 'symbol', source: 'oiseaux', layout: { 'icon-image': ['concat', 'oisn-', ['to-string', ['get', 'k']]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, ['*', 0.62, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]], 13, ['*', 0.85, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]], 16, ['*', 1.05, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       // périmètres protégés, lus une fois pour toute la côte
       if (!perimetres) {
         const lire = async tn => { try { return await (await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${tn}&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=-3.15,48.45,-2.2,48.95,CRS:84&COUNT=30`)).json(); } catch (e) { return vide; } };
@@ -482,10 +492,28 @@
       m2.addSource('zps', { type: 'geojson', data: perimetres.zps }); m2.addSource('rnn', { type: 'geojson', data: perimetres.rnn });
       m2.addLayer({ id: 'zps', type: 'line', source: 'zps', paint: { 'line-color': '#7a4fb5', 'line-width': 2, 'line-dasharray': [3, 2] } }, 'oiseaux');
       m2.addLayer({ id: 'rnn', type: 'line', source: 'rnn', paint: { 'line-color': '#1f8a4c', 'line-width': 3 } }, 'oiseaux');
+      // Pose les observations visibles, généralisées par cases d'écran (l'espèce la plus signalée de la case) : 60 pixels de
+      // loin, 30 de près (un même lieu d'observation porte souvent des dizaines de signalements), tous dès le zoom 15.
+      const poser = () => {
+        if (!q6.feats || !m2.getSource('oiseaux')) return;
+        const vis = q6.feats.filter(f => !masquesO.has(f.properties.g)), z = m2.getZoom();
+        if (z >= 15) { m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: vis }); return; }
+        const T = z < 12 ? 60 : 30;
+        const cases = new Map();
+        for (const f of vis) { const p = m2.project(f.geometry.coordinates), cle = Math.floor(p.x / T) + ':' + Math.floor(p.y / T); if (!cases.has(cle)) cases.set(cle, []); cases.get(cle).push(f); }
+        const out = [];
+        for (const l of cases.values()) {
+          const n = new Map(); for (const f of l) n.set(f.properties.k, (n.get(f.properties.k) || 0) + 1);
+          const k = [...n].sort((a, b) => b[1] - a[1])[0][0], f = l.find(x => x.properties.k === k);
+          out.push({ type: 'Feature', properties: Object.assign({}, f.properties, { n: l.length }), geometry: f.geometry });
+        }
+        m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: out });
+      };
+      q6.poser = poser;
       const visibilite = () => {
         m2.setLayoutProperty('rnn', 'visibility', masquesO.has('rnn') ? 'none' : 'visible'); m2.setLayoutProperty('zps', 'visibility', masquesO.has('zps') ? 'none' : 'visible');
         // Un groupe d'espèces masqué sort aussi des pastilles : on redonne à la carte les seules observations visibles.
-        if (q6.feats && m2.getSource('oiseaux')) m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: q6.feats.filter(f => !masquesO.has(f.properties.g)) });
+        poser();
         if (m2.getLayer('mer')) m2.setLayoutProperty('mer', 'visibility', masquesO.has('mer') ? 'none' : 'visible');
       };
       app.legende(c, [{ cle: 'l', couleur: '#f08a24', texte: 'limicoles' }, { cle: 'o', couleur: '#2a6fdb', texte: 'oies et canards' }, { cle: 'h', couleur: '#ffffff', texte: 'aigrette' }, { cle: 'rnn', couleur: '#1f8a4c', texte: 'réserve naturelle' }, { cle: 'zps', couleur: '#7a4fb5', texte: 'zone de protection des oiseaux' }, { cle: 'mer', couleur: '#2c6aa8', texte: 'mer et vasière du moment' }], visibilite, masquesO);
@@ -507,7 +535,7 @@
             total = r.count; for (const o of r.results) { const e = NOMO.get(o.speciesKey) || NOMO.get(o.taxonKey); feats.push({ type: 'Feature', properties: { k: e ? e[0] : 0, nom: e ? e[1] : (o.species || 'Oiseau'), g: e ? e[2] : 'l', an: o.year || 0, mois: o.month || 0, jour: o.day || 0, nb: o.individualCount || 0, src: (o.datasetName || '').slice(0, 60) }, geometry: { type: 'Point', coordinates: [o.decimalLongitude, o.decimalLatitude] } }); }
             if (r.endOfRecords) break;
           }
-          m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: feats.filter(f => !masquesO.has(f.properties.g)) }); q6.feats = feats;
+          q6.feats = feats; poser();
           const quoi = oiseau === 'tous' ? 'des quatorze espèces' : 'de ' + NOMO.get(+oiseau)[1].toLowerCase();
           c.querySelector('.etat').innerHTML = total ? `<span class="fort">${total}</span> observation${total > 1 ? 's' : ''} ${quoi} dans la vue ${moisO ? 'en ' + MOIS[moisO - 1] : 'sur l\'année'}${total > feats.length ? `, dont ${feats.length} affichées (zoome pour les voir toutes)` : ''}. Ce sont des lieux d'observation : touche la carte pour savoir quelles espèces on signale à cet endroit.` : `Aucune observation ${quoi} publiée dans la vue ${moisO ? 'en ' + MOIS[moisO - 1] : ''}. Essaie un autre mois dans le graphique.`;
         } catch (e) { if (moi === tour) c.querySelector('.etat').textContent = 'La base d\'observations ne répond pas pour l\'instant.'; }
@@ -534,12 +562,13 @@
       c.querySelector('.hist').onclick = e => { const b = e.target.closest('button[data-m]'); if (!b) return; moisO = +b.dataset.m; c.querySelector('.annee').setAttribute('aria-pressed', 'false'); charger(); if (q6.dernier) q6.site(app, q6.dernier); };
       c.querySelector('.annee').onclick = e => { moisO = moisO === 0 ? new Date().getMonth() + 1 : 0; e.target.setAttribute('aria-pressed', moisO === 0); charger(); if (q6.dernier) q6.site(app, q6.dernier); };
       app.suivre(q6, charger); await charger();
+      if (!q6.zoomLie) { q6.zoomLie = true; m2.on('zoomend', () => { if (app.active === q6 && q6.poser) q6.poser(); }); }
     },
     toucher(app, ll) {
       q6.dernier = ll;
       // Un signalement touché : qui a été vu là, quand, et la fiche de l'espèce en trois lignes.
       const pt = map.project(ll), f = map.getLayer('oiseaux') ? map.queryRenderedFeatures([[pt.x - 12, pt.y - 12], [pt.x + 12, pt.y + 12]], { layers: ['oiseaux'] })[0] : null;
-      if (f) { const pr = f.properties, e = OISEAUX.find(o => o[1] === pr.nom), quand = pr.an ? `${pr.jour ? pr.jour + ' ' : ''}${pr.mois ? MOIS[pr.mois - 1] + ' ' : ''}${pr.an}` : ''; app.bulle(ll, (e ? `<span style="display:block;width:58px;margin:0 0 2px">${dessinOiseau(TRAITS[e[0]])}</span>` + ficheOiseau(e[0], true) : `<span class="fort">${app.propre(pr.nom)}</span>`) + `<small>Signalé ici${quand ? ' le ' + quand : ''}${pr.nb > 1 ? ', ' + pr.nb + ' oiseaux' : ''}.</small>`); }
+      if (f) { const pr = f.properties, e = OISEAUX.find(o => o[1] === pr.nom), quand = pr.an ? `${pr.jour ? pr.jour + ' ' : ''}${pr.mois ? MOIS[pr.mois - 1] + ' ' : ''}${pr.an}` : ''; app.bulle(ll, (e ? `<span style="display:block;width:58px;margin:0 0 2px">${dessinOiseau(TRAITS[e[0]])}</span>` + ficheOiseau(e[0], true) : `<span class="fort">${app.propre(pr.nom)}</span>`) + `<small>Signalé ici${quand ? ' le ' + quand : ''}${pr.nb > 1 ? ', ' + pr.nb + ' oiseaux' : ''}.</small>` + (pr.n > 1 ? `<small>${pr.n} signalements dans ce coin, toutes espèces : zoome pour les voir un par un.</small>` : '')); }
       else app.sansBulle();
       q6.site(app, ll);
     },
@@ -571,7 +600,7 @@
           <p class="petit2" style="margin:5px 0 0">${meilleurs.length ? `Ici, on signale le plus en ${meilleurs.join(', ')}. ` : ''}Une part compare les espèces entre elles : ce n'est pas une chance de les voir.</p>`;
       } catch (e) { if (moi === q6.tourSite) cible.innerHTML = '<p class="petit2">Le site n\'a pas pu être lu (la base d\'observations ne répond pas).</p>'; }
     },
-    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-nombre', 'oiseaux-groupes', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
+    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
   };
   // ---------- 7. Coquillages : les bouchots, et les huîtres et les moules sauvages ----------
   /* Les bouchots du fond de baie (BD TOPO de l'IGN, vérifiés sur la photo : ce sont les files de pieux à moules) sont
