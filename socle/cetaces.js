@@ -273,7 +273,7 @@
       // Sans effort connu, la classe « dans la moyenne » couvrirait toute la mer pour les espèces les plus signalées : on ne la peint pas.
       if (F) {
         const im = secteurs(d, F, d.effort ? 0 : 1); app.poser('cet-grille', im.g, im.url, 0.72);
-        const dessus = ['cet-lignes', 'cet-obs'].find(id => map.getLayer(id)); if (dessus) map.moveLayer('cet-grille', dessus);
+        const dessus = ['cet-lignes', 'cet-obs-groupes', 'cet-obs'].find(id => map.getLayer(id)); if (dessus) map.moveLayer('cet-grille', dessus);
       } else app.retirer('cet-grille');
       const pts = d.obs.filter(o => o[2] === esp && (!mois || o[4] === mois)).map(o => ({ type: 'Feature', properties: { nb: o[5], petit: o[6] > 0 ? 1 : 0 }, geometry: { type: 'Point', coordinates: [o[0], o[1]] } }));
       map.getSource('cet-obs').setData({ type: 'FeatureCollection', features: (masques.has('obs') ? [] : pts.filter(p => !p.properties.petit)).concat(masques.has('petit') ? [] : pts.filter(p => p.properties.petit)) });
@@ -298,13 +298,17 @@
         // La mer doit être dans la vue : loin des mailles connues, ou de trop près, on rejoint la zone la plus suivie.
         const ct = map.getCenter(), pres = (d.effort ? 4 : 8) / 111.2;
         if (opts.vue && ((!d.effort && map.getZoom() > 9.5) || !d.grille.some(g => Math.abs(g[0] - ct.lng) < pres / Math.cos(ct.lat * RAD) && Math.abs(g[1] - ct.lat) < pres) || map.getZoom() > 13.5)) map.flyTo({ center: opts.vue.center, zoom: opts.vue.zoom, pitch: Math.min(map.getPitch(), 45), bearing: 0, duration: 1600 });
-        map.addSource('cet-obs', { type: 'geojson', data: vide });
+        /* Généralisation : de loin, les rencontres voisines se fondent en une pastille qui dit leur nombre (blanche, ou
+           dorée quand la moitié au moins avaient un petit) ; de près (zoom 12), chaque rencontre retrouve sa place. */
+        map.addSource('cet-obs', { type: 'geojson', data: vide, cluster: true, clusterRadius: 30, clusterMaxZoom: 11, clusterProperties: { petits: ['+', ['get', 'petit']] } });
         if (opts.lignes) {
           map.addSource('cet-lignes', { type: 'geojson', data: opts.lignes });
           map.addLayer({ id: 'cet-lignes', type: 'line', source: 'cet-lignes', paint: { 'line-color': '#e3c46a', 'line-width': 2, 'line-dasharray': [3, 2], 'line-opacity': 0.9 } }, 'analyses');
           map.addLayer({ id: 'cet-lignes-nom', type: 'symbol', source: 'cet-lignes', layout: { 'symbol-placement': 'line', 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'symbol-spacing': 280 }, paint: { 'text-color': '#f6e7bd', 'text-halo-color': 'rgba(16,25,42,0.85)', 'text-halo-width': 1.4 } });
         }
-        map.addLayer({ id: 'cet-obs', type: 'circle', source: 'cet-obs', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, ['+', 1, ['*', 0.3, ['ln', ['max', 1, ['get', 'nb']]]]], 10.5, ['+', 1.5, ['*', 0.4, ['ln', ['max', 1, ['get', 'nb']]]]], 14, ['+', 4, ['*', 1.4, ['ln', ['max', 1, ['get', 'nb']]]]]], 'circle-color': ['case', ['==', ['get', 'petit'], 1], PETIT, '#ffffff'], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 12.5, 0.92], 'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 12.5, 1], 'circle-stroke-color': ['case', ['==', ['get', 'petit'], 1], '#ffffff', '#1a2e4a'], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 12.5, ['case', ['==', ['get', 'petit'], 1], 1.4, 1]] } }, 'analyses');
+        map.addLayer({ id: 'cet-obs-groupes', type: 'circle', source: 'cet-obs', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 9, 5, 11, 15, 14, 40, 17, 100, 21], 'circle-color': ['case', ['>=', ['*', 2, ['get', 'petits']], ['get', 'point_count']], PETIT, '#ffffff'], 'circle-opacity': 0.88, 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.5 } }, 'analyses');
+        map.addLayer({ id: 'cet-obs-nb', type: 'symbol', source: 'cet-obs', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#10192a' } }, 'analyses');
+        map.addLayer({ id: 'cet-obs', type: 'circle', source: 'cet-obs', filter: ['!', ['has', 'point_count']], paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 7, ['+', 1, ['*', 0.3, ['ln', ['max', 1, ['get', 'nb']]]]], 10.5, ['+', 1.5, ['*', 0.4, ['ln', ['max', 1, ['get', 'nb']]]]], 14, ['+', 4, ['*', 1.4, ['ln', ['max', 1, ['get', 'nb']]]]]], 'circle-color': ['case', ['==', ['get', 'petit'], 1], PETIT, '#ffffff'], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 12.5, 0.92], 'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 12.5, 1], 'circle-stroke-color': ['case', ['==', ['get', 'petit'], 1], '#ffffff', '#1a2e4a'], 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 10, 0.5, 12.5, ['case', ['==', ['get', 'petit'], 1], 1.4, 1]] } }, 'analyses');
         const [a0, a1] = annees(d), duree = a1 >= a0 ? `de ${a0} à ${a1}` : '';
         const maj = () => {
           const e = PAR.get(esp), ps = saison(d, esp), mx = Math.max(...ps) || 1;
@@ -340,6 +344,11 @@
         const d = await charger().catch(() => null); if (!d || app.active !== q) return;
         // Un point sous le doigt : la fiche de cette rencontre, quand la carte sait la décrire (opts.fiche).
         const map = app.map;
+        // Une pastille touchée s'ouvre : la carte zoome juste assez pour séparer ses rencontres.
+        if (map.getLayer('cet-obs-groupes')) {
+          const p = map.project(ll), g = map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ['cet-obs-groupes'] })[0];
+          if (g) { map.getSource('cet-obs').getClusterExpansionZoom(g.properties.cluster_id).then(z => map.easeTo({ center: g.geometry.coordinates, zoom: Math.min(z + 0.3, 14), duration: 700 })).catch(() => { }); return; }
+        }
         if (opts.fiche && map.getLayer('cet-obs')) {
           const p = map.project(ll), f = map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: ['cet-obs'] })[0];
           if (f) {   // la carte rend le point à quelques mètres près : on reprend la rencontre la plus proche
@@ -360,7 +369,7 @@
         const pied = d.effort ? `${nombre(Math.round(g[2]))} km de sorties dans cette maille de 2 km, sur ${g[g.length - (Array.isArray(g[g.length - 1]) ? 2 : 1)]} an(s)` : `${nombre(g[2])} signalement${g[2] > 1 ? 's' : ''} de cétacés dans cette maille, dont ${nombre(g[e.col] || 0)} de cette espèce`;
         app.bulle(ll, `${e.nom}${ligne ? ' : ' + ligne : ''}<small>${pied}${top.length ? ` · vus à moins de ${rayon} km surtout en ` + top.join(', ') : proches.length ? '' : ` · aucun à moins de ${rayon} km`}</small>`);
       },
-      fermer(app) { arreter(); app.retirer('cet-obs', 'cet-lignes-nom', 'cet-lignes', 'cet-grille'); }
+      fermer(app) { arreter(); app.retirer('cet-obs-groupes', 'cet-obs-nb', 'cet-obs', 'cet-lignes-nom', 'cet-lignes', 'cet-grille'); }
     };
     return q;
   }

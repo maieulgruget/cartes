@@ -67,7 +67,7 @@
   const OBS = donnees.obs, ANS = [...new Set(OBS.map(o => o[3]))].sort();
   const nb = n => n.toLocaleString('fr-FR');
   const repertoire = (() => {
-    const q = { theme: 'Répertoire', libelle: 'Qui a été vu, où et quand ?', aide: 'Le répertoire reprend une à une les ' + nb(OBS.length) + ' rencontres publiées par Globice sur Sextant (Ifremer), de ' + ANS[0] + ' à ' + ANS[ANS.length - 1] + '. Toucher un point ouvre sa fiche : date et heure, nombre d\'animaux et composition du groupe, distance à la côte, bateaux présents, photo-identification ; de 2016 à 2018 s\'y ajoutent l\'activité, la formation du groupe et sa réaction au bateau, écrites en clair dans la donnée (avant 2016 ce sont des codes dont la table n\'est pas publiée : la carte ne les traduit pas). Les barres comptent les rencontres, pas les animaux, et ne tiennent pas compte du nombre de sorties : une année ou un mois où les bateaux sont beaucoup sortis compte plus de rencontres. Le thème « Baleines » fait cette correction (observations pour 100 km parcourus) ; le répertoire, lui, montre la donnée brute. Une barre touchée retient son année ou son mois ; la retoucher l\'efface. La légende masque une espèce d\'un toucher. Les positions sont celles publiées, au millième de degré (une centaine de mètres).' };
+    const q = { theme: 'Répertoire', libelle: 'Qui a été vu, où et quand ?', aide: 'Le répertoire reprend une à une les ' + nb(OBS.length) + ' rencontres publiées par Globice sur Sextant (Ifremer), de ' + ANS[0] + ' à ' + ANS[ANS.length - 1] + '. Toucher un point ouvre sa fiche : date et heure, nombre d\'animaux et composition du groupe, distance à la côte, bateaux présents, photo-identification ; de 2016 à 2018 s\'y ajoutent l\'activité, la formation du groupe et sa réaction au bateau, écrites en clair dans la donnée (avant 2016 ce sont des codes dont la table n\'est pas publiée : la carte ne les traduit pas). Les barres comptent les rencontres, pas les animaux, et ne tiennent pas compte du nombre de sorties : une année ou un mois où les bateaux sont beaucoup sortis compte plus de rencontres. Le thème « Baleines » fait cette correction (observations pour 100 km parcourus) ; le répertoire, lui, montre la donnée brute. Une barre touchée retient son année ou son mois ; la retoucher l\'efface. La légende masque une espèce d\'un toucher. Les positions sont celles publiées, au millième de degré (une centaine de mètres). De loin, les rencontres voisines se regroupent en pastilles qui disent leur nombre, à la couleur de l\'espèce la plus rencontrée ; toucher une pastille rapproche la carte, et chaque rencontre retrouve sa place à partir du zoom 12.' };
     const masques = new Set(); let an = 0, mois = 0, c = null;
     const garde = o => !masques.has(o[2]) && (!an || o[3] === an) && (!mois || o[4] === mois);
     function dessiner() {
@@ -75,8 +75,14 @@
       const d = { type: 'FeatureCollection', features: feats };
       if (app.map.getSource('rp')) app.map.getSource('rp').setData(d);
       else {
-        app.map.addSource('rp', { type: 'geojson', data: d });
-        app.map.addLayer({ id: 'rp', type: 'circle', source: 'rp', paint: {
+        /* Généralisation : de loin, les rencontres voisines se fondent en une pastille qui dit leur nombre, à la couleur
+           de l'espèce la plus rencontrée dans le groupe ; de près (zoom 12), chacune retrouve sa place. */
+        const KS = Object.keys(COUL), props = Object.fromEntries(KS.map(k => [k, ['+', ['case', ['==', ['get', 'e'], k], 1, 0]]]));
+        const dominante = ['case', ...KS.flatMap(k => [['all', ...KS.filter(j => j !== k).map(j => ['>=', ['get', k], ['get', j]])], COUL[k]]), COUL.R];
+        app.map.addSource('rp', { type: 'geojson', data: d, cluster: true, clusterRadius: 32, clusterMaxZoom: 11, clusterProperties: props });
+        app.map.addLayer({ id: 'rp-groupes', type: 'circle', source: 'rp', filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 10, 10, 12, 30, 15, 100, 19, 300, 23], 'circle-color': dominante, 'circle-opacity': 0.9, 'circle-stroke-color': '#10192a', 'circle-stroke-width': 1.5 } });
+        app.map.addLayer({ id: 'rp-nb', type: 'symbol', source: 'rp', filter: ['has', 'point_count'], layout: { 'text-field': ['get', 'point_count_abbreviated'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-allow-overlap': true }, paint: { 'text-color': '#10192a' } });
+        app.map.addLayer({ id: 'rp', type: 'circle', source: 'rp', filter: ['!', ['has', 'point_count']], paint: {
           'circle-color': ['match', ['get', 'e'], 'B', COUL.B, 'I', COUL.I, 'L', COUL.L, 'G', COUL.G, 'T', COUL.T, COUL.R],
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, ['interpolate', ['linear'], ['get', 'n'], 1, 1.6, 50, 3, 300, 4.5], 13, ['interpolate', ['linear'], ['get', 'n'], 1, 5, 50, 10, 300, 15]],
           'circle-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 12, 0.85], 'circle-stroke-color': '#10192a', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 9, 0, 11, 0.8] } });
@@ -110,6 +116,8 @@
       maj(); app.suivre(q, lister);
     };
     q.toucher = (app, ll) => {
+      const p0 = app.map.project(ll), gr = app.map.queryRenderedFeatures([[p0.x - 14, p0.y - 14], [p0.x + 14, p0.y + 14]], { layers: ['rp-groupes'] })[0];
+      if (gr) { app.map.getSource('rp').getClusterExpansionZoom(gr.properties.cluster_id).then(z => app.map.easeTo({ center: gr.geometry.coordinates, zoom: Math.min(z + 0.3, 14), duration: 700 })).catch(() => { }); return; }
       const p = app.map.project(ll), f = app.map.queryRenderedFeatures([[p.x - 12, p.y - 12], [p.x + 12, p.y + 12]], { layers: ['rp'] });
       if (!f.length) { app.sansBulle(); return; }
       const g = f[0].geometry.coordinates, pr = f[0].properties; let o = null, dm = 2e-3;   // la carte rend le point à quelques mètres près : la rencontre la plus proche
@@ -117,7 +125,7 @@
       if (o) { fiche(o); if (f.length > 1) setTimeout(() => { const b = document.querySelector('.bulle .maplibregl-popup-content'); if (b) b.insertAdjacentHTML('beforeend', `<small>${f.length} rencontres sous le doigt : zoomer pour les séparer</small>`); }, 0); }
     };
     q.plein = () => ({ bloc: ['.rp-graphes', '.rp-liste'], curseur: false });
-    q.fermer = (app) => { c = null; app.retirer('rp'); };
+    q.fermer = (app) => { c = null; app.retirer('rp-groupes', 'rp-nb', 'rp'); };
     return q;
   })();
 
