@@ -28,6 +28,7 @@
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
+<script src="../socle/bus.js"></script>
 </head>
 <body>
 <script>
@@ -1256,117 +1257,8 @@
     qVelo.fermer = app => { app.retirer('velo-nom', 'velo', 'velo-bord', 'velo-local'); return fermer.call(qVelo, app); };
   }
 
-  // ---------- Bus : le réseau TUB, ses prochains passages, et ses bus d'après les horaires ----------
-  /* Les horaires publiés par Saint-Brieuc Armor Agglomération (TUB) et par la Région (cars BreizhGo des Côtes-d'Armor qui
-     passent dans la baie), réduits par relais/transports.py (lignes régulières, sans les circuits scolaires). Aucun des
-     deux ne publie de position en direct exploitable : les bus et les cars de la carte sont placés d'après l'horaire, à
-     la minute, le long du tracé de leur ligne. Un retard ne se voit donc pas. */
-  const JOURS_BUS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
-  const heureParis = () => {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
-    const jour = dec => { const d = new Date(Date.UTC(+p.year, +p.month - 1, +p.day - dec)); return [d.toISOString().slice(0, 10).replace(/-/g, ''), (d.getUTCDay() + 6) % 7]; };
-    return { min: +p.hour * 60 + +p.minute + +p.second / 60, auj: jour(0), hier: jour(1) };
-  };
-  const hhmm = m => { m = Math.round(m) % 1440; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
-  const qBus = {
-    theme: 'Bus', libelle: 'Où sont les bus ?',
-    aide: 'Le réseau TUB de Saint-Brieuc et les cars BreizhGo qui desservent la baie (Paimpol, Lamballe, Erquy, Guingamp, Rostrenen…) : leurs lignes régulières, leurs arrêts et leurs véhicules. Ni TUB ni BreizhGo ne publient de position en direct exploitable (le flux temps réel des cars des Côtes-d\'Armor est vide depuis juin 2026) : chaque bus ou car est placé d\'après l\'horaire, à la minute, le long du tracé de sa ligne. Un retard ne se voit pas. Touche un arrêt pour ses prochains passages, toujours d\'après l\'horaire. Les circuits scolaires (TE, S, P) ne sont pas montrés. Sources : horaires publiés par Saint-Brieuc Armor Agglomération et par la Région Bretagne sur transport.data.gouv.fr (licence ODbL).',
-    async ouvrir(app) {
-      if (!qBus.R) { app.occupe(true, 'Lecture des horaires…'); try { qBus.R = await (await fetch('transports.json')).json(); } catch (e) { qBus.R = null; } app.occupe(false); }
-      const R = qBus.R; if (app.active !== qBus) return;
-      if (!R) { app.repondre(qBus.libelle, '<p>Les horaires du réseau n\'ont pas pu être lus.</p>'); return; }
-      const c = app.repondre(qBus.libelle, `<p class="etat"></p><div class="legende"></div>
-        <p class="petit2" style="margin:6px 0 0">Bus et cars placés d'après l'horaire, pas en direct : aucun des deux réseaux ne publie la position de ses véhicules. Touche un arrêt pour ses prochains passages.</p>
-        <p class="petit">Horaires valables jusqu'au ${R.fin ? R.fin.slice(6) + '/' + R.fin.slice(4, 6) + '/' + R.fin.slice(0, 4) : '?'}. ${app.propre(R.source)}.</p>`);
-      // Longueurs cumulées de chaque tracé (en degrés corrigés de la latitude : c'est une proportion qui compte).
-      if (!qBus.cumuls) qBus.cumuls = R.formes.map(f => { const k = Math.cos(48.5 * Math.PI / 180), cum = [0]; for (let i = 1; i < f.length; i++) cum.push(cum[i - 1] + Math.hypot((f[i][0] - f[i - 1][0]) * k, f[i][1] - f[i - 1][1])); return cum; });
-      const point = (fi, fr) => { const f = R.formes[fi], cum = qBus.cumuls[fi], L = cum[cum.length - 1] * Math.min(1, Math.max(0, fr)); let a = 0, b = cum.length - 1; while (b - a > 1) { const m = (a + b) >> 1; if (cum[m] <= L) a = m; else b = m; } const t = (L - cum[a]) / Math.max(1e-12, cum[b] - cum[a]); return [f[a][0] + (f[b][0] - f[a][0]) * t, f[a][1] + (f[b][1] - f[a][1]) * t]; };
-      const actif = (sid, [ymd, dow]) => { const s = R.services[sid]; if (!s) return false; if (s[4].includes(ymd)) return false; if (s[3].includes(ymd)) return true; return s[0][dow] === '1' && s[1] <= ymd && ymd <= s[2]; };
-      // Les courses du jour, et celles de la veille qui roulent encore après minuit (heures au-delà de 24:00).
-      const courses = () => { const h = heureParis(); if (qBus.jour !== h.auj[0]) { qBus.jour = h.auj[0]; qBus.duJour = [...R.courses.filter(k => actif(k[1], h.auj)).map(k => [k, 0]), ...R.courses.filter(k => actif(k[1], h.hier)).map(k => [k, 1440])]; } return { h, liste: qBus.duJour }; };
-      qBus.courses = courses; qBus.point = point;
-      const PRINC = 5, masques = qBus.masques || (qBus.masques = new Set());
-      const visible = li => !masques.has(R.lignes[li].r ? 'cars' : li < PRINC ? String(li) : 'autres');
-      // Les lignes, puis les arrêts, puis les bus.
-      const traces = R.formes.map((f, i) => ({ type: 'Feature', properties: { l: R.formesLignes[i], coul: R.lignes[R.formesLignes[i]].coul, c: R.lignes[R.formesLignes[i]].c }, geometry: { type: 'LineString', coordinates: f } }));
-      map.addSource('bus-lignes', { type: 'geojson', data: { type: 'FeatureCollection', features: traces } });
-      // Les lignes : un liseré blanc sous un trait plein de la couleur du réseau, et le numéro de la ligne posé le long du trait.
-      map.addLayer({ id: 'bus-lignes-bord', type: 'line', source: 'bus-lignes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3, 14, 6.5, 17, 10], 'line-opacity': 0.85 } });
-      map.addLayer({ id: 'bus-lignes', type: 'line', source: 'bus-lignes', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': ['get', 'coul'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 14, 3.8, 17, 6], 'line-opacity': 0.95 } });
-      map.addLayer({ id: 'bus-lignes-nom', type: 'symbol', source: 'bus-lignes', minzoom: 13, layout: { 'symbol-placement': 'line', 'symbol-spacing': 360, 'text-field': ['get', 'c'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 11, 'text-keep-upright': true, 'text-padding': 6 }, paint: { 'text-color': ['get', 'coul'], 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 } });
-      map.addSource('bus-arrets', { type: 'geojson', data: { type: 'FeatureCollection', features: R.arrets.map((a, i) => ({ type: 'Feature', properties: { i, nom: a[2] }, geometry: { type: 'Point', coordinates: [a[0], a[1]] } })) } });
-      map.addLayer({ id: 'bus-arrets', type: 'circle', source: 'bus-arrets', minzoom: 12.5, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 2.5, 16, 5], 'circle-color': '#ffffff', 'circle-stroke-color': '#1a2e4a', 'circle-stroke-width': 1.4 } });
-      map.addLayer({ id: 'bus-arrets-nom', type: 'symbol', source: 'bus-arrets', minzoom: 15, layout: { 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 11.5, 'text-offset': [0, 0.9], 'text-anchor': 'top', 'text-optional': true }, paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 } });
-      map.addSource('bus', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      /* Les véhicules, comme sur la carte de Biot : de loin, un bus vu du dessus, de la couleur de sa ligne et tourné dans le
-         sens de la route ; de près (zoom 15,5), un petit volume, plus long que nature pour se voir, qui se lit en vue
-         inclinée. Les cars BreizhGo sont plus longs, bordés de sombre. */
-      for (let li = 0; li < R.lignes.length; li++) if (!map.hasImage('bus-v-' + li)) {
-        const l = R.lignes[li], car = !!l.r, W = car ? 84 : 72, H = 30, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-        const rond = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
-        rond(2, 2, W - 4, H - 4, 7); g.fillStyle = l.coul; g.fill(); g.lineWidth = 2.5; g.strokeStyle = car ? '#1a2e4a' : '#ffffff'; g.stroke();
-        rond(W - 15, 6, 8, H - 12, 3); g.fillStyle = 'rgba(210,230,245,0.95)'; g.fill();               // pare-brise, à l'avant (vers l'est de l'image)
-        rond(9, 7, W - 28, 4, 2); g.fillStyle = 'rgba(255,255,255,0.55)'; g.fill(); rond(9, H - 11, W - 28, 4, 2); g.fill();   // vitres des flancs
-        rond(W / 2 - 9, H / 2 - 4, 14, 8, 2); g.fillStyle = 'rgba(0,0,0,0.18)'; g.fill();             // la clim sur le toit
-        map.addImage('bus-v-' + li, g.getImageData(0, 0, W, H), { pixelRatio: 2 });
-      }
-      map.addSource('bus-boites', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      map.addLayer({ id: 'bus-3d', type: 'fill-extrusion', source: 'bus-boites', minzoom: 15.5, paint: { 'fill-extrusion-color': ['get', 'coul'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': 0, 'fill-extrusion-opacity': 0.95 } });
-      map.addLayer({ id: 'bus', type: 'symbol', source: 'bus', maxzoom: 15.5, layout: { 'icon-image': ['concat', 'bus-v-', ['to-string', ['get', 'l']]], 'icon-rotate': ['get', 'cap'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 13, 0.85, 15, 1.1], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
-      map.addLayer({ id: 'bus-code', type: 'symbol', source: 'bus', minzoom: 12.5, layout: { 'text-field': ['get', 'c'], 'text-font': ['Source Sans Pro Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 12.5, 9, 16, 12], 'text-offset': [0, -1.25], 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': ['get', 'coul'], 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
-      const filtrer = () => { const f = ['any', ...R.lignes.map((_, li) => li).filter(visible).map(li => ['==', ['get', 'l'], li])]; for (const id of ['bus-lignes-bord', 'bus-lignes', 'bus-lignes-nom', 'bus', 'bus-code', 'bus-3d']) map.setFilter(id, f); };
-      app.legende(c, [...R.lignes.slice(0, PRINC).map((l, i) => ({ cle: String(i), couleur: l.coul, texte: l.c })), { cle: 'autres', couleur: '#8a94a6', texte: 'autres lignes' }, ...(R.lignes.some(l => l.r) ? [{ cle: 'cars', couleur: '#cf7a26', texte: 'cars BreizhGo' }] : [])], () => { filtrer(); poser(); }, masques);
-      const poser = () => {
-        if (app.active !== qBus) return;
-        const { h, liste } = courses(), feats = [], boites = [];
-        for (const [k, dec] of liste) {
-          const t = h.min + dec - k[3], ecarts = R.temps[k[4]]; if (t < 0 || t > ecarts[ecarts.length - 1]) continue;
-          const m = R.motifs[k[0]]; if (!visible(m[0])) continue;
-          let i = 0; while (i < ecarts.length - 2 && ecarts[i + 1] <= t) i++;
-          const r = ecarts[i + 1] > ecarts[i] ? (t - ecarts[i]) / (ecarts[i + 1] - ecarts[i]) : 0, fr = m[3][i] + (m[3][i + 1] - m[3][i]) * r, l = R.lignes[m[0]];
-          // Le cap : la direction du tracé un peu plus loin (ou un peu avant, en bout de ligne), en degrés depuis le nord.
-          const p = point(m[1], fr), q = point(m[1], Math.min(1, fr + 0.004)), q0 = q[0] === p[0] && q[1] === p[1] ? point(m[1], Math.max(0, fr - 0.004)) : null;
-          const [dx, dy] = q0 ? [p[0] - q0[0], p[1] - q0[1]] : [q[0] - p[0], q[1] - p[1]], cap = Math.atan2(dx * Math.cos(p[1] * Math.PI / 180), dy) * 180 / Math.PI;
-          feats.push({ type: 'Feature', properties: { l: m[0], c: l.c, coul: l.coul, txt: l.txt, car: l.r ? 1 : 0, cap: cap - 90, d: R.destinations[k[2]], s: m[2][i + 1], a: hhmm(k[3] + ecarts[i + 1]) }, geometry: { type: 'Point', coordinates: p } });
-          // Le volume : un rectangle de 26 m sur 8 (32 m pour un car), dans l'axe de la route, haut de 7 m.
-          const Lm = (l.r ? 32 : 26) / 2, Wm = 4, kx = 1 / (111320 * Math.cos(p[1] * Math.PI / 180)), ky = 1 / 110540, a = cap * Math.PI / 180, ux = Math.sin(a), uy = Math.cos(a);
-          const coin = (u, v) => [p[0] + (ux * u + uy * v) * kx, p[1] + (uy * u - ux * v) * ky];
-          boites.push({ type: 'Feature', properties: { l: m[0], coul: l.coul, h: 7 }, geometry: { type: 'Polygon', coordinates: [[coin(Lm, Wm), coin(Lm, -Wm), coin(-Lm, -Wm), coin(-Lm, Wm), coin(Lm, Wm)]] } });
-        }
-        qBus.dernierLot = feats;
-        if (map.getSource('bus')) { map.getSource('bus').setData({ type: 'FeatureCollection', features: feats }); map.getSource('bus-boites').setData({ type: 'FeatureCollection', features: boites }); }
-        const perime = R.fin && h.auj[0] > R.fin;
-        c.querySelector('.etat').innerHTML = perime ? `Les horaires de la carte ont expiré le ${R.fin.slice(6)}/${R.fin.slice(4, 6)} : il faut relancer le relais.`
-          : (() => { const nc = feats.filter(f => f.properties.car).length, nb = feats.length - nc; return `<span class="fort">${nb} bus</span>${nc ? ` et <span class="fort">${nc} car${nc > 1 ? 's' : ''}</span>` : ''} en route d'après l'horaire, ${JOURS_BUS[h.auj[1]]} à ${hhmm(h.min)}.`; })();
-      };
-      qBus.feats = () => qBus.dernierLot || [];
-      qBus.prochain = ll => { const pt = map.project(ll); let mieux = null, dmin = 26; for (const f of qBus.dernierLot || []) { const q = map.project(f.geometry.coordinates), d = Math.hypot(q.x - pt.x, q.y - pt.y); if (d < dmin) { dmin = d; mieux = f; } } return mieux; };
-      filtrer(); poser(); clearInterval(qBus.minuteur); qBus.minuteur = setInterval(poser, 5000);
-    },
-    toucher(app, ll) {
-      const R = qBus.R; if (!R || !map.getLayer('bus')) return;
-      const pt = map.project(ll), boite = r => [[pt.x - r, pt.y - r], [pt.x + r, pt.y + r]];
-      const b = map.queryRenderedFeatures(boite(14), { layers: ['bus'] })[0] || (map.getZoom() >= 15.5 && qBus.prochain(ll));
-      if (b) { const p = b.properties; app.bulle(ll, `<span class="fort">${+p.car ? 'Car BreizhGo' : 'Ligne'} ${app.propre(p.c)} → ${app.propre(p.d)}</span><small>Prochain arrêt : ${app.propre(R.arrets[p.s][2])}, à ${p.a} d'après l'horaire.</small><small>Position tirée de l'horaire, pas du bus lui-même.</small>`); return; }
-      const a = map.queryRenderedFeatures(boite(12), { layers: ['bus-arrets'] })[0];
-      if (a) {
-        const ia = a.properties.i, { h, liste } = qBus.courses(), passages = [];
-        for (const [k, dec] of liste) {
-          const m = R.motifs[k[0]], j = m[2].indexOf(ia); if (j < 0 || j === m[2].length - 1) continue;   // au terminus, on descend : ce n'est pas un départ
-          const quand = k[3] + R.temps[k[4]][j] - dec, dans = quand - h.min; if (dans < -0.5 || dans > 90) continue;
-          passages.push([dans, quand, m[0], R.destinations[k[2]]]);
-        }
-        passages.sort((x, y) => x[0] - y[0]);
-        const lignes = passages.slice(0, 8).map(([dans, quand, li, d]) => { const l = R.lignes[li]; return `<span style="display:flex;gap:6px;align-items:center;margin:2px 0"><b style="background:${l.coul};color:${l.txt};border-radius:4px;padding:0 5px;font-size:11.5px">${app.propre(l.c)}</b><span style="flex:1">${app.propre(d)}</span><span>${dans < 1 ? 'maintenant' : Math.round(dans) + ' min'}</span></span>`; }).join('');
-        app.bulle(ll, `<span class="fort">${app.propre(a.properties.nom)}</span>${passages.length ? `<small>Prochains passages d'après l'horaire :</small>${lignes}` : '<small>Aucun passage prévu dans l\'heure et demie.</small>'}`);
-        return;
-      }
-      const l = map.queryRenderedFeatures(boite(8), { layers: ['bus-lignes'] })[0];
-      if (l) { const li = R.lignes[l.properties.l]; app.bulle(ll, `<span class="fort">${li.r ? 'Car BreizhGo' : 'Ligne'} ${app.propre(li.c)}</span><small>${app.propre(li.n)}</small>`); return; }
-      app.bullePoint(ll);   // rien du thème sous le doigt : la bulle du fond (lieu, altitude…)
-    },
-    fermer(app) { clearInterval(qBus.minuteur); app.retirer('bus-code', 'bus', 'bus-3d', 'bus-boites', 'bus-arrets-nom', 'bus-arrets', 'bus-lignes-nom', 'bus-lignes', 'bus-lignes-bord'); app.sansBulle(); }
-  };
+  // ---------- Bus : le réseau TUB et les cars BreizhGo de la baie, d'après les horaires (socle/bus.js) ----------
+  const qBus = Socle.bus.theme({ url: '../transports/baie.json', reseaux: 'Le réseau TUB de Saint-Brieuc et les cars BreizhGo qui desservent la baie (Paimpol, Lamballe, Erquy, Guingamp, Rostrenen…)' });
 
   // Se déplacer : à vélo, en bus.
   famille('Se déplacer', qVelo);
