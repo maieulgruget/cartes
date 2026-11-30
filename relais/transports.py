@@ -204,7 +204,7 @@ def ajouter(A, g, r, ri):
             l = LineString(coords)
             idx_forme[cle] = len(A['formes']); A['formes'].append(l); formes_l[idx_forme[cle]] = l
         return idx_forme[cle]
-    idx_motif, brutes = {}, {}
+    idx_motif, brutes, n0 = {}, {}, len(A['courses'])
     for t in trips:
         sts = sorted(par_course[t['trip_id']], key=lambda s: int(s['stop_sequence']))
         # Un tracé publié, sinon la suite des arrêts (des réseaux ne publient pas de tracés).
@@ -245,8 +245,10 @@ def ajouter(A, g, r, ri):
     utilises = {c[1] for c in A['courses']}
     A['services'].update({k: v for k, v in services.items() if k in utilises})
     info = (g.get('feed_info') or [{}])[0]
-    # Fin de validité : celle que le réseau déclare, sinon le dernier jour où l'une de ses courses roule.
-    fin = info.get('feed_end_date') or max([v[2] for v in services.values() if v[2] != '00000000'] + [d for v in services.values() for d in v[3]] or [''])
+    # Fin de validité : le dernier jour où l'une des courses gardées roule (ou la date que déclare le réseau, si elle va
+    # plus loin) ; un réseau sans course dans la fenêtre ne compte pas (sa date dépassée ferait croire la carte périmée).
+    gardes = [A['services'][c[1]] for c in A['courses'][n0:]] if len(A['courses']) > n0 else []
+    fin = max([v[2] for v in gardes if v[2] not in ('00000000', '99999999')] + [d for v in gardes for d in v[3]] + ([info['feed_end_date']] if info.get('feed_end_date') and gardes else []) or [''])
     A['reseaux'].append({'nom': r['nom'], 'source': r['source'], 'fin': fin})
     print('  ', r['nom'], ':', len(routes), 'lignes,', len(trips), 'courses, valable jusqu\'au', fin)
 
