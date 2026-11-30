@@ -58,6 +58,18 @@ Les tracés s'enregistrent sous un nom (« Enregistrer ») et se ressortent d'un
 La même retouche des points (`Socle.editeurPoints`, dans `socle/socle.js`) sert à la route à la voile et au parcours de
 plongée.
 
+`socle/bus.js` : thème « Bus » commun et option « En bus » de l'itinéraire, d'après les horaires publiés (GTFS,
+transport.data.gouv.fr, ODbL) que `relais/transports.py` réduit par zone dans `transports/<zone>.json` (baie, azur,
+annecy, tarentaise, reunion, corse ; tâche planifiée « Horaires des bus » chaque lundi, fenêtre de 45 jours). Les
+véhicules sont placés d'après l'horaire, à la seconde, et roulent en continu le long de leur tracé (rafraîchis d'autant
+plus souvent qu'on est près, seulement ceux de la vue) ; de près, un volume translucide (caisse, vitres, toit). Un
+véhicule touché se suit : sa ligne passe en avant, ses prochains arrêts et leurs heures s'affichent, « Suivre ce bus »
+garde la carte sur lui. Un arrêt touché donne ses prochains passages et ses lignes ; la recherche trouve une ligne ou un
+arrêt. Dans l'itinéraire (`opts.bus` : le fichier de la zone), chaque étape se fait à pied ou en bus : balayage des
+connexions du jour (CSA), marche jusqu'à l'arrêt à 4,5 km/h sur une ligne droite allongée d'un tiers (1,5 km au plus),
+correspondances à pied de 400 m au plus avec deux minutes de battement ; une étape où aucun bus ne bat la marche de trois
+minutes reste à pied. Pas de position en direct : un retard ne se voit pas.
+
 `socle/refuges.js` : thème « Refuges » (Tarentaise, les deux cartes champignons, Corse). Refuges gardés, cabanes et gîtes
 d'étape de refuges.info (CC BY-SA 2.0), lus par la page pour la vue affichée ; un toucher ouvre la fiche (places, eau,
 bois, poêle, accès, remarques, date de mise à jour), qui s'imprime avec la carte autour.

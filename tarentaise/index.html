@@ -26,6 +26,7 @@
 <script src="../socle/foret.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/refuges.js"></script>
+<script src="../socle/bus.js"></script>
 </head>
 <body>
 <script>
@@ -337,6 +338,7 @@
   // ---------- Itinéraire : profil, temps, pentes traversées et dominantes, soleil ----------
   const T = Socle.traceOutils, L = Socle.lumiere;
   const qTrace = Socle.trace({
+    bus: '../transports/tarentaise.json',
     cle: 'tarentaise', nom: 'Sortie au-dessus des Chapelles', libelle: 'Par où monter ?', sentiers: 'choix', allure: { montee: 400 },   // à skis on coupe droit ; l'été, le bouton fait suivre les sentiers
     aide: 'Tracé posé au doigt. La carte en tire le profil et le dénivelé, un temps de montée (dénivelé et distance combinés), la longueur passée sur des pentes de 30° ou plus et leur orientation, les pentes raides qui dominent le tracé à moins de 80 m, et l\'heure d\'arrivée du soleil. Entre deux points, le tracé coupe droit. Les pentes lointaines (couloirs, grandes faces) ne sont pas comptées, et la carte ne sait rien de la neige.',
     intro: 'Touche la carte pour poser le départ, puis chaque point de passage jusqu\'au sommet.',
@@ -385,6 +387,7 @@
   famille('Soleil', Socle.lumiere.duree({ theme: 'Sur la journée', fuseau: 'Europe/Paris', noteDuree: 'Un versant qui ne voit le soleil que deux heures en décembre garde sa neige froide : c\'est ce qui dit à quelle heure passer.' }));
   app.question(qPentes);
   app.question(qTrace);
+  app.question(Socle.bus.theme({ url: '../transports/tarentaise.json', reseaux: "Les navettes de Bourg-Saint-Maurice et le funiculaire des Arcs" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   app.question(Socle.refuges.theme());
   app.question(Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
   // Le fond en direct, sans thème ouvert : la pluie au radar, la lumière et les ombres de l'heure, l'isotherme 0 °C.

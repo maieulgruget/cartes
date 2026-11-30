@@ -21,6 +21,7 @@
 <script src="../socle/socle.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/direct.js"></script>
+<script src="../socle/bus.js"></script>
 </head>
 <body>
 <script>
@@ -58,6 +59,7 @@
   famille('Plonger', P.themes.parcours);
   famille('Plonger', P.themes.niveaux);
   famille('Plonger', P.themes.conditions);
+  famille('Plonger', Socle.bus.theme({ url: '../transports/azur.json', reseaux: "Envibus (Antibes, Sophia Antipolis), Palmbus (Cannes), Sillages, Lignes d'Azur et les cars Zou !" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   // Bascule en 3D ; une vue reçue par un lien garde son inclinaison.
   const incl = app.map.getPitch();
   setTimeout(() => { app.mettre3d(true); if (incl > 5) setTimeout(() => app.map.easeTo({ pitch: incl, duration: 300 }), 750); }, 400);
