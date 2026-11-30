@@ -40,14 +40,23 @@ tracé. Le doigt (ou la souris) promené sur le profil pose un repère au même 
 cela marche aussi sur la copie du profil en plein écran. Branché sur l'itinéraire commun (`socle/trace.js`), les randos,
 le parcours de plongée et la route à la voile.
 
-Itinéraire (`socle/trace.js`) : heure de départ réglable par quarts d'heure ; la carte en tire l'heure d'arrivée et
-l'heure de passage en chaque point du profil (plat et dénivelé comptés à part, le plus long plus la moitié de l'autre ;
-allures de la carte dans `opts.allure`, pauses non comptées). Le point rouge du tracé porte son nom (ce que l'analyse de
-la carte y signale). Tracé gardé sous un autre thème : la pastille « Tracé » propose « Profil », un bandeau posé au-dessus
-des commandes du thème ; le doigt levé, le thème en cours répond pour ce point du tracé (`q.toucher`, sauf
+Itinéraire (`socle/trace.js`) : on pose le départ, puis l'arrivée ; toucher le tracé y insère un point de passage à
+l'endroit touché (ou « + Point de passage », puis l'endroit voulu : le point se range entre les deux qui l'encadrent, là où
+il allonge le moins le tracé). Toucher un point ouvre sa bulle (déplacer, retirer, et pour un point de passage une pause
+réglable par quarts d'heure) ; un point se fait aussi glisser. « ↶ Annuler » revient sur la dernière retouche ;
+« Inverser » et « Retour au départ » complètent. Seuls les brins qui touchent le point retouché sont recherchés à nouveau
+sur les sentiers. Points numérotés sur la carte (A, 1, 2…, B) et sur le profil. Heure de départ réglable par quarts
+d'heure ; l'horaire se calcule étape par étape (plat et dénivelé comptés à part, le plus long plus la moitié de l'autre ;
+allures de la carte dans `opts.allure`), pauses comprises. Avec des points de passage, une feuille de route donne chaque
+point (nommé d'après le lieu-dit le plus proche, géocodage inverse de l'IGN) et son heure, chaque étape et sa durée ; le
+GPX porte les points (wpt) en plus de la trace. Le point rouge du tracé porte son nom (ce que l'analyse de la carte y
+signale). Tracé gardé sous un autre thème : la pastille « Tracé » propose « Profil », un bandeau posé au-dessus des
+commandes du thème ; le doigt levé, le thème en cours répond pour ce point du tracé (`q.toucher`, sauf
 `q.auTrace === false`).
 Les tracés s'enregistrent sous un nom (« Enregistrer ») et se ressortent d'un toucher ; ils restent sur l'appareil
 (`cartes.trace.<clé>.gardes`), le GPX sert à les emporter.
+La même retouche des points (`Socle.editeurPoints`, dans `socle/socle.js`) sert à la route à la voile et au parcours de
+plongée.
 
 `socle/refuges.js` : thème « Refuges » (Tarentaise, les deux cartes champignons, Corse). Refuges gardés, cabanes et gîtes
 d'étape de refuges.info (CC BY-SA 2.0), lus par la page pour la vue affichée ; un toucher ouvre la fiche (places, eau,
