@@ -72,7 +72,7 @@ TYPES = {'0': 'tram', '1': 'metro', '2': 'train', '4': 'bateau', '5': 'funi', '6
 COULEURS = {'bus': '1a2e4a', 'car': 'cf7a26', 'train': '6c3d91', 'tram': '2a9d8f', 'metro': 'c1121f', 'funi': '2b6cb0', 'bateau': '1d6fa5'}
 
 
-def lire(url, timeout=240, essais=3):
+def lire(url, timeout=120, essais=3):
     req = urllib.request.Request(url, headers={'User-Agent': 'cartes (github.com/maieulgruget/cartes)'})
     for k in range(essais):   # une connexion coupée en route se retente, deux fois
         try:
@@ -85,10 +85,12 @@ def lire(url, timeout=240, essais=3):
             time.sleep(5 * (k + 1))
 
 
-def adresse(r):
-    """L'adresse du fichier GTFS du jeu, relue dans le catalogue (ou r['url'], s'il est donné)."""
+def adresses(r):
+    """Les adresses où lire le fichier GTFS du jeu, dans l'ordre : r['url'] s'il est donné, sinon celle que publie le
+    réseau (relue dans le catalogue), puis la dernière copie que transport.data.gouv.fr en a gardée (quand le serveur du
+    réseau ne répond pas : celui d'Envibus coupe souvent)."""
     if r.get('url'):
-        return r['url']
+        return [r['url']]
     j = json.loads(lire(CATALOGUE + r['jeu'], 60))
     res = [x for x in j.get('resources', []) if (x.get('format') or '').upper() == 'GTFS']
     if r.get('titre'):
@@ -96,7 +98,23 @@ def adresse(r):
     if not res:
         raise RuntimeError('aucun fichier GTFS dans le jeu ' + r['jeu'])
     res.sort(key=lambda x: x.get('updated') or '', reverse=True)   # le plus récent d'abord
-    return res[0].get('original_url') or res[0].get('url')
+    x = res[0]
+    l = [u for u in (x.get('original_url'), x.get('url')) if u]
+    copies = [h for h in j.get('history', []) if (h.get('payload') or {}).get('title') == x.get('title') and (h.get('payload') or {}).get('permanent_url')]
+    copies.sort(key=lambda h: h.get('inserted_at') or '', reverse=True)
+    if copies:
+        l.append(copies[0]['payload']['permanent_url'])
+    return l
+
+
+def lire_gtfs(r):
+    erreur = None
+    for u in adresses(r):
+        try:
+            return lire_zip(u)
+        except Exception as e:
+            print('     ', u[:80], ':', e); erreur = e
+    raise erreur
 
 
 def lire_zip(source):
@@ -238,8 +256,8 @@ def zone(nom, Z, fichiers=None):
     print(nom)
     for ri, r in enumerate(Z['reseaux']):
         try:
-            source = (fichiers or {}).get(r['nom']) or adresse(r)
-            ajouter(A, lire_zip(source), r, ri)
+            source = (fichiers or {}).get(r['nom'])
+            ajouter(A, lire_zip(source) if source else lire_gtfs(r), r, ri)
         except Exception as e:   # un réseau qui ne répond pas n'empêche pas les autres
             print('  ', r['nom'], 'illisible :', e)
             A['reseaux'].append({'nom': r['nom'], 'source': r['source'], 'fin': ''})
