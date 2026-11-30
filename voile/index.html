@@ -426,7 +426,7 @@
       <path d="M${x1.toFixed(1)} ${y1.toFixed(1)} l${(Math.sin(a + 0.5) * 5).toFixed(1)} ${(-Math.cos(a + 0.5) * 5).toFixed(1)} M${x1.toFixed(1)} ${y1.toFixed(1)} l${(Math.sin(a - 0.5) * 5).toFixed(1)} ${(-Math.cos(a - 0.5) * 5).toFixed(1)}" stroke="#b8963e" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
   }
   const qRoute = {
-    plein: () => ({ bloc: ['.bords', '.profil'], boutons: ['.undo', '.raz', '.comp'] }),
+    plein: () => ({ bloc: ['.bords', '.profil'], boutons: ['.pass', '.undo', '.raz', '.comp'] }),
     theme: 'Route', libelle: 'Quelle route, à quelle allure ?',
     aide: 'Route posée au doigt, point par point. Chaque tronçon porte son numéro sur la carte et dans la liste, avec sa distance en milles, son cap vrai (par rapport au nord, quelle que soit l\'orientation de la carte) et son allure sous le vent prévu à l\'heure de départ choisie : le vent est lu au milieu de la route, à 10 m de hauteur, et tourne avec l\'heure, ce qui change les allures. La couleur du tronçon est celle de son allure. Le petit schéma montre le bateau cap en haut, la flèche dorée du vent tel qu\'il arrive, et la voile du côté où elle se met. Un tronçon à moins de 40° du vent est « vent debout » : il faudra tirer des bords, et la distance réelle sera plus longue, d\'environ 40 % à un angle de remontée de 45°. La durée est une simple division par la vitesse choisie. Les flèches blanches, à chaque point, donnent le vent prévu à cet endroit : elles pointent là où il va. Le profil des fonds suit la route sur le modèle du Shom (maille de 100 m). La carte signale les marques cardinales et de danger isolé du Shom (et, hors de ses fichiers, les roches et épaves d\'OpenStreetMap) à moins de 0,2 mille de la route : ce relevé ne vaut pas la carte marine, et une roche isolée n\'apparaît pas dans un modèle à 100 m.',
     async ouvrir(app) {
@@ -434,12 +434,23 @@
         <div class="profil"></div><p class="mer petit2"></p><p class="dangers petit2"></p>
         <div class="ligne"><label style="min-width:98px">Heure de départ</label><input type="range" class="hd" min="0" max="23" value="${heureDep}" style="flex:1;min-width:100px"><span class="fort v-hd" style="min-width:74px;text-align:right"></span></div>
         <div class="ligne"><label style="min-width:98px">Vitesse du bateau</label><input type="range" class="vit" min="2" max="9" step="0.5" value="${allure5}" style="flex:1;min-width:100px"><span class="fort v-vit" style="min-width:74px;text-align:right"></span></div>
-        <div class="puces"><button class="undo">Retirer le dernier point</button><button class="raz">Effacer la route</button><button class="comp">Comparer les heures de départ</button></div><div class="departs"></div>`);
+        <div class="puces"><button class="pass" aria-pressed="false" title="Le prochain toucher de la carte s'insère dans la route">+ Point de passage</button><button class="undo">↶ Annuler</button><button class="raz">Effacer la route</button><button class="comp">Comparer les heures de départ</button></div><div class="departs"></div>`);
       c.querySelector('.comp').onclick = () => { qRoute.comparer = !qRoute.comparer; qRoute.calculer(app); };
       c.querySelector('.hd').oninput = e => { heureDep = +e.target.value; qRoute.calculer(app); };
       c.querySelector('.vit').oninput = e => { allure5 = +e.target.value; qRoute.calculer(app); };
-      c.querySelector('.undo').onclick = () => { route.pop(); qRoute.calculer(app); };
-      c.querySelector('.raz').onclick = () => { route = []; qRoute.calculer(app); };
+      // Retouches : annuler revient à l'état d'avant (sinon retire le dernier point) ; « Point de passage » insère le prochain toucher.
+      const histo = qRoute.histo = [];
+      qRoute.changer = nv => { histo.push(route.slice()); if (histo.length > 40) histo.shift(); route = nv; qRoute.couleurs = null; qRoute.calculer(app); };
+      c.querySelector('.undo').onclick = () => { if (histo.length) route = histo.pop(); else route.pop(); qRoute.couleurs = null; qRoute.calculer(app); };
+      c.querySelector('.raz').onclick = () => qRoute.changer([]);
+      qRoute.passage = false;
+      c.querySelector('.pass').onclick = e => { qRoute.passage = !qRoute.passage && route.length >= 2; e.currentTarget.setAttribute('aria-pressed', String(qRoute.passage)); if (qRoute.passage) c.querySelector('.etat').innerHTML = '<span class="fort">Touche la carte</span> là où la route doit passer : le point se place entre les deux qui l\'encadrent.'; else qRoute.calculer(app); };
+      /* Sur la carte : toucher la route y insère un point, toucher un point le déplace ou le retire, le faire glisser le
+         déplace (Socle.editeurPoints). */
+      if (qRoute._ed) qRoute._ed.detacher();
+      qRoute._ed = Socle.editeurPoints(app, { points: 'route-points', ligne: 'route-bord', pts: () => route,
+        apercu: p => { const sv = route; route = p; qRoute.dessiner(app, null); route = sv; }, changer: nv => qRoute.changer(nv),
+        nom: i => i === 0 ? 'Départ' : i === route.length - 1 ? 'Arrivée' : 'Point de passage ' + i });
       c.querySelector('.bords').onclick = e => {   // toucher un tronçon de la liste le montre sur la carte
         const d = e.target.closest('div[data-k]'); if (!d) return; const k = +d.dataset.k, a = route[k - 1], b = route[k]; if (!a || !b) return;
         map.fitBounds([[Math.min(a[0], b[0]), Math.min(a[1], b[1])], [Math.max(a[0], b[0]), Math.max(a[1], b[1])]], { padding: app.marges({ top: 90, bottom: innerHeight * 0.5, left: 50, right: 70 }), maxZoom: 14.5, duration: 800, bearing: map.getBearing(), pitch: map.getPitch() });
@@ -455,14 +466,14 @@
         fc.features.push({ type: 'Feature', properties: { c: coul ? coul[2] : '#1a2e4a', debout: coul && coul[0] === 'debout' ? 1 : 0 }, geometry: { type: 'LineString', coordinates: [route[i - 1], route[i]] } });
         fc.features.push({ type: 'Feature', properties: { r: 'num', n: String(i), c: coul ? coul[2] : '#1a2e4a' }, geometry: { type: 'Point', coordinates: [(route[i - 1][0] + route[i][0]) / 2, (route[i - 1][1] + route[i][1]) / 2] } });
       }
-      route.forEach((p, i) => fc.features.push({ type: 'Feature', properties: { r: i === 0 ? 'depart' : i === route.length - 1 ? 'arrivee' : 'point', nom: i === 0 ? 'départ' : i === route.length - 1 && i > 0 ? 'arrivée' : '' }, geometry: { type: 'Point', coordinates: p } }));
+      route.forEach((p, i) => fc.features.push({ type: 'Feature', properties: { i, r: i === 0 ? 'depart' : i === route.length - 1 ? 'arrivee' : 'point', nom: i === 0 ? 'départ' : i === route.length - 1 && i > 0 ? 'arrivée' : '' }, geometry: { type: 'Point', coordinates: p } }));
       if (map.getSource('route')) { map.getSource('route').setData(fc); return; }
       map.addSource('route', { type: 'geojson', data: fc });
       const ligne = ['==', ['geometry-type'], 'LineString'];
       map.addLayer({ id: 'route-bord', type: 'line', source: 'route', filter: ligne, layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#ffffff', 'line-width': 8, 'line-opacity': 0.95 } });
       map.addLayer({ id: 'route-ligne', type: 'line', source: 'route', filter: ['all', ligne, ['==', ['get', 'debout'], 0]], layout: { 'line-cap': 'round' }, paint: { 'line-color': ['get', 'c'], 'line-width': 5 } });
       map.addLayer({ id: 'route-debout', type: 'line', source: 'route', filter: ['all', ligne, ['==', ['get', 'debout'], 1]], paint: { 'line-color': ['get', 'c'], 'line-width': 5, 'line-dasharray': [1.2, 1] } });
-      map.addLayer({ id: 'route-points', type: 'circle', source: 'route', filter: ['in', ['get', 'r'], ['literal', ['depart', 'arrivee', 'point']]], paint: { 'circle-radius': ['match', ['get', 'r'], 'point', 4.5, 7.5], 'circle-color': ['match', ['get', 'r'], 'depart', '#2a9d8f', 'arrivee', '#b8963e', '#1a2e4a'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+      map.addLayer({ id: 'route-points', type: 'circle', source: 'route', filter: ['in', ['get', 'r'], ['literal', ['depart', 'arrivee', 'point']]], paint: { 'circle-radius': ['match', ['get', 'r'], 'point', 7, 8.5], 'circle-color': ['match', ['get', 'r'], 'depart', '#2a9d8f', 'arrivee', '#b8963e', '#1a2e4a'], 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       map.addLayer({ id: 'route-num-rond', type: 'circle', source: 'route', filter: ['==', ['get', 'r'], 'num'], paint: { 'circle-radius': 10, 'circle-color': '#ffffff', 'circle-stroke-color': ['get', 'c'], 'circle-stroke-width': 2.5 } });
       map.addLayer({ id: 'route-num', type: 'symbol', source: 'route', filter: ['==', ['get', 'r'], 'num'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#10192a' } });
       map.addLayer({ id: 'route-noms', type: 'symbol', source: 'route', filter: ['in', ['get', 'r'], ['literal', ['depart', 'arrivee']]], layout: { 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12.5, 'text-offset': [0, -1.2], 'text-anchor': 'bottom', 'text-allow-overlap': true }, paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
@@ -553,8 +564,13 @@
       map.addSource('routevent', { type: 'geojson', data: fc });
       map.addLayer({ id: 'routevent', type: 'symbol', source: 'routevent', layout: { 'icon-image': 'fleche', 'icon-rotate': ['get', 'rot'], 'icon-rotation-alignment': 'map', 'icon-offset': [0, -22], 'icon-allow-overlap': true, 'text-field': ['get', 't'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-offset': [1.6, 0.9], 'text-anchor': 'left', 'text-allow-overlap': true }, paint: { 'text-color': '#1a2e4a', 'text-halo-color': '#ffffff', 'text-halo-width': 2 } });
     },
-    toucher(app, ll) { route.push([+ll.lng.toFixed(5), +ll.lat.toFixed(5)]); qRoute.calculer(app); },
-    fermer(app) { app.retirer('routevent', 'route-noms', 'route-num', 'route-num-rond', 'route-points', 'route-debout', 'route-ligne', 'route-bord'); if (map.getSource('route')) map.removeSource('route'); }
+    toucher(app, ll) {
+      if (qRoute._ed && qRoute._ed.toucher(app, ll)) return;
+      const p = [+ll.lng.toFixed(5), +ll.lat.toFixed(5)];
+      if (qRoute.passage && route.length >= 2) { qRoute.passage = false; qRoute._c.querySelector('.pass').setAttribute('aria-pressed', 'false'); qRoute._ed.inserer(p); return; }
+      qRoute.changer(route.concat([p]));
+    },
+    fermer(app) { qRoute.passage = false; if (qRoute._ed) { qRoute._ed.detacher(); qRoute._ed = null; } app.retirer('routevent', 'route-noms', 'route-num', 'route-num-rond', 'route-points', 'route-debout', 'route-ligne', 'route-bord'); if (map.getSource('route')) map.removeSource('route'); }
   };
   app.question(qRoute);
 

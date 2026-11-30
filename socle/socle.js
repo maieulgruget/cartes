@@ -1044,8 +1044,10 @@
         // Un toucher sur la bulle la ferme (et retire son repère) : on retrouve la carte sans avoir à toucher ailleurs.
         bulleCarte.getElement().addEventListener('click', e => { if (!e.target.closest('a, button')) app.sansBulle(); });
         const d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
-        if (map.getSource('pointbulle')) map.getSource('pointbulle').setData(d);
+        if (opts && opts.sansRepere) { if (map.getLayer('pointbulle')) { map.removeLayer('pointbulle'); map.removeSource('pointbulle'); } }
+        else if (map.getSource('pointbulle')) map.getSource('pointbulle').setData(d);
         else { map.addSource('pointbulle', { type: 'geojson', data: d }); map.addLayer({ id: 'pointbulle', type: 'circle', source: 'pointbulle', paint: { 'circle-radius': 6, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
+        return bulleCarte.getElement();   // pour qu'un thème branche les boutons qu'il a mis dans la bulle
       },
       /* Profil lié à la carte : le doigt (ou la souris) promené sur un profil pose un repère sur le tracé, à l'endroit
          correspondant, et un trait sur le profil. svg : le profil du panneau ; o = { x0, x1 : abscisses du départ et de
@@ -1589,5 +1591,64 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) verifier(); });
   })();
 
-  window.Socle = { RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts };
+  /* Points d'un tracé que l'on retouche : commun à l'itinéraire, à la route à la voile et au parcours de plongée.
+       toucher le tracé       insère un point de passage à cet endroit, entre les deux points qui l'encadrent ;
+       toucher un point       ouvre sa bulle : le déplacer (le prochain toucher de la carte le pose), le retirer, et ce
+                              que le thème veut y ajouter (o.bulle : une pause, une heure de passage) ;
+       le faire glisser       le déplace (souris ou doigt), sans faire bouger la carte ;
+       « Point de passage »   (inserer(p)) : le point touché s'insère là où il allonge le moins le tracé.
+     o = { points: id de la couche des points (chaque point porte sa place dans la propriété i), ligne: id de la couche
+           du tracé, pts: () => le tableau des points, segment(ll) : le segment le plus proche (sinon : les lignes droites),
+           apercu(pts) : redessiner pendant un glisser, changer(pts, quoi) : le tracé modifié ({ type, i }),
+           nom(i) : comment appeler le point, bulle(i) : html de plus, brancher(el, i) : ses boutons }.
+     Renvoie { toucher(app, ll) : vrai si le toucher a été pris, inserer(p), enAttente(), annulerAttente() }. */
+  function editeurPoints(app, o) {
+    const map = app.map; let attente = null, apres = 0, tenu = null;
+    const proj = p => map.project(p), dseg = (q, a, b) => { const A = proj(a), B = proj(b), dx = B.x - A.x, dy = B.y - A.y, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((q.x - A.x) * dx + (q.y - A.y) * dy) / L)) : 0; return Math.hypot(A.x + t * dx - q.x, A.y + t * dy - q.y); };
+    const segmentDroit = ll => { const pts = o.pts(), q = proj(ll); let im = -1, dm = Infinity; for (let i = 0; i < pts.length - 1; i++) { const d = dseg(q, pts[i], pts[i + 1]); if (d < dm) { dm = d; im = i; } } return im; };
+    const pres = (ll, r, couche) => { const ls = [].concat(couche).filter(l => map.getLayer(l)); if (!ls.length) return []; const q = proj(ll); return map.queryRenderedFeatures([[q.x - r, q.y - r], [q.x + r, q.y + r]], { layers: ls }); };
+    const nom = i => { const n = o.pts().length; return o.nom ? o.nom(i) : i === 0 ? 'Départ' : i === n - 1 ? 'Arrivée' : 'Point de passage ' + i; };
+    // Le point le moins coûteux où insérer p : celui qui allonge le moins le tracé.
+    function meilleur(p) { const pts = o.pts(); let im = pts.length - 1, cm = Infinity; for (let i = 0; i < pts.length - 1; i++) { const c = distKm(pts[i], p) + distKm(p, pts[i + 1]) - distKm(pts[i], pts[i + 1]); if (c < cm) { cm = c; im = i; } } return im; }
+    function inserer(p, apresI) { const pts = o.pts().slice(); if (pts.length < 2) { pts.push(p); o.changer(pts, { type: 'ajouter', i: pts.length - 1 }); return; } const i = (apresI == null ? meilleur(p) : apresI) + 1; pts.splice(i, 0, p); o.changer(pts, { type: 'inserer', i }); }
+    function ouvrir(i) {
+      const pts = o.pts(), p = pts[i]; if (!p) return;
+      const el = app.bulle({ lng: p[0], lat: p[1] }, `<span class="fort">${nom(i)}</span>${o.bulle ? o.bulle(i) : ''}<span class="puces bpts" style="margin-top:6px"><button class="b-dep">Déplacer</button>${pts.length > 1 ? '<button class="b-ret">Retirer</button>' : ''}</span>`, { sansRepere: true });
+      el.querySelector('.b-dep').onclick = e => { e.stopPropagation(); attente = i; app.sansBulle(); if (o.attente) o.attente(i); app.occupe(true, 'Touche la carte là où poser ' + nom(i).toLowerCase()); setTimeout(() => app.occupe(false), 2400); };
+      const r = el.querySelector('.b-ret'); if (r) r.onclick = e => { e.stopPropagation(); app.sansBulle(); const q = o.pts().slice(); q.splice(i, 1); o.changer(q, { type: 'retirer', i }); };
+      if (o.brancher) o.brancher(el, i, () => ouvrir(i));
+    }
+    // Glisser un point : la carte ne suit pas le doigt, le point si.
+    const debut = e => {
+      if ((e.points && e.points.length !== 1) || !e.features || !e.features.length) return;
+      const i = +e.features[0].properties.i; if (!(i >= 0)) return;
+      e.preventDefault(); tenu = { i, x: e.point.x, y: e.point.y, bouge: false };
+      map.on(e.type === 'touchstart' ? 'touchmove' : 'mousemove', glisse); map.once(e.type === 'touchstart' ? 'touchend' : 'mouseup', fin);
+    };
+    const glisse = e => {
+      if (!tenu) return; if (!tenu.bouge && Math.hypot(e.point.x - tenu.x, e.point.y - tenu.y) < 6) return;
+      e.preventDefault(); tenu.bouge = true; const pts = o.pts().slice(); pts[tenu.i] = [+e.lngLat.lng.toFixed(6), +e.lngLat.lat.toFixed(6)]; tenu.p = pts[tenu.i]; if (o.apercu) o.apercu(pts);
+    };
+    const fin = () => {
+      map.off('touchmove', glisse); map.off('mousemove', glisse); const t = tenu; tenu = null; if (!t || !t.bouge) return;
+      apres = Date.now() + 450; const pts = o.pts().slice(); pts[t.i] = t.p; o.changer(pts, { type: 'deplacer', i: t.i });
+    };
+    map.on('mousedown', o.points, debut); map.on('touchstart', o.points, debut);
+    return {
+      toucher(app, ll) {
+        if (Date.now() < apres) return true;   // la fin d'un glisser n'est pas un toucher
+        const p = [+ll.lng.toFixed(6), +ll.lat.toFixed(6)];
+        if (attente != null) { const i = attente; attente = null; if (o.attente) o.attente(null); const pts = o.pts().slice(); if (!pts[i]) return true; pts[i] = p; o.changer(pts, { type: 'deplacer', i }); return true; }
+        const f = pres(ll, 14, o.points).find(x => x.properties.i != null && x.properties.i !== '');
+        if (f) { ouvrir(+f.properties.i); return true; }
+        if (o.pts().length > 1 && pres(ll, 9, o.ligne).length) { const s = o.segment ? o.segment(ll) : segmentDroit(ll); if (s >= 0) { inserer(p, s); return true; } }
+        return false;
+      },
+      inserer, ouvrir,
+      enAttente: () => attente != null, annulerAttente() { attente = null; if (o.attente) o.attente(null); },
+      detacher() { map.off('mousedown', o.points, debut); map.off('touchstart', o.points, debut); tenu = null; attente = null; }
+    };
+  }
+
+  window.Socle = { RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts, editeurPoints };
 })();

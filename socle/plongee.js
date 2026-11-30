@@ -1200,15 +1200,18 @@
       let pts = garde.lire(CLE, []), tour = 0;
       const q = { theme: 'Parcours', libelle: 'Par où passer ?', aide: aide.parcours, depart: null };
       const niv = () => garde.lire('cartes.plongee.niveau', 20);
-      const dessiner = () => {
-        const d = { type: 'FeatureCollection', features: [] };
+      let ed = null, passage = false; const histo = [];
+      const dessiner = apercu => {
+        const d = { type: 'FeatureCollection', features: [] }, sv = pts; if (apercu) pts = apercu;
         if (pts.length > 1) d.features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: pts } });
-        pts.forEach((p, i) => d.features.push({ type: 'Feature', properties: { n: i === 0 ? 'D' : String(i) }, geometry: { type: 'Point', coordinates: p } }));
+        pts.forEach((p, i) => d.features.push({ type: 'Feature', properties: { i, n: i === 0 ? 'D' : String(i) }, geometry: { type: 'Point', coordinates: p } }));
+        pts = sv;
         if (map.getSource('pl-parcours')) map.getSource('pl-parcours').setData(d);
         else {
           map.addSource('pl-parcours', { type: 'geojson', data: d });
           map.addLayer({ id: 'pl-parcours', type: 'line', source: 'pl-parcours', filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#f4e3b0', 'line-width': 3, 'line-dasharray': [2, 1.2] } });
-          map.addLayer({ id: 'pl-parcours-pts', type: 'circle', source: 'pl-parcours', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+          map.addLayer({ id: 'pl-parcours-pts', type: 'circle', source: 'pl-parcours', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 8, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
+          map.addLayer({ id: 'pl-parcours-num', type: 'symbol', source: 'pl-parcours', filter: ['==', ['geometry-type'], 'Point'], layout: { 'text-field': ['get', 'n'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 10.5, 'text-allow-overlap': true, 'text-ignore-placement': true }, paint: { 'text-color': '#10192a' } });
         }
       };
       async function calculer(c) {
@@ -1236,11 +1239,19 @@
         if (q.depart) { pts = [q.depart]; q.depart = null; }
         const c = q._c = app.repondre(q.libelle, `<p class="etat"></p><div class="pl-prof"></div>
           <div class="puces pl-niv">${[6, 20, 40, 60].map(v => `<button data-n="${v}" aria-pressed="${niv() === v}">${v} m</button>`).join('')}</div>
-          <div class="puces"><button class="pl-annuler">Retirer le dernier point</button><button class="pl-raz">Effacer</button><button class="pl-retour">Boucler au départ</button><button class="pl-partage">Partager</button></div>`);
+          <div class="puces"><button class="pl-pass" aria-pressed="false" title="Le prochain toucher de la carte s'insère dans le parcours">+ Point de passage</button><button class="pl-annuler">↶ Annuler</button><button class="pl-raz">Effacer</button><button class="pl-retour">Boucler au départ</button><button class="pl-partage">Partager</button></div>`);
         c.querySelector('.pl-niv').onclick = e => { const b = e.target.closest('button[data-n]'); if (!b) return; garde.ecrire('cartes.plongee.niveau', +b.dataset.n); c.querySelectorAll('.pl-niv button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); calculer(c); };
-        c.querySelector('.pl-annuler').onclick = () => { pts.pop(); calculer(c); };
-        c.querySelector('.pl-raz').onclick = () => { pts = []; app.survol.retirer('plongee'); calculer(c); };
-        c.querySelector('.pl-retour').onclick = () => { if (pts.length > 1) { pts.push(pts[0].slice()); calculer(c); } };
+        // Retouches : annuler revient à l'état d'avant (sinon retire le dernier point) ; « Point de passage » insère le prochain toucher.
+        const changer = nv => { histo.push(pts.slice()); if (histo.length > 40) histo.shift(); pts = nv; calculer(c); };
+        c.querySelector('.pl-annuler').onclick = () => { if (histo.length) pts = histo.pop(); else pts.pop(); calculer(c); };
+        c.querySelector('.pl-raz').onclick = () => { changer([]); app.survol.retirer('plongee'); };
+        c.querySelector('.pl-retour').onclick = () => { if (pts.length > 1) changer(pts.concat([pts[0].slice()])); };
+        c.querySelector('.pl-pass').onclick = e => { passage = !passage && pts.length >= 2; e.currentTarget.setAttribute('aria-pressed', String(passage)); if (passage) c.querySelector('.etat').innerHTML = '<span class="fort">Touche la carte</span> là où le parcours doit passer : le point se place entre les deux qui l\'encadrent.'; else calculer(c); };
+        /* Sur la carte : toucher le parcours y insère un point, toucher un point le déplace ou le retire, le faire glisser le
+           déplace (Socle.editeurPoints). */
+        if (ed) ed.detacher();
+        ed = Socle.editeurPoints(app, { points: 'pl-parcours-pts', ligne: 'pl-parcours', pts: () => pts, apercu: p => dessiner(p), changer: nv => changer(nv), nom: i => i === 0 ? 'Mise à l\'eau' : i === pts.length - 1 ? 'Dernier point' : 'Point ' + i });
+        q._changer = changer;
         c.querySelector('.pl-partage').onclick = async () => {
           if (pts.length < 2) return; const u = new URL(location.href); u.search = ''; u.searchParams.set('parcours', pts.map(p => p[0].toFixed(5) + ',' + p[1].toFixed(5)).join(';')); u.searchParams.set('theme', 'Parcours');
           if (navigator.share) { try { await navigator.share({ title: 'Parcours de plongée', url: u.toString() }); } catch (e) { } } else { try { await navigator.clipboard.writeText(u.toString()); app.occupe(true, 'Lien copié'); setTimeout(() => app.occupe(false), 1800); } catch (e) { prompt('Lien à copier', u.toString()); } }
@@ -1248,9 +1259,14 @@
         calculer(c);
         if (pts.length > 1) { const b = pts.reduce((a, p) => [Math.min(a[0], p[0]), Math.min(a[1], p[1]), Math.max(a[2], p[0]), Math.max(a[3], p[1])], [180, 90, -180, -90]); map.fitBounds([[b[0], b[1]], [b[2], b[3]]], { padding: app.marges({ top: 90, bottom: 280, left: 50, right: 70 }), maxZoom: 17, duration: 900 }); }
       };
-      q.toucher = (app, ll) => { pts.push([+ll.lng.toFixed(6), +ll.lat.toFixed(6)]); calculer(q._c); };
-      q.plein = () => ({ bloc: '.pl-prof', boutons: ['.pl-annuler', '.pl-raz', '.pl-partage'], consigne: 'Touche la carte pour poser la mise à l\'eau, puis chaque point du parcours.' });
-      q.fermer = () => { tour++; montrer(['pl-sites'], false); };   // le tracé reste visible sous les autres thèmes, on l'efface ici
+      q.toucher = (app, ll) => {
+        if (ed && ed.toucher(app, ll)) return;
+        const p = [+ll.lng.toFixed(6), +ll.lat.toFixed(6)], c = q._c;
+        if (passage && pts.length >= 2) { passage = false; c.querySelector('.pl-pass').setAttribute('aria-pressed', 'false'); ed.inserer(p); return; }
+        q._changer(pts.concat([p]));
+      };
+      q.plein = () => ({ bloc: '.pl-prof', boutons: ['.pl-pass', '.pl-annuler', '.pl-raz', '.pl-partage'], consigne: 'Touche la carte pour poser la mise à l\'eau, puis chaque point ; touche le parcours pour y ajouter un point.' });
+      q.fermer = () => { tour++; passage = false; if (ed) { ed.detacher(); ed = null; } montrer(['pl-sites'], false); };   // le tracé reste visible sous les autres thèmes, on l'efface ici
       // Un parcours reçu par un lien.
       try { const p = new URLSearchParams(location.search).get('parcours'); if (p) { pts = p.split(';').map(s => s.split(',').map(Number)).filter(a => a.length === 2 && a.every(isFinite)); garde.ecrire(CLE, pts); } } catch (e) { }
       if (pts.length > 1) setTimeout(dessiner, 0);
