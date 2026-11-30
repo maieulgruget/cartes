@@ -21,6 +21,7 @@
 <script src="../socle/socle.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/direct.js"></script>
+<script src="../socle/bus.js"></script>
 </head>
 <body>
 <script>
@@ -58,6 +59,7 @@
   famille('Sortir', P.themes.parcours);
   famille('Sortir', P.themes.niveaux);
   famille('Sortir', P.themes.secours);
+  famille('Sortir', Socle.bus.theme({ url: '../transports/azur.json', reseaux: "Envibus (Antibes, Sophia Antipolis), Palmbus (Cannes), Sillages, Lignes d'Azur et les cars Zou !" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   famille('Mer', P.themes.profondeurs);
   famille('Mer', P.themes.lumiere);
   famille('Vie', P.themes.poissons);

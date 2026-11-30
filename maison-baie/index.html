@@ -27,6 +27,7 @@
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/trace.js"></script>
+<script src="../socle/bus.js"></script>
 </head>
 <body>
 <script>
@@ -181,6 +182,7 @@
 
   famille('La réserve', qReserve);
   famille('La réserve', qQuietude);
+  famille('Venir', Socle.bus.theme({ url: '../transports/baie.json', reseaux: "Le réseau TUB de Saint-Brieuc et les cars BreizhGo des Côtes-d'Armor" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
 
   // ====================== La mer et les oiseaux ======================
   await (async function () {
