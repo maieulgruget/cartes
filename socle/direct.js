@@ -2,6 +2,8 @@
    - La pluie au radar : la dernière image de RainViewer (radars de Météo-France assemblés, toutes les 10 minutes),
      en bleu léger. Service gratuit pour un usage personnel ; images jusqu'au zoom 7, agrandies au-delà : on voit
      les averses arriver sur la baie, pas la rue où il pleut.
+     L'image s'estompe en zoomant et disparaît à l'échelle d'une baie (zoom 11,5) : étirée au-delà, elle n'était plus
+     qu'un voile bleu uniforme sur toute la carte.
    - Le vent sur la mer : de petites flèches blanches, là où il souffle, plus grandes quand il forcit (modèle
      Open-Meteo, l'heure en cours, sur une grille de 6 × 6 points autour de la vue). Rien sur la terre.
    - La lumière du moment : l'ombrage du relief est éclairé depuis la position réelle du soleil (azimut et hauteur),
@@ -41,7 +43,7 @@
         if (map.getSource('direct-radar')) map.getSource('direct-radar').setTiles([url]);
         else {
           map.addSource('direct-radar', { type: 'raster', tiles: [url], tileSize: 256, maxzoom: 7, attribution: 'Pluie : RainViewer' });
-          map.addLayer({ id: 'direct-radar', type: 'raster', source: 'direct-radar', layout: { visibility: libre ? 'visible' : 'none' }, paint: { 'raster-opacity': 0.55, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, avant);
+          map.addLayer({ id: 'direct-radar', type: 'raster', source: 'direct-radar', layout: { visibility: libre ? 'visible' : 'none' }, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 10, 0.3, 11.5, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, avant);
         }
       } catch (e) { /* le radar ne répond pas : la carte reste sans */ }
     }
