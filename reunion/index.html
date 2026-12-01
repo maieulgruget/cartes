@@ -51,7 +51,7 @@
       { nom: 'Piton de la Fournaise', note: 'depuis le Pas de Bellecombe', centre: [55.7050, -21.2360], zoom: 12.8, pitch: 62, bearing: 110 },
       { nom: 'Cap Méchant', note: 'la côte sauvage du sud', centre: [55.7109, -21.3760], zoom: 14, pitch: 55, bearing: 160 }
     ],
-    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer).'
+    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer).'
   });
   // Trois familles : la lumière (ombres à une heure, lumière rasante, course du soleil), le ciel, le drone.
   // Les heures de soleil d'un point se lisent dans « Soleil » (premier et dernier rayon) ou en touchant la carte dans « Ombres ».
@@ -61,9 +61,10 @@
   famille('Lumière', Socle.lumiere.anneau({ fuseau: F }));
   famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
   famille('Drone', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Caméra' }));
-  famille('Drone', Socle.drone.vol({ fuseau: F }));
+  famille('Drone', Socle.drone.vol({ fuseau: F, zones: { url: 'survol-parc.json',   // réglementation du survol des drones en cœur de Parc national, en vigueur au 1er janvier 2023
+    aide: 'Zones du Parc national : réglementation du survol des drones en cœur de Parc, en vigueur au 1er janvier 2023 (Parc national de La Réunion, plateforme carto-tec-tec). En rouge, survol interdit à tout aéronef sans équipage sauf autorisation dérogatoire ; en tirets bleus, cœur de Parc où le survol est permis, sauf pendant les manifestations publiques. Les zones d\'aéroport et la réserve marine n\'y figurent pas : à vérifier sur Géoportail (carte des restrictions UAS).' } }));
   famille('Drone', Socle.arbres.cimes());
-  // Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
+  // Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
   app.question(Socle.cetaces.theme(window.BALEINES_REUNION));
   app.question(Socle.trace({ cle: 'reunion-rando', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Préparer', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));

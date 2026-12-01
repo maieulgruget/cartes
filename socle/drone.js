@@ -617,11 +617,49 @@
     let d = null, tour = 0, masques = new Set(), pil = null;
     const COUL = { haut: [231, 111, 81, 150], dessous: [120, 20, 30, 170], cache: [40, 52, 86, 150], ok: [42, 157, 143, 70] };
 
+    /* Zones réglementées (opts.zones = { url, source }) : un fichier GeoJSON de polygones portant r ('interdit' ou
+       'autorise') et n (le nom du lieu). À La Réunion, la réglementation du survol des drones en cœur de Parc national.
+       Chargé à l'ouverture du thème, gardé ensuite ; le point de décollage dit dans quelle zone il tombe. */
+    const ZONES = { interdit: { couleur: '#d62839', texte: 'drone interdit (Parc)' }, autorise: { couleur: '#9fd0ff', texte: 'cœur de Parc, drone permis' } };
+    let zones = null, zonesP = null;
+    const chargerZones = () => zonesP || (zonesP = fetch(opts.zones.url).then(r => r.json()).then(j => (zones = j)).catch(() => { zonesP = null; return null; }));
+    const dansAnneau = (x, y, a) => { let o = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) { const [xi, yi] = a[i], [xj, yj] = a[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) o = !o; } return o; };
+    const dansPoly = (x, y, poly) => dansAnneau(x, y, poly[0]) && !poly.slice(1).some(t => dansAnneau(x, y, t));
+    function zoneDe(lon, lat) {
+      if (!zones) return null; let trouve = null;
+      for (const f of zones.features) {
+        const g = f.geometry, polys = g.type === 'MultiPolygon' ? g.coordinates : [g.coordinates];
+        if (polys.some(p => dansPoly(lon, lat, p))) { if (f.properties.r === 'interdit') return f.properties; trouve = trouve || f.properties; }
+      }
+      return trouve;   // une zone interdite l'emporte sur le cœur de Parc qui la contient
+    }
+    function poserZones(app) {
+      if (!zones) return;
+      const filtre = ['!', ['in', ['get', 'r'], ['literal', [...masques].map(k => k.replace('pn-', ''))]]];
+      if (!app.map.getSource('volparc')) {
+        app.map.addSource('volparc', { type: 'geojson', data: zones });
+        const coul = ['match', ['get', 'r'], 'interdit', ZONES.interdit.couleur, ZONES.autorise.couleur];
+        app.map.addLayer({ id: 'volparc', type: 'fill', source: 'volparc', paint: { 'fill-color': coul, 'fill-opacity': ['match', ['get', 'r'], 'interdit', 0.28, 0.1] } });
+        app.map.addLayer({ id: 'volparc-ligne', type: 'line', source: 'volparc', filter: ['==', ['get', 'r'], 'interdit'], paint: { 'line-color': coul, 'line-width': 2, 'line-opacity': 0.9 } });
+        app.map.addLayer({ id: 'volparc-coeur', type: 'line', source: 'volparc', filter: ['==', ['get', 'r'], 'autorise'], paint: { 'line-color': coul, 'line-width': 1.5, 'line-dasharray': [3, 2], 'line-opacity': 0.95 } });
+      }
+      app.map.setFilter('volparc', filtre); app.map.setLayoutProperty('volparc-ligne', 'visibility', masques.has('pn-interdit') ? 'none' : 'visible'); app.map.setLayoutProperty('volparc-coeur', 'visibility', masques.has('pn-autorise') ? 'none' : 'visible');
+    }
+    function phraseZone() {
+      if (!opts.zones || !d) return '';
+      if (!zones) return ' <span class="petit">Zones du Parc national non chargées.</span>';
+      const z = zoneDe(d.lon, d.lat);
+      if (!z) return ' Hors des zones réglementées du Parc national.';
+      return z.r === 'interdit'
+        ? ` <span class="fort" style="color:#e76f51">Zone interdite aux drones (${String(z.n).replace(/[&<>"]/g, "")})</span>, sauf autorisation dérogatoire du Parc national.`
+        : ` En cœur de Parc national : survol permis, sauf pendant les manifestations publiques (autorisation alors requise).`;
+    }
+
     async function calculer(app, c) {
       const moi = ++tour;
       if (!d) { c.querySelector('.etat').textContent = 'Touche la carte à l\'endroit d\'où tu décolles.'; return; }
       app.occupe(true, 'Lecture du relief…');
-      let g; try { g = await relief(app, d.lon, d.lat, 1500, 300); } catch (e) { app.occupe(false); if (moi === tour) c.querySelector('.etat').textContent = 'Le relief ne répond pas pour l\'instant.'; return; }
+      let g; try { g = await relief(app, d.lon, d.lat, 1500, 300); } catch (e) { app.occupe(false); if (moi === tour) c.querySelector('.etat').innerHTML = 'Le relief ne répond pas pour l\'instant.' + phraseZone(); return; }
       app.occupe(false); if (moi !== tour || app.active !== q) return;
       const [ci, cj] = position(g, d.lon, d.lat), z0 = alt(g, ci, cj), zv = z0 + etat.hVol, oeil = z0 + 1.7, R = 1500 / g.pas;
       const n = g.w * g.h, cls = new Uint8Array(n); let nHaut = 0, nCache = 0, nTot = 0;
@@ -640,7 +678,7 @@
       if (app.map.getSource('volcercles')) app.map.getSource('volcercles').setData(cercles);
       else { app.map.addSource('volcercles', { type: 'geojson', data: cercles }); app.map.addLayer({ id: 'volcercles', type: 'line', source: 'volcercles', paint: { 'line-color': '#ffffff', 'line-width': 1, 'line-opacity': 0.6, 'line-dasharray': [3, 3] } }); }
       dessinerDrone(app, { lon: d.lon, lat: d.lat, h: etat.hVol }, null);
-      c.querySelector('.etat').innerHTML = `Décollage à <span class="fort">${Math.round(z0)} m</span>, vol à ${Math.round(etat.hVol)} m au-dessus, soit ${Math.round(zv)} m d'altitude. Dans un rayon de 1,5 km, le drone serait à plus de 120 m du sol sur <span class="fort">${Math.round(100 * nHaut / nTot)} %</span> de la zone, et hors de vue derrière le relief sur <span class="fort">${Math.round(100 * nCache / nTot)} %</span>.`;
+      c.querySelector('.etat').innerHTML = `Décollage à <span class="fort">${Math.round(z0)} m</span>, vol à ${Math.round(etat.hVol)} m au-dessus, soit ${Math.round(zv)} m d'altitude. Dans un rayon de 1,5 km, le drone serait à plus de 120 m du sol sur <span class="fort">${Math.round(100 * nHaut / nTot)} %</span> de la zone, et hors de vue derrière le relief sur <span class="fort">${Math.round(100 * nCache / nTot)} %</span>.${phraseZone()}`;
       vent(app, c, moi);
       if (pil) pil.maj();
     }
@@ -682,13 +720,16 @@
     }
     const q = {
       theme: opts.theme || 'Vol', plein: false, auTrace: false, pleinPropre() { if (q._plein) q._plein(); }, libelle: opts.libelle || 'Jusqu\'où voler, et par quel vent ?',
-      aide: 'Depuis le point de décollage touché, le drone vole à la hauteur choisie au-dessus de ce point. Pour chaque maille du relief dans un rayon de 1,5 km, la carte compare cette altitude au sol dessous : la limite légale de 120 m se compte depuis le sol le plus proche, si bien qu\'au-dessus d\'une ravine on la dépasse sans monter. Elle vérifie aussi qu\'aucune crête ne passe entre l\'œil du pilote et le drone : derrière, on perd le drone de vue et souvent la liaison radio. Vent : prévision Open-Meteo, lue à la hauteur de vol réglée. Cette carte ne dit pas où le vol est autorisé : zones d\'aéroport, cœur du Parc national et réserve marine ont leurs propres règles, à vérifier auprès des sources officielles.',
+      aide: 'Depuis le point de décollage touché, le drone vole à la hauteur choisie au-dessus de ce point. Pour chaque maille du relief dans un rayon de 1,5 km, la carte compare cette altitude au sol dessous : la limite légale de 120 m se compte depuis le sol le plus proche, si bien qu\'au-dessus d\'une ravine on la dépasse sans monter. Elle vérifie aussi qu\'aucune crête ne passe entre l\'œil du pilote et le drone : derrière, on perd le drone de vue et souvent la liaison radio. Vent : prévision Open-Meteo, lue à la hauteur de vol réglée. ' + (opts.zones ? opts.zones.aide || '' : 'Cette carte ne dit pas où le vol est autorisé : zones d\'aéroport, parcs nationaux et réserves ont leurs propres règles, à vérifier auprès des sources officielles.'),
       async ouvrir(app) {
         const c = app.repondre(q.libelle, `<p class="etat"></p><div class="legende"></div>
           <div class="ligne"><label style="min-width:72px">Hauteur</label><input type="range" class="hv" min="20" max="120" step="5" value="${etat.hVol}" style="flex:1;min-width:110px"><span class="fort v-hv">${etat.hVol} m</span></div>
           <div class="vent"></div>`);
         q._c = c;
-        masques = app.legende(c, [{ cle: 'ok', couleur: 'rgb(42,157,143)', texte: 'en vue, sous 120 m' }, { cle: 'haut', couleur: 'rgb(231,111,81)', texte: 'plus de 120 m du sol' }, { cle: 'cache', couleur: '#28345a', texte: 'hors de vue' }, { cle: 'dessous', couleur: 'rgb(120,20,30)', texte: 'relief plus haut que le drone' }], () => { if (d && d.g) peindre(app, d.g, d.cls); }, masques);
+        const items = [{ cle: 'ok', couleur: 'rgb(42,157,143)', texte: 'en vue, sous 120 m' }, { cle: 'haut', couleur: 'rgb(231,111,81)', texte: 'plus de 120 m du sol' }, { cle: 'cache', couleur: '#28345a', texte: 'hors de vue' }, { cle: 'dessous', couleur: 'rgb(120,20,30)', texte: 'relief plus haut que le drone' }];
+        if (opts.zones) for (const k of ['interdit', 'autorise']) items.push({ cle: 'pn-' + k, couleur: ZONES[k].couleur, texte: ZONES[k].texte });
+        masques = app.legende(c, items, () => { if (d && d.g) peindre(app, d.g, d.cls); poserZones(app); }, masques);
+        if (opts.zones) { await chargerZones(); if (app.active !== q) return; poserZones(app); }
         const inp = c.querySelector('.hv'); let t;
         const relancer = () => { clearTimeout(t); t = setTimeout(() => { retenirReglages(); calculer(app, c); }, 220); };
         inp.oninput = () => { etat.hVol = +inp.value; c.querySelector('.v-hv').textContent = etat.hVol + ' m'; if (d) leverMat(app, d.lon, d.lat, etat.hVol); relancer(); };
@@ -706,7 +747,7 @@
       },
       // Poser le décollage ouvre le réglage sur la carte, comme dans le thème Caméra.
       toucher(app, ll) { d = { lon: ll.lng, lat: ll.lat }; if (!pil && q._plein) q._plein(); calculer(app, q._c); },
-      fermer(app) { tour++; if (pil) pil.fermer(); app.retirer('volzone', 'volcercles', ...couchesDrone); if (app.map.getSource('drone')) app.map.removeSource('drone'); matCourant = null; }
+      fermer(app) { tour++; if (pil) pil.fermer(); app.retirer('volzone', 'volcercles', 'volparc-ligne', 'volparc-coeur', 'volparc', ...couchesDrone); if (app.map.getSource('drone')) app.map.removeSource('drone'); matCourant = null; }
     };
     return q;
   }
