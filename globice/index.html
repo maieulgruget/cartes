@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Cétacés de La Réunion — observations de Globice</title>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script src="lib/maplibre-gl.js"></script>
+<script src="reglages.js"></script>
+</head>
+<body>
+<div id="carte" aria-label="Carte des rencontres"></div>
+
+<aside id="panneau">
+  <button id="poignee" type="button" aria-expanded="true" aria-controls="contenu">
+    <span class="barre" aria-hidden="true"></span><span id="poignee-texte">Réduire</span>
+  </button>
+  <div id="contenu">
+    <p id="bandeau" hidden></p>
+    <header>
+      <h1 id="titre"></h1>
+      <p id="sous-titre"></p>
+    </header>
+
+    <div class="vues" role="tablist" aria-label="Vue">
+      <button type="button" role="tab" data-vue="rencontres" aria-selected="true">Rencontres</button>
+      <button type="button" role="tab" data-vue="frequentation" aria-selected="false" hidden>Fréquentation</button>
+    </div>
+
+    <p id="resume" class="resume" aria-live="polite">Chargement des observations…</p>
+
+    <section>
+      <h2>Espèces</h2>
+      <ul id="especes" class="especes"></ul>
+    </section>
+
+    <section id="bloc-periode">
+      <h2>Période</h2>
+      <div class="periode">
+        <label>de <select id="an-debut"></select></label>
+        <label>à <select id="an-fin"></select></label>
+      </div>
+      <div id="barres-ans" class="barres" role="group" aria-label="Rencontres par année"></div>
+      <h2>Mois</h2>
+      <div id="barres-mois" class="barres" role="group" aria-label="Rencontres par mois : toucher un mois pour le retenir"></div>
+      <p class="aide">Toucher un mois pour ne garder que lui ; on peut en retenir plusieurs.</p>
+    </section>
+
+    <section id="bloc-frequentation" hidden>
+      <p class="aide" id="note-frequentation"></p>
+      <div id="legende-frequentation" class="legende-classes"></div>
+    </section>
+
+    <details>
+      <summary>Règles d'approche</summary>
+      <div id="regles"></div>
+    </details>
+
+    <details>
+      <summary>Les données</summary>
+      <div id="apropos"></div>
+      <button type="button" id="telecharger" class="bouton">Télécharger les rencontres affichées (CSV)</button>
+    </details>
+  </div>
+</aside>
+
+<script src="carte.js"></script>
+</body>
+</html>

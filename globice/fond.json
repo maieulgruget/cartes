@@ -1,0 +1,1174 @@
+{
+ "version": 8,
+ "name": "Globice — fond plat",
+ "glyphs": "https://data.geopf.fr/annexes/ressources/vectorTiles/fonts/{fontstack}/{range}.pbf",
+ "sources": {
+  "plan_ign": {
+   "type": "vector",
+   "tiles": [
+    "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/{z}/{x}/{y}.pbf"
+   ],
+   "url": "https://data.geopf.fr/tms/1.0.0/PLAN.IGN/metadata.json",
+   "scheme": "xyz"
+  },
+  "terre": {
+   "type": "geojson",
+   "data": "terre.geojson"
+  }
+ },
+ "layers": [
+  {
+   "id": "mer",
+   "type": "background",
+   "paint": {
+    "background-color": "#dce9f1"
+   }
+  },
+  {
+   "id": "terre",
+   "type": "fill",
+   "source": "terre",
+   "paint": {
+    "fill-color": "#f3f1ec"
+   }
+  },
+  {
+   "id": "cote",
+   "type": "line",
+   "source": "terre",
+   "paint": {
+    "line-color": "#b9c9d4",
+    "line-width": [
+     "interpolate",
+     [
+      "linear"
+     ],
+     [
+      "zoom"
+     ],
+     8,
+     0.6,
+     14,
+     1.2
+    ]
+   }
+  },
+  {
+   "id": "zone batie",
+   "type": "fill",
+   "source": "plan_ign",
+   "source-layer": "bati_zone_surf",
+   "minzoom": 7,
+   "maxzoom": 15,
+   "layout": {
+    "visibility": "visible"
+   },
+   "filter": [
+    "==",
+    "symbo",
+    "ZONE_BATI"
+   ],
+   "paint": {
+    "fill-color": "#e6e2da",
+    "fill-opacity": {
+     "stops": [
+      [
+       12,
+       1
+      ],
+      [
+       13,
+       0.9
+      ],
+      [
+       14,
+       0.5
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "oro - courbe et cuvette bathymetrique",
+   "type": "line",
+   "source": "plan_ign",
+   "source-layer": "oro_courbe",
+   "minzoom": 11,
+   "maxzoom": 16,
+   "layout": {
+    "visibility": "visible",
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "filter": [
+    "in",
+    "symbo",
+    "CNV_BATHYMETRIQUE",
+    "CUV_BATHYMETRIQUE"
+   ],
+   "paint": {
+    "line-color": "#a9c3d4",
+    "line-width": 0.8
+   }
+  },
+  {
+   "id": "hydro surfacique",
+   "type": "fill",
+   "source": "plan_ign",
+   "source-layer": "hydro_surf",
+   "layout": {
+    "visibility": "visible"
+   },
+   "filter": [
+    "in",
+    "symbo",
+    "SURFACE_D_EAU",
+    "BASSIN"
+   ],
+   "paint": {
+    "fill-color": "#dce9f1",
+    "fill-outline-color": "#dce9f1"
+   }
+  },
+  {
+   "id": "hydro surfacique Lagon",
+   "type": "fill",
+   "source": "plan_ign",
+   "source-layer": "hydro_surf",
+   "layout": {
+    "visibility": "visible"
+   },
+   "filter": [
+    "==",
+    "symbo",
+    "LAGON"
+   ],
+   "paint": {
+    "fill-color": "#cfe4ec"
+   }
+  },
+  {
+   "id": "ocs - Recif Corail",
+   "type": "fill",
+   "source": "plan_ign",
+   "source-layer": "ocs_nature_sol_surf",
+   "layout": {
+    "visibility": "visible"
+   },
+   "filter": [
+    "==",
+    "symbo",
+    "RECIF_CORAIL"
+   ],
+   "paint": {
+    "fill-color": "#c9dfe6"
+   }
+  },
+  {
+   "id": "Routier a niveau - filet interieur - route regionale",
+   "type": "line",
+   "source": "plan_ign",
+   "source-layer": "routier_route",
+   "layout": {
+    "visibility": "visible",
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "filter": [
+    "in",
+    "symbo",
+    "BRET_REGIONALE",
+    "REGIONALE_4",
+    "REGIONALE_3",
+    "REGIONALE_2",
+    "REGIONALE_1"
+   ],
+   "paint": {
+    "line-color": "#fbfaf7",
+    "line-width": {
+     "stops": [
+      [
+       4,
+       1.1
+      ],
+      [
+       6,
+       1.4
+      ],
+      [
+       9,
+       1.5
+      ],
+      [
+       14,
+       3.2
+      ],
+      [
+       15,
+       5.8
+      ],
+      [
+       16,
+       8.3
+      ],
+      [
+       17,
+       16.2
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "Routier a niveau - filet interieur - route principale",
+   "type": "line",
+   "source": "plan_ign",
+   "source-layer": "routier_route",
+   "layout": {
+    "visibility": "visible",
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "filter": [
+    "in",
+    "symbo",
+    "BRET_PRINCIPALE",
+    "PRINCIPALE_4",
+    "PRINCIPALE_3",
+    "PRINCIPALE_2",
+    "PRINCIPALE_1"
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": {
+     "stops": [
+      [
+       4,
+       0.6
+      ],
+      [
+       6,
+       1.8
+      ],
+      [
+       9,
+       2.1
+      ],
+      [
+       14,
+       4.4
+      ],
+      [
+       15,
+       7.3
+      ],
+      [
+       16,
+       10
+      ],
+      [
+       17,
+       18.5
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "Routier a niveau - filet interieur - autoroute",
+   "type": "line",
+   "source": "plan_ign",
+   "source-layer": "routier_route",
+   "layout": {
+    "visibility": "visible",
+    "line-cap": "round",
+    "line-join": "round"
+   },
+   "filter": [
+    "in",
+    "symbo",
+    "AUTOROU_PEAGE",
+    "AUTOROU_LIBRE"
+   ],
+   "paint": {
+    "line-color": "#ffffff",
+    "line-width": {
+     "stops": [
+      [
+       4,
+       0.7
+      ],
+      [
+       6,
+       2.5
+      ],
+      [
+       9,
+       2.7
+      ],
+      [
+       14,
+       5.8
+      ],
+      [
+       15,
+       9
+      ],
+      [
+       16,
+       12
+      ],
+      [
+       17,
+       20.8
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "id": "limite zone naturelle - Parc marin",
+   "type": "line",
+   "source": "plan_ign",
+   "source-layer": "limite_lin",
+   "minzoom": 8,
+   "layout": {
+    "visibility": "visible",
+    "line-cap": "butt",
+    "line-join": "round"
+   },
+   "filter": [
+    "==",
+    "symbo",
+    "LIM_PARC_NATUREL_MARIN"
+   ],
+   "paint": {
+    "line-color": "#6f93ab",
+    "line-width": {
+     "stops": [
+      [
+       13,
+       2
+      ],
+      [
+       17,
+       4
+      ]
+     ]
+    },
+    "line-dasharray": [
+     2,
+     1
+    ]
+   }
+  },
+  {
+   "id": "toponyme localite importance 6et7 - Special DOM",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 7,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "TYPO_A_6",
+    "TYPO_A_7"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.21,
+    "text-field": "{texte}",
+    "text-size": 12.5,
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.3,
+     0.1
+    ],
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme localite importance 5",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 9,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "TYPO_A_5",
+    "BAT_COMMUNE_5",
+    "BAT_COMMUNE_5_T",
+    "BAT_CHEF_LIEU_COM",
+    "BAT_CHEF_LIEU_COM_T",
+    "BAT_CHEF_LIEU_COM-T",
+    "BAT_ANCIENNE_COM",
+    "BAT_ANCIENNE_COM_T",
+    "BAT_COMMUNE_ASSOCIEE",
+    "BAT_COMMUNE_ASSOCIEE_T",
+    "Commune très petite"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.21,
+    "text-field": "{texte}",
+    "text-size": 11.5,
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.3,
+     0.1
+    ],
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - oro ponc 3",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_oro_ponc",
+   "filter": [
+    "in",
+    "txt_typo",
+    "ORO_ILE_3",
+    "ORO_RELIEF_3",
+    "ORO_RELIEF_3_T",
+    "ORO_RELIEF_4",
+    "ORO_RELIEF_4_T",
+    "ORO_CAP_2",
+    "ORO_CAP_3",
+    "ORO_SOMMET_2",
+    "ORO_COL_2",
+    "ORO_GORGE_1",
+    "ORO_GORGE-1",
+    "TYPO_G_6",
+    "TYPO_G_7"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       13,
+       12
+      ],
+      [
+       16,
+       17
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Italic"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 1.5
+   }
+  },
+  {
+   "id": "toponyme - hydro ponc 3",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_ponc",
+   "minzoom": 9,
+   "filter": [
+    "in",
+    "txt_typo",
+    "HYD_SURF_3",
+    "TYPO_D_5",
+    "TYPO_D_6",
+    "TYPO_D_7"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       9,
+       13
+      ],
+      [
+       10,
+       15
+      ],
+      [
+       15,
+       15
+      ],
+      [
+       17,
+       18
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme localite importance 4",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 7,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "TYPO_A_4",
+    "BAT_COMMUNE_4",
+    "BAT_COMMUNE_4_T"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.21,
+    "text-field": "{texte}",
+    "text-size": 13,
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.3,
+     0.1
+    ],
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - limite parc marin",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_limite_ponc",
+   "minzoom": 8,
+   "filter": [
+    "in",
+    "txt_typo",
+    "PARC_MARIN_1",
+    "PARC_MARIN_2"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": 15,
+    "text-allow-overlap": false,
+    "text-padding": 10,
+    "text-transform": "uppercase",
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#6f93ab",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - oro ponc 2",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_oro_ponc",
+   "minzoom": 9,
+   "filter": [
+    "in",
+    "txt_typo",
+    "ORO_ILE_2",
+    "ORO_RELIEF_2",
+    "ORO_RELIEF_2_T",
+    "ORO_CAP_1",
+    "ORO_COL_1",
+    "TYPO_G_5",
+    "ORO_SOMMET_1"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       9,
+       13
+      ],
+      [
+       10,
+       15
+      ],
+      [
+       13,
+       15
+      ],
+      [
+       16,
+       19
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - hydro lineaire 2",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_lin",
+   "filter": [
+    "in",
+    "txt_typo",
+    "HYD_LIN_2",
+    "TYPO_D_LIN_2",
+    "HYD_SURF_2",
+    "HYD_SURF_2_T",
+    "TYPO_D_4"
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       14,
+       15
+      ],
+      [
+       18,
+       21
+      ]
+     ]
+    },
+    "text-anchor": "center",
+    "text-keep-upright": true,
+    "text-max-angle": 45,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-width": 2,
+    "text-halo-color": "rgba(255,255,255,0.7)"
+   }
+  },
+  {
+   "id": "toponyme - hydro ponc 2",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_ponc",
+   "minzoom": 5,
+   "filter": [
+    "in",
+    "txt_typo",
+    "moyen",
+    "HYD_SURF_2",
+    "TYPO_D_2"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       5,
+       12
+      ],
+      [
+       6,
+       18
+      ],
+      [
+       10,
+       17
+      ],
+      [
+       18,
+       21
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - hydro ponc 2B",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_ponc",
+   "filter": [
+    "in",
+    "txt_typo",
+    "TYPO_D_3",
+    "TYPO_D_4"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       9,
+       15
+      ],
+      [
+       10,
+       17
+      ],
+      [
+       18,
+       21
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme localite importance 3",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 5,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "commune 3",
+    "TYPO_A_3",
+    "BAT_COMMUNE_3",
+    "BAT_COMMUNE_3_T"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.21,
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       5,
+       11
+      ],
+      [
+       6,
+       15
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.3,
+     0.1
+    ],
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - oro ponc 1",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_oro_ponc",
+   "minzoom": 8,
+   "filter": [
+    "in",
+    "txt_typo",
+    "ORO_ILE_1",
+    "ORO_RELIEF_1",
+    "ORO_RELIEF_1_T",
+    "TYPO_G_1"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": 21,
+    "text-allow-overlap": false,
+    "text-padding": 1,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 2
+   }
+  },
+  {
+   "id": "toponyme - hydro lineaire 1",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_lin",
+   "filter": [
+    "in",
+    "txt_typo",
+    "HYD_LIN_1",
+    "HYD-LIN-1",
+    "TYPO_D_LIN_1",
+    "HYD_SURF_1",
+    "HYD_SURF_1_T",
+    "TYPO_D_1",
+    "TYPO_D_2",
+    "TYPO_D_3_T",
+    "TYPO_D_4_T"
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": "{texte}",
+    "text-size": 18,
+    "text-anchor": "center",
+    "text-keep-upright": true,
+    "text-max-angle": 45,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-width": 2,
+    "text-halo-color": "rgba(255,255,255,0.7)"
+   }
+  },
+  {
+   "id": "toponyme - hydro lineaire ocean",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_lin",
+   "filter": [
+    "==",
+    "txt_typo",
+    "OCEAN_MER"
+   ],
+   "layout": {
+    "symbol-placement": "line",
+    "text-field": "{texte}",
+    "text-size": 30,
+    "text-anchor": "center",
+    "text-keep-upright": true,
+    "text-max-angle": 45,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-width": 4,
+    "text-halo-color": "rgba(255,255,255,0.7)"
+   }
+  },
+  {
+   "id": "toponyme - hydro ponc 1",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_ponc",
+   "minzoom": 4,
+   "filter": [
+    "in",
+    "txt_typo",
+    "mer",
+    "grand",
+    "HYD_SURF_1",
+    "TYPO_D_1"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       4,
+       16
+      ],
+      [
+       6,
+       30
+      ],
+      [
+       10,
+       25
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 4
+   }
+  },
+  {
+   "id": "toponyme localite importance 2",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 4,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "commune 2",
+    "TYPO_A_2",
+    "BAT_COMMUNE_2",
+    "BAT_COMMUNE-2",
+    "BAT_COMMUNE_2_T"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.25,
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       4,
+       10
+      ],
+      [
+       6,
+       17
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.3,
+     0.2
+    ],
+    "text-padding": 1,
+    "text-font": {
+     "stops": [
+      [
+       1,
+       [
+        "Source Sans Pro Regular"
+       ]
+      ],
+      [
+       7,
+       [
+        "Source Sans Pro Bold"
+       ]
+      ],
+      [
+       10,
+       [
+        "Source Sans Pro Regular"
+       ]
+      ]
+     ]
+    }
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 3
+   }
+  },
+  {
+   "id": "toponyme localite importance 1",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_localite_ponc",
+   "minzoom": 3,
+   "maxzoom": 13,
+   "filter": [
+    "in",
+    "txt_typo",
+    "commune 1",
+    "TYPO_A_1",
+    "BAT_COMMUNE_1",
+    "BAT_COMMUNE_1_T"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "icon-size": 0.3,
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       3,
+       10
+      ],
+      [
+       4,
+       11
+      ],
+      [
+       6,
+       20
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-anchor": "bottom-left",
+    "text-offset": [
+     0.25,
+     -0.1
+    ],
+    "text-padding": 1,
+    "text-transform": "uppercase",
+    "text-font": {
+     "stops": [
+      [
+       1,
+       [
+        "Source Sans Pro Regular"
+       ]
+      ],
+      [
+       7,
+       [
+        "Source Sans Pro Bold"
+       ]
+      ],
+      [
+       10,
+       [
+        "Source Sans Pro Regular"
+       ]
+      ]
+     ]
+    }
+   },
+   "paint": {
+    "text-color": "#4a5560",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 4
+   }
+  },
+  {
+   "id": "toponyme - hydro ponc ocean",
+   "type": "symbol",
+   "source": "plan_ign",
+   "source-layer": "toponyme_hydro_ponc",
+   "minzoom": 1,
+   "filter": [
+    "==",
+    "txt_typo",
+    "ocean"
+   ],
+   "layout": {
+    "visibility": "visible",
+    "symbol-placement": "point",
+    "text-field": "{texte}",
+    "text-size": {
+     "stops": [
+      [
+       1,
+       16
+      ],
+      [
+       6,
+       30
+      ]
+     ]
+    },
+    "text-allow-overlap": false,
+    "text-anchor": "center",
+    "text-padding": 10,
+    "text-font": [
+     "Source Sans Pro Regular"
+    ]
+   },
+   "paint": {
+    "text-color": "#5f7d93",
+    "text-halo-color": "rgba(255,255,255,0.7)",
+    "text-halo-width": 4
+   }
+  }
+ ]
+}
