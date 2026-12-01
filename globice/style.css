@@ -79,12 +79,14 @@ details p { margin: 8px 0; }
 @media (max-width: 720px) {
   #carte { inset: 0; }
   #panneau { top: auto; right: 0; width: auto; max-height: 52vh; border-right: 0; border-top: 1px solid var(--trait);
-    border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.12); padding-bottom: env(safe-area-inset-bottom); }
+    border-radius: 14px 14px 0 0; box-shadow: 0 -4px 16px rgba(0,0,0,.12); }
   #poignee { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; border: 0; background: var(--fond);
     padding: 8px 0 4px; font: inherit; font-size: 12px; color: var(--texte-2); position: sticky; top: 0; z-index: 2; cursor: pointer; }
   #poignee .barre { width: 40px; height: 4px; border-radius: 2px; background: #c9d2d9; }
   #contenu { padding-top: 4px; }
+  #panneau.replie #contenu { padding-bottom: 10px; }
   #panneau.replie #contenu > :not(header):not(#resume) { display: none; }
+  #panneau.replie .resume { margin-top: 4px; font-size: 13.5px; }
   #panneau.replie header h1 { font-size: 16px; }
   #panneau.replie #sous-titre { display: none; }
   .maplibregl-ctrl-bottom-right { bottom: 0; }
