@@ -1,0 +1,30 @@
+name: Oiseaux de la Réserve
+# Relit chaque lundi matin le dépôt public de la Réserve naturelle nationale de la baie de Saint-Brieuc (postes
+# d'observation, comptages depuis 2012, dernier comptage par anse) et dépose socle/rnn-oiseaux.json, lu par le thème
+# Oiseaux des cartes marees/ et baie/. Le fichier ne change que si la Réserve a publié du nouveau. Si la page de la Réserve
+# change de forme, le script s'arrête en erreur et rien n'est déposé : la tâche apparaît en échec dans l'onglet Actions.
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  oiseaux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Lire le dépôt de la Réserve
+        run: |
+          git clone --depth 1 https://github.com/rnnbaiestbrieuc/RserenaSQL "$RUNNER_TEMP/reserve"
+          python relais/rnn_oiseaux.py "$RUNNER_TEMP/reserve"
+      - name: Déposer le fichier
+        if: success()
+        run: |
+          git config user.name "relais-oiseaux"
+          git config user.email "actions@users.noreply.github.com"
+          git add socle/rnn-oiseaux.json
+          git diff --cached --quiet || (git commit -m "Oiseaux de la Réserve" && git pull --rebase origin main && git push origin HEAD:main)
