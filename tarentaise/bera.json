@@ -1,61 +1,67 @@
 {
- "maj": "2026-12-03T07:03+00:00",
+ "maj": "2026-12-03T17:28+00:00",
  "massifs": {
   "5": {
    "nom": "Beaufortain",
-   "redige": "2026-12-02T16:00:00",
-   "valable": "2026-12-03T18:00:00",
+   "redige": "2026-12-03T16:00:00",
+   "valable": "2026-12-04T18:00:00",
    "risque1": 1,
-   "loc1": "<2000",
-   "altitude": 2000,
+   "loc1": "<2200",
+   "altitude": 2200,
    "risque2": 2,
-   "loc2": ">2000",
+   "loc2": ">2200",
    "risquemaxi": 2,
-   "commentaire": "Au-dessus de 2000m indice de risque limité, plus bas indice faible.",
+   "commentaire": "Au-dessus de 2200m indice de risque limité, plus bas indice faible.",
    "pentes": [
     "N",
     "NE",
     "E",
+    "SE",
+    "S",
+    "SO",
     "O",
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1100,
+    "limiteNord": 1200,
     "limiteSud": 1400,
     "niveaux": [
      {
       "alti": 1500,
-      "n": 60,
+      "n": 50,
       "s": 20
      },
      {
       "alti": 2000,
-      "n": 120,
-      "s": 110
+      "n": 110,
+      "s": 100
      },
      {
       "alti": 2500,
-      "n": 180,
-      "s": 140
+      "n": 170,
+      "s": 130
      }
     ]
    }
   },
   "6": {
    "nom": "Haute-Tarentaise",
-   "redige": "2026-12-02T16:00:00",
-   "valable": "2026-12-03T18:00:00",
+   "redige": "2026-12-03T16:00:00",
+   "valable": "2026-12-04T18:00:00",
    "risque1": 1,
-   "loc1": "<2000",
-   "altitude": 2000,
+   "loc1": "<2400",
+   "altitude": 2400,
    "risque2": 2,
-   "loc2": ">2000",
+   "loc2": ">2400",
    "risquemaxi": 2,
-   "commentaire": "Au-dessus de 2000m indice de risque limité, plus bas indice faible.",
+   "commentaire": "Au-dessus de 2400m indice de risque limité, plus bas indice faible.",
    "pentes": [
     "N",
     "NE",
     "E",
+    "SE",
+    "S",
+    "SO",
     "O",
     "NO"
    ],
@@ -70,13 +76,13 @@
      },
      {
       "alti": 2000,
-      "n": 110,
+      "n": 100,
       "s": 90
      },
      {
       "alti": 2500,
       "n": 120,
-      "s": 100
+      "s": 90
      }
     ]
    }
