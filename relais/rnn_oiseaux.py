@@ -7,8 +7,16 @@ Le dépôt est https://github.com/rnnbaiestbrieuc/RserenaSQL (public). La tâche
 semaine et lance ce script. Il écrit socle/rnn-oiseaux.json :
   sites    les quinze postes d'observation de la carte « Où voir les oiseaux » de la Réserve (ornitho-SitesObs.Rmd) :
            nom, position, conseil, type de poste et anse de rattachement ;
-  mois     depuis 2012, pour chaque espèce et chaque mois, la part des « Comptage Réserve Naturelle » où elle est notée
-           et l'effectif médian quand elle l'est (tableau complet des relevés de docs/ornitho-tableau-data.html) ;
+  mois     depuis 2012, pour chaque espèce et chaque mois, la part des comptages Réserve où elle est notée et
+           l'effectif médian quand elle l'est (tableau complet des relevés de docs/ornitho-tableau-data.html). Seuls les
+           « Comptage Réserve Naturelle » sont retenus : tout y est compté, l'absence vaut zéro (A. Ponsero,
+           04/12/2026). Le « Comptage Wetlands » de la mi-janvier est complet lui aussi, mais il n'est pas fait de la
+           même façon : l'ajouter faisait apparaître en janvier seulement des espèces de marais et de large (Hibou des
+           marais, Bécassine sourde, Râle d'eau…) et doublait la fréquence de plusieurs autres. Il est écarté pour garder
+           un même protocole sur les douze mois. Les
+           « Comptage ponctuel complet » portent sur une seule espèce, souvent rare : ils sont écartés, une absence n'y
+           dit rien. Goélands et mouettes sont écartés aussi : ils ont leur propre comptage (« Comptage laridés »), et
+           leur absence d'un comptage Réserve ne vaut pas zéro ;
   dernier  le dernier comptage, effectif par espèce dans l'anse d'Yffiniac et dans l'anse de Morieux
            (docs/ornitho-bilan.html, tableau publié par la Réserve depuis le 02/12/2026).
 
@@ -25,19 +33,22 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.join(ICI, '..', 'socle', 'rnn-oiseaux.json')
 DEPUIS = 2012
 SOURCE = 'Réserve naturelle nationale de la baie de Saint-Brieuc'
+COMPLETS = ('Comptage Réserve Naturelle',)
+LARIDES = re.compile(r'^(Goéland|Goélands|Mouette)')
 
 # Nom affiché, type de poste et anse de chaque poste, d'après le libellé de la Réserve.
 #  type : e estran et reposoirs, l vue sur le large, a observatoire ou point aménagé (classement de la carte, d'après
 #         les textes de la Réserve) ;
 #  anse : y anse d'Yffiniac, m anse de Morieux (avec la pointe des Guettes, comme les équipes du comptage), '' poste hors
-#         des deux secteurs comptés. Rattachement fait sur la carte, à faire confirmer par la Réserve.
+#         des deux secteurs comptés. Le Légué est inclus dans le secteur d'Yffiniac (confirmé par A. Ponsero, 04/12/2026) ;
+#         le reste du rattachement a été fait sur la carte.
 POSTES = {
     'Pisseoison': ('Pisseoison', 'e', 'y'), 'la cage': ('La Cage', 'e', 'y'), 'Bourienne': ('Bourienne', 'e', 'y'),
     "l'hôtellerie": ("L'Hôtellerie", 'a', 'y'), 'la ville aux oies': ('La Ville aux Oies', 'a', 'y'),
     'Fronteven': ('Fronteven', 'a', 'y'),
     'Guette': ('Guette', 'l', 'm'), 'Bon-Abri': ('Bon-Abri', 'e', 'm'), 'Dunes de Bon-Abri': ('Dunes de Bon-Abri', 'a', 'm'),
     'La Grandville': ('La Grandville', 'e', 'm'), 'St Maurice': ('Saint-Maurice', 'e', 'm'), 'Beliard': ('Beliard', 'l', 'm'),
-    'Le Légué': ('Le Légué', 'e', ''), 'Pointe du Roselier': ('Pointe du Roselier', 'l', ''),
+    'Le Légué': ('Le Légué', 'e', 'y'), 'Pointe du Roselier': ('Pointe du Roselier', 'l', ''),
     'La Cottentin': ('La Cotentin', 'l', ''),
 }
 
@@ -96,7 +107,7 @@ def mois(depot):
             break
     else:
         sys.exit('Tableau complet des relevés introuvable dans ornitho-tableau-data.html')
-    rn = [l for l in lignes if l[i['type de relevé']] == 'Comptage Réserve Naturelle' and int(l[i['année']]) >= DEPUIS]
+    rn = [l for l in lignes if l[i['type de relevé']] in COMPLETS and int(l[i['année']]) >= DEPUIS]
     if len(rn) < 2000:
         sys.exit(f'Comptages Réserve depuis {DEPUIS} : {len(rn)} lignes seulement, lecture suspecte')
     dates = collections.defaultdict(set)
@@ -104,6 +115,8 @@ def mois(depot):
     for l in rn:
         m, cle = int(l[i['mois']]), (l[i['année']], l[i['jour']])
         dates[m].add(cle)
+        if LARIDES.match(l[i['espèce']]):
+            continue
         sp = obs[l[i['espèce']]][m]
         sp[cle] = sp.get(cle, 0) + int(float(l[i['effectifs']]))
     nd = [len(dates[m]) for m in range(1, 13)]
