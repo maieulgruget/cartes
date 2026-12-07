@@ -130,7 +130,13 @@
      Le relief est relu entre les mailles (deux fois plus fin) et le bord de l'eau est fondu sur quelques centimètres
      de hauteur : le trait de côte suit le relief au lieu de dessiner des marches. */
   const toileMer = document.createElement('canvas');
+  /* Repeindre la mer coûte cher au téléphone (un million de pixels, puis un PNG) : on ne le refait que si l'estran lu ou
+     le niveau (au centimètre) a changé, ou si la couche a été retirée entre-temps. Choisir une espèce ou un mois ne la touche plus. */
+  const merPeinte = {};
   function peindreMer(g, niv, bas, haut) {
+    const cm = v => v == null ? '' : (+v).toFixed(2), cleMer = [cm(niv), cm(bas), cm(haut)].join();
+    if (merPeinte.g === g && merPeinte.cle === cleMer && app.map.getLayer('mer')) return;
+    merPeinte.g = g; merPeinte.cle = cleMer;
     const F = 2, W = g.w * F, H = g.h * F, z = g.z, w = g.w, h = g.h, FOND = niv - 12;
     toileMer.width = W; toileMer.height = H;
     const ctx = toileMer.getContext('2d'), im = ctx.createImageData(W, H), d = im.data, sable = bas != null;
@@ -405,6 +411,9 @@
      le dépôt public de la Réserve (rnnbaiestbrieuc/RserenaSQL) chaque lundi par relais/rnn_oiseaux.py, qui y ajoute le
      dernier comptage réparti entre l'anse d'Yffiniac et l'anse de Morieux. */
   let RNN = null;
+  // Réponses GBIF gardées pour la session : revenir à une espèce, un mois ou un endroit déjà vus ne relance rien.
+  const gbifLu = new Map();
+  const gbif = u => { if (!gbifLu.has(u)) gbifLu.set(u, fetch(u).then(r => { if (!r.ok) throw new Error('GBIF ' + r.status); return r.json(); }).catch(e => { gbifLu.delete(u); throw e; })); return gbifLu.get(u); };
   const lireRNN = async () => RNN || (RNN = await fetch('../socle/rnn-oiseaux.json').then(r => r.ok ? r.json() : null).catch(() => null));
   const TYPE_POSTE = { e: ['#b8963e', 'estran et reposoirs'], l: ['#2c6aa8', 'vue sur le large'], a: ['#1f8a4c', 'observatoire, point aménagé'] };
   const environ = n => n < 10 ? String(n) : n < 100 ? String(Math.round(n / 5) * 5) : n < 1000 ? String(Math.round(n / 10) * 10) : (Math.round(n / 100) * 100).toLocaleString('fr-FR');
@@ -528,16 +537,18 @@
         app.occupe(true, 'Lecture des observations…');
         try {
           // saisonnalité : nombre d'observations par mois, toutes années confondues, dans la vue
-          const f = await (await fetch(base + '&limit=0&facet=month&facetLimit=12')).json(); if (moi !== tour || app.active !== q6) return;
+          const f = await gbif(base + '&limit=0&facet=month&facetLimit=12'); if (moi !== tour || app.active !== q6) return;
           const parMois = new Array(13).fill(0); ((f.facets || [])[0] || { counts: [] }).counts.forEach(x => { parMois[+x.name] = x.count; });
           const max = Math.max(1, ...parMois);
           c.querySelector('.hist').innerHTML = MOIS.map((n, i) => `<button data-m="${i + 1}" aria-pressed="${moisO === i + 1}" title="${n} : ${parMois[i + 1]}" style="flex:1;padding:0;border-radius:3px;border:0;background:none;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;height:100%"><span style="display:block;background:${moisO === i + 1 ? '#b8963e' : '#4a90c2'};border-radius:2px 2px 0 0;height:${Math.round(46 * parMois[i + 1] / max) + 2}px"></span><small style="font-size:9px;color:${moisO === i + 1 ? '#b8963e' : '#9aa8bb'};font-weight:${moisO === i + 1 ? 700 : 400}">${n.charAt(0).toUpperCase()}</small></button>`).join('');
           // observations du mois choisi (jusqu'à 900 points)
           const feats = []; let total = 0;
-          for (let page = 0; page < 3; page++) {
-            const r = await (await fetch(base + (moisO ? '&month=' + moisO : '') + '&limit=300&offset=' + page * 300)).json(); if (moi !== tour || app.active !== q6) return;
+          // première page, puis les deux suivantes ensemble (plus en file l'une après l'autre)
+          const url = p => base + (moisO ? '&month=' + moisO : '') + '&limit=300&offset=' + p * 300;
+          const r0 = await gbif(url(0)); if (moi !== tour || app.active !== q6) return;
+          const pages = [r0].concat(r0.endOfRecords ? [] : await Promise.all([1, 2].filter(p => p * 300 < r0.count).map(p => gbif(url(p))))); if (moi !== tour || app.active !== q6) return;
+          for (const r of pages) {
             total = r.count; for (const o of r.results) { const e = NOMO.get(o.speciesKey) || NOMO.get(o.taxonKey); feats.push({ type: 'Feature', properties: { nom: e ? e[1] : (o.species || 'Oiseau'), g: e ? e[2] : 'l', an: o.year || 0, mois: o.month || 0, jour: o.day || 0, nb: o.individualCount || 0, src: (o.datasetName || '').slice(0, 60) }, geometry: { type: 'Point', coordinates: [o.decimalLongitude, o.decimalLatitude] } }); }
-            if (r.endOfRecords) break;
           }
           m2.getSource('oiseaux').setData({ type: 'FeatureCollection', features: feats.filter(f => !masquesO.has(f.properties.g)) }); q6.feats = feats;
           const quoi = oiseau === 'tous' ? 'des quatorze espèces' : 'de ' + NOMO.get(+oiseau)[1].toLowerCase();
@@ -596,7 +607,7 @@
       cible.innerHTML = '<p class="petit2">Lecture du site…</p>';
       const base = `${GBIF}&${OISEAUX.map(o => 'taxonKey=' + o[0]).join('&')}&decimalLatitude=${(ll.lat - dLat).toFixed(4)},${(ll.lat + dLat).toFixed(4)}&decimalLongitude=${(ll.lng - dLon).toFixed(4)},${(ll.lng + dLon).toFixed(4)}&limit=0`;
       try {
-        const [a, b] = await Promise.all([fetch(base + '&facet=speciesKey&facetLimit=30' + (moisO ? '&month=' + moisO : '')).then(x => x.json()), fetch(base + '&facet=month&facetLimit=12').then(x => x.json())]);
+        const [a, b] = await Promise.all([gbif(base + '&facet=speciesKey&facetLimit=30' + (moisO ? '&month=' + moisO : '')), gbif(base + '&facet=month&facetLimit=12')]);
         if (moi !== q6.tourSite || app.active !== q6) return;
         const total = a.count || 0, quand = moisO ? 'en ' + MOIS[moisO - 1] : 'sur l\'année', rayon = r < 1 ? Math.round(r * 100) * 10 + ' m' : r.toFixed(1).replace('.', ',') + ' km';
         const parMois = ((b.facets || [])[0] || { counts: [] }).counts.map(x => [+x.name, x.count]).sort((x, y) => y[1] - x[1]);
