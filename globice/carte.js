@@ -4,6 +4,8 @@
 (async function () {
   'use strict';
   const R = window.REGLAGES;
+  // carte/?essai : lit les fichiers d'essai déclarés dans reglages.js (un extrait de l'export de la base) au lieu des fichiers en service.
+  if (R.essai && new URLSearchParams(location.search).has('essai')) Object.assign(R, R.essai);
   const $ = s => document.querySelector(s);
   const nb = n => n.toLocaleString('fr-FR');
   const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -63,10 +65,33 @@
 
   // ---------- Les rencontres ----------
   const OBS = [], ECARTEES = [];
-  let entetesObs = [];
+  let entetesObs = [], TRAJET = 0, EXPORT = false;
   try {
-    const { entetes, lignes } = lireCSV(await lireTexte(R.observations));
+    let { entetes, lignes } = lireCSV(await lireTexte(R.observations));
     entetesObs = entetes;
+    /* Export brut de la base de Globice : une ligne par point GPS de la sortie (départ, prospection, arrêts, observation,
+       retour…), l'espèce en code. On ne garde que les lignes qui ouvrent une observation (état « Début obs »), et on
+       traduit les codes avec la table des espèces. Un code absent de la table reste affiché, sous son numéro. */
+    if (entetes.includes('etat') && entetes.includes('code_gps_auto')) {
+      EXPORT = true;
+      const NOMS = new Map();
+      if (R.tableEspeces) {
+        const t = lireCSV(await lireTexte(R.tableEspeces)).lignes;
+        for (const e of t) NOMS.set(String(nombre(e.code_espece)), e.espece);
+      }
+      const nomEspece = c => { const n = nombre(c); return n ? NOMS.get(String(n)) || `Espèce n° ${n}` : ''; };
+      const debut = String(R.etatDebutObservation || 3);
+      lignes = lignes.filter(l => { const garde = String(nombre(l.etat)) === debut; if (!garde) TRAJET++; return garde; }).map(l => {
+        const mixte = /^(oui|-?1|vrai|true)$/i.test(l.observation_mixte || '');
+        const autres = [l.espece_2, l.espece_3].map(nomEspece).filter(Boolean);
+        return Object.assign({}, l, {
+          espece: nomEspece(l.espece), nombre: l.nombre_estime, adultes: l.nombre_d_adultes, immatures: l.nombre_d_immatures,
+          petits: l.nombre_de_nourissons, bateaux: l.nombre_de_bateau, distance_cote_m: l.distance_a_la_cote_m,
+          avec: mixte ? autres.join(', ') : '', heure: (l.heure || '').slice(0, 5)
+        });
+      });
+      R.effort = '';   // la grille d'effort Sextant ne correspond pas à cet export : la vue Fréquentation est retirée
+    }
     const manque = ['date', 'espece', 'latitude', 'longitude'].filter(c => !entetes.includes(c));
     if (manque.length) throw new Error('colonnes absentes du fichier des observations : ' + manque.join(', '));
     lignes.forEach((l, i) => {
@@ -76,7 +101,7 @@
       else if (lat == null || lon == null) pourquoi = 'position manquante';
       else if (lat > -19.5 || lat < -22.5 || lon < 54 || lon > 57) pourquoi = `position hors de La Réunion (${l.latitude} ; ${l.longitude})`;
       else if (!l.espece) pourquoi = 'espèce manquante';
-      if (pourquoi) { ECARTEES.push(`ligne ${i + 2} : ${pourquoi}`); return; }
+      if (pourquoi) { ECARTEES.push(`${EXPORT ? 'point ' + l.code_gps_auto : 'ligne ' + (i + 2)} : ${pourquoi}`); return; }
       OBS.push({ lon, lat, an: d[0], mois: d[1], jour: d[2], espece: l.espece, n: nombre(l.nombre) || 0, l });
     });
   } catch (e) {
@@ -146,15 +171,17 @@
     const ajoute = (t, v) => { if (v !== '' && v != null) lignes.push(`<dt>${t}</dt><dd>${v}</dd>`); };
     const parts = [l.adultes && l.adultes + ' adulte' + (+l.adultes > 1 ? 's' : ''), l.immatures && l.immatures + ' immature' + (+l.immatures > 1 ? 's' : ''), l.petits && l.petits + ' petit' + (+l.petits > 1 ? 's' : '')].filter(x => x && !/^0 /.test(x));
     ajoute('Animaux', (o.n ? nb(o.n) : 'non noté') + (parts.length ? ' (' + parts.join(', ') + ')' : ''));
-    const lisible = v => v && v.toLowerCase() !== 'indéterminé' && !/^\d+$/.test(v) ? v : '';
+    const lisible = v => v && cle(v) !== 'indetermine' && !/^\d+$/.test(v) ? v : '';
     ajoute('Activité', lisible(l.activite));
     ajoute('Groupe', lisible(l.formation));
     ajoute('Face au bateau', lisible(l.reaction));
     if (+l.bateaux > 1) ajoute('Bateaux', l.bateaux);
-    ajoute('Photo-id', /^(oui|1|vrai|true|t)$/i.test(l.photo_id || '') ? 'oui' : '');
+    ajoute('Photo-id', /^(oui|-?1|vrai|true|t)$/i.test(l.photo_id || '') ? 'oui' : '');
     const dc = nombre(l.distance_cote_m);
     if (dc != null) ajoute('De la côte', dc < 1000 ? Math.round(dc / 10) * 10 + ' m' : (dc / 1000).toFixed(1).replace('.', ',') + ' km');
+    ajoute('Avec', l.avec);
     ajoute('Cadre', l.cadre);
+    if (l.code_sortie) ajoute('Sortie', l.code_sortie);
     const h = l.heure ? ' à ' + l.heure.replace(/^0/, '').replace(':', ' h ') : '';
     popup.setLngLat([o.lon, o.lat]).setHTML(`<div class="fiche">
       <div class="esp"><i style="background:${o.couleur}"></i>${o.espece}</div>
@@ -290,7 +317,7 @@
 
   // ---------- Les données : sources, lignes écartées, téléchargement ----------
   $('#apropos').innerHTML = `<p>${R.source}</p>
-    <p>${nb(OBS.length + ECARTEES.length)} lignes lues dans le fichier des observations, ${nb(OBS.length)} rencontres retenues${ECARTEES.length ? `, ${nb(ECARTEES.length)} écartées :` : '.'}</p>
+    <p>${nb(OBS.length + ECARTEES.length + TRAJET)} lignes lues dans le fichier des observations${EXPORT ? `, dont ${nb(TRAJET)} points de trajet (départ, prospection, arrêt, suite ou fin d'observation, retour)` : ''}, ${nb(OBS.length)} rencontres retenues${ECARTEES.length ? `, ${nb(ECARTEES.length)} écartées :` : '.'}</p>
     ${ECARTEES.length ? `<div class="ecartees">${ECARTEES.slice(0, 200).join('<br>')}</div>` : ''}
     <p>Chaque point est une rencontre notée en mer ; sa taille dit le nombre d'animaux. Les rencontres brutes suivent aussi les sorties des bateaux${GRILLE ? ' : la vue « Fréquentation » corrige cet effet' : ''}.</p>`;
   $('#telecharger').onclick = () => {

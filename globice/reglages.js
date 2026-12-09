@@ -9,6 +9,20 @@ window.REGLAGES = {
   observations: 'donnees/observations.csv',
   effort: 'donnees/effort.csv',          // facultatif : sans ce fichier, la vue « Fréquentation » disparaît
 
+  /* Export brut de la base (une ligne par point GPS, espèces en code) : la carte le reconnaît seule à ses colonnes
+     « Code GPS auto » et « Etat ». Elle ne garde que les lignes d'état « Début obs » et lit les noms d'espèces dans la
+     table ci-dessous (colonnes « Code Espèce » et « Espece ») : une espèce ajoutée dans la base n'a qu'à y être ajoutée. */
+  tableEspeces: 'donnees/especes.csv',
+  etatDebutObservation: 3,
+
+  // Fichiers lus quand on ouvre la carte avec « ?essai » à la fin de l'adresse, sans toucher aux fichiers en service.
+  essai: {
+    observations: 'donnees/essai/extrait_export.csv',
+    tableEspeces: 'donnees/essai/especes.csv',
+    bandeau: 'Essai sur un extrait de l\'export de la base (deux sorties de janvier 2025).',
+    source: `Observations : extrait de l'export de la base de Globice (janvier 2025), pour essai. Fond de plan : Plan IGN, Géoplateforme.`
+  },
+
   // Ouverture de la carte : l'emprise à montrer [[ouest, sud], [est, nord]], en degrés
   emprise: [[55.05, -21.48], [55.86, -20.86]],
 
