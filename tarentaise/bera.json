@@ -1,17 +1,17 @@
 {
- "maj": "2026-12-10T05:55+00:00",
+ "maj": "2026-12-10T22:30+00:00",
  "massifs": {
   "5": {
    "nom": "Beaufortain",
-   "redige": "2026-12-09T16:00:00",
-   "valable": "2026-12-10T18:00:00",
+   "redige": "2026-12-10T16:00:00",
+   "valable": "2026-12-11T18:00:00",
    "risque1": 2,
-   "loc1": "",
-   "altitude": null,
-   "risque2": null,
-   "loc2": "",
+   "loc1": "<1800",
+   "altitude": 1800,
+   "risque2": 3,
+   "loc2": ">1800",
    "risquemaxi": 3,
-   "commentaire": "Indice de risque limité évoluant en marqué.",
+   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
@@ -24,7 +24,7 @@
    ],
    "enneigement": {
     "limiteNord": 1200,
-    "limiteSud": 1400,
+    "limiteSud": 1200,
     "niveaux": [
      {
       "alti": 1500,
@@ -33,28 +33,28 @@
      },
      {
       "alti": 2000,
-      "n": 110,
-      "s": 100
+      "n": 115,
+      "s": 105
      },
      {
       "alti": 2500,
-      "n": 170,
-      "s": 130
+      "n": 175,
+      "s": 135
      }
     ]
    }
   },
   "6": {
    "nom": "Haute-Tarentaise",
-   "redige": "2026-12-09T16:00:00",
-   "valable": "2026-12-10T18:00:00",
+   "redige": "2026-12-10T16:00:00",
+   "valable": "2026-12-11T18:00:00",
    "risque1": 2,
-   "loc1": "",
-   "altitude": null,
-   "risque2": null,
-   "loc2": "",
+   "loc1": "<1800",
+   "altitude": 1800,
+   "risque2": 3,
+   "loc2": ">1800",
    "risquemaxi": 3,
-   "commentaire": "Indice de risque limité évoluant en marqué.",
+   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
@@ -66,13 +66,13 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1300,
-    "limiteSud": 1500,
+    "limiteNord": 800,
+    "limiteSud": 800,
     "niveaux": [
      {
       "alti": 1500,
-      "n": 20,
-      "s": 10
+      "n": 22,
+      "s": 12
      },
      {
       "alti": 2000,
