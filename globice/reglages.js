@@ -12,6 +12,10 @@ window.REGLAGES = {
   /* Export brut de la base (une ligne par point GPS, espèces en code) : la carte le reconnaît seule à ses colonnes
      « Code GPS auto » et « Etat ». Elle ne garde que les lignes d'état « Début obs » et lit les noms d'espèces dans la
      table ci-dessous (colonnes « Code Espèce » et « Espece ») : une espèce ajoutée dans la base n'a qu'à y être ajoutée. */
+  // Couches du fond, à cocher dans le panneau. Laisser '' pour retirer la case correspondante.
+  profondeurs: 'profondeurs.json',      // surfaces et isobathes, d'après le MNT HOMONIM du Shom
+  reserve: 'reserve.json',              // Réserve naturelle nationale marine de La Réunion (BD TOPO)
+
   tableEspeces: 'donnees/especes.csv',
   etatDebutObservation: 3,
 
@@ -20,7 +24,7 @@ window.REGLAGES = {
     observations: 'donnees/essai/extrait_export.csv',
     tableEspeces: 'donnees/essai/especes.csv',
     bandeau: 'Essai sur l\'export 2025 de la base de Globice.',
-    source: `Observations : export de la base de Globice, année 2025, pour essai. Fond de plan : Plan IGN, Géoplateforme.`
+    source: `Observations : export de la base de Globice, année 2025, pour essai. Fond de plan : Plan IGN, Géoplateforme. Profondeurs : MNT de façade HOMONIM du Shom (maille de 100 m). Réserve naturelle nationale marine de La Réunion : BD TOPO de l'IGN, d'après le MNHN.`
   },
 
   // Ouverture de la carte : l'emprise à montrer [[ouest, sud], [est, nord]], en degrés
@@ -45,7 +49,7 @@ window.REGLAGES = {
     </ul>`,
 
   source: `Observations : Globice, rencontres de 2008 à 2018 et grille de prospection de 2 km de 2008 à 2022, publiées
-    en données ouvertes sur Sextant (Ifremer). Fond de plan : Plan IGN, Géoplateforme.`,
+    en données ouvertes sur Sextant (Ifremer). Fond de plan : Plan IGN, Géoplateforme. Profondeurs : MNT de façade HOMONIM du Shom (maille de 100 m). Réserve naturelle nationale marine de La Réunion : BD TOPO de l'IGN, d'après le MNHN.`,
 
   // Bandeau affiché en haut du panneau ; le laisser vide ('') une fois la carte adoptée.
   bandeau: 'Maquette de travail, proposée à Globice pour discussion.'
