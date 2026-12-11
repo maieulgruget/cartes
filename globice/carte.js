@@ -85,11 +85,12 @@
         const mixte = /^(oui|-?1|vrai|true)$/i.test(l.observation_mixte || '');
         const autres = [l.espece_2, l.espece_3].map(nomEspece).filter(Boolean);
         return Object.assign({}, l, {
-          espece: nomEspece(l.espece), nombre: l.nombre_estime, adultes: l.nombre_d_adultes, immatures: l.nombre_d_immatures,
+          espece: l.espece_nom || nomEspece(l.espece_code || l.espece), nombre: l.nombre_estime, adultes: l.nombre_d_adultes, immatures: l.nombre_d_immatures,
           petits: l.nombre_de_nourissons, bateaux: l.nombre_de_bateau, distance_cote_m: l.distance_a_la_cote_m,
           avec: mixte ? autres.join(', ') : '', heure: (l.heure || '').slice(0, 5)
         });
       });
+      if (!entetes.includes('espece')) entetes = entetes.concat('espece');   // export où l'espèce s'appelle « Espèce_code » / « Espèce_nom »
       R.effort = '';   // la grille d'effort Sextant ne correspond pas à cet export : la vue Fréquentation est retirée
     }
     const manque = ['date', 'espece', 'latitude', 'longitude'].filter(c => !entetes.includes(c));

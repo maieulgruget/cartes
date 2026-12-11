@@ -19,8 +19,8 @@ window.REGLAGES = {
   essai: {
     observations: 'donnees/essai/extrait_export.csv',
     tableEspeces: 'donnees/essai/especes.csv',
-    bandeau: 'Essai sur un extrait de l\'export de la base (deux sorties de janvier 2025).',
-    source: `Observations : extrait de l'export de la base de Globice (janvier 2025), pour essai. Fond de plan : Plan IGN, Géoplateforme.`
+    bandeau: 'Essai sur l\'export 2025 de la base de Globice.',
+    source: `Observations : export de la base de Globice, année 2025 (commentaires et noms des photographes retirés), pour essai. Fond de plan : Plan IGN, Géoplateforme.`
   },
 
   // Ouverture de la carte : l'emprise à montrer [[ouest, sud], [est, nord]], en degrés

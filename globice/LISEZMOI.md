@@ -55,7 +55,7 @@ La carte reconnaît aussi l'export tel qu'il sort de la base, à ses colonnes `C
 - elle ne garde que les lignes dont l'état est « Début obs » (code 3, réglable dans `reglages.js`) : une rencontre = un
   point, placé au premier contact. Les autres lignes (départ, prospection, arrêt, suite et fin d'observation, retour)
   sont comptées comme points de trajet dans « Les données », pas affichées ;
-- l'espèce est un code : le nom vient de `donnees/especes.csv` (colonnes `Code Espèce` et `Espece`). Une espèce
+- si l'export porte une colonne `Espèce_nom`, la carte prend le nom tel quel ; sinon l'espèce est un code et le nom vient de `donnees/especes.csv` (colonnes `Code Espèce` et `Espece`). Une espèce
   ajoutée dans la base s'ajoute dans ce fichier ; en attendant, elle s'affiche « Espèce n° 28 », elle n'est pas perdue ;
 - une observation mixte affiche l'autre espèce dans sa fiche (« Avec ») ;
 - la vue « Fréquentation » est retirée : la grille d'effort publiée sur Sextant ne correspond pas à cet export.
@@ -63,7 +63,7 @@ La carte reconnaît aussi l'export tel qu'il sort de la base, à ses colonnes `C
 Le fichier se dépose en CSV (dans Excel : Enregistrer sous, « CSV (séparateur : point-virgule) »).
 
 **Pour essayer sans toucher à la carte en service** : ajouter `?essai` à la fin de l'adresse. La carte lit alors les
-fichiers du dossier `donnees/essai/` (un extrait de 26 lignes, deux sorties de janvier 2025, commentaires et noms retirés).
+fichiers du dossier `donnees/essai/` (l'export 2025, commentaires et noms des photographes retirés).
 
 **Règles encore à valider avec Globice** : une rencontre = une ligne « Début obs » ; une observation mixte compte pour
 autant de rencontres qu'elle a de lignes « Début obs » ; colonnes publiables.
