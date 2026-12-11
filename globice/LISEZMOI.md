@@ -63,7 +63,7 @@ La carte reconnaît aussi l'export tel qu'il sort de la base, à ses colonnes `C
 Le fichier se dépose en CSV (dans Excel : Enregistrer sous, « CSV (séparateur : point-virgule) »).
 
 **Pour essayer sans toucher à la carte en service** : ajouter `?essai` à la fin de l'adresse. La carte lit alors les
-fichiers du dossier `donnees/essai/` (l'export 2025, commentaires et noms des photographes retirés).
+fichiers du dossier `donnees/essai/` (l'export 2025).
 
 **Règles encore à valider avec Globice** : une rencontre = une ligne « Début obs » ; une observation mixte compte pour
 autant de rencontres qu'elle a de lignes « Début obs » ; colonnes publiables.
