@@ -142,6 +142,50 @@
   if (!telephone) map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-right');
   await new Promise(ok => map.on('load', ok));
 
+  /* ---------- Couches du fond : profondeurs et réserve marine ----------
+     Deux fichiers fixes du dossier (voir relais/globice_couches.py), affichés à la demande et sous les rencontres.
+     Les profondeurs sont des surfaces emboîtées (« plus profond que X ») empilées de la plus claire à la plus foncée :
+     une surface de moins par palier, et aucun liseré blanc entre deux bandes. */
+  const PROFONDEURS = [[0, '#dceaf3'], [100, '#c8dceb'], [500, '#b2cde3'], [1000, '#9cbdda'], [2000, '#88add1'], [3000, '#769ec8']];
+  async function couchesFond() {
+    if (R.profondeurs) try {
+      const d = await (await fetch(R.profondeurs, { cache: 'no-cache' })).json();
+      map.addSource('profondeurs', { type: 'geojson', data: d, attribution: 'Profondeurs : MNT HOMONIM &copy; Shom' });
+      for (const [de, couleur] of PROFONDEURS) {
+        map.addLayer({ id: 'profondeur-' + de, type: 'fill', source: 'profondeurs', layout: { visibility: 'none' },
+          filter: ['all', ['==', ['get', 'type'], 'bande'], ['==', ['get', 'de'], de]],
+          paint: { 'fill-color': couleur } }, 'terre');
+      }
+      map.addLayer({ id: 'isobathes', type: 'line', source: 'profondeurs', layout: { visibility: 'none' },
+        filter: ['==', ['get', 'type'], 'isobathe'],
+        paint: { 'line-color': 'rgba(255,255,255,0.55)', 'line-width': 0.8 } }, 'terre');
+      map.addLayer({ id: 'isobathes-nb', type: 'symbol', source: 'profondeurs',
+        filter: ['==', ['get', 'type'], 'isobathe'],
+        layout: { visibility: 'none', 'symbol-placement': 'line', 'text-field': ['concat', ['to-string', ['get', 'profondeur']], ' m'],
+          'text-font': ['Source Sans Pro Regular'], 'text-size': 11, 'symbol-spacing': 400 },
+        paint: { 'text-color': '#2f6793', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1.6 } });
+    } catch (e) { console.warn('Profondeurs non lues :', e.message); document.querySelector('[data-couche="profondeurs"]')?.closest('li')?.remove(); }
+    if (R.reserve) try {
+      const d = await (await fetch(R.reserve, { cache: 'no-cache' })).json();
+      map.addSource('reserve', { type: 'geojson', data: d, attribution: 'Réserve marine : BD TOPO &copy; IGN, d\'après MNHN' });
+      map.addLayer({ id: 'reserve-fond', type: 'fill', source: 'reserve', layout: { visibility: 'none' },
+        paint: { 'fill-color': '#1f8a70', 'fill-opacity': 0.12 } });
+      map.addLayer({ id: 'reserve-trait', type: 'line', source: 'reserve', layout: { visibility: 'none' },
+        paint: { 'line-color': '#1f8a70', 'line-width': 1.6 } });
+    } catch (e) { console.warn('Réserve non lue :', e.message); document.querySelector('[data-couche="reserve"]')?.closest('li')?.remove(); }
+  }
+  const COUCHES = { profondeurs: [...PROFONDEURS.map(p => 'profondeur-' + p[0]), 'isobathes', 'isobathes-nb'], reserve: ['reserve-fond', 'reserve-trait'] };
+  function montrer(nom, oui) {
+    for (const id of COUCHES[nom]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none');
+  }
+  await couchesFond();
+  $('#couches')?.addEventListener('change', ev => {
+    const n = ev.target.dataset.couche; if (n) montrer(n, ev.target.checked);
+  });
+  if (!R.profondeurs) document.querySelector('[data-couche="profondeurs"]')?.closest('li')?.remove();
+  if (!R.reserve) document.querySelector('[data-couche="reserve"]')?.closest('li')?.remove();
+  if (!$('#couches')?.querySelector('li')) $('#bloc-couches')?.remove();
+
   /* De loin, les rencontres voisines se regroupent en pastilles qui disent leur nombre, à la couleur de l'espèce la plus
      rencontrée dans le groupe (gris si ce sont les autres espèces) ; chacune retrouve sa place au zoom 12. */
   const GR = [...R.especes.map(e => e.couleur), R.couleurAutres];

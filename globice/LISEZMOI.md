@@ -74,6 +74,18 @@ Une ligne par maille de 2 km : `longitude;latitude;km_parcourus` (centre de la m
 nommée comme dans le fichier des observations, qui donne le nombre de rencontres dans la maille. Sans ce fichier
 (`effort: ''` dans `reglages.js`), la vue « Fréquentation » disparaît et le reste de la carte fonctionne.
 
+## Couches du fond : profondeurs et réserve marine
+
+Deux cases dans le panneau, sous « Fond de carte » :
+
+- **Profondeurs** : surfaces et lignes de 100, 500, 1 000, 2 000 et 3 000 m, d'après le modèle bathymétrique de façade
+  HOMONIM du Shom (maille de 100 m) : les formes générales du relief sous-marin, pas une carte marine.
+- **Réserve naturelle marine** : périmètre de la Réserve naturelle nationale marine de La Réunion (BD TOPO de l'IGN,
+  d'après le MNHN). Le périmètre seul : les zones de protection renforcée et intégrale n'y figurent pas.
+
+Les deux fichiers (`profondeurs.json`, `reserve.json`) sont fixes et n'ont pas à être remplacés aux mises à jour.
+Ils sont refaits par `python3 relais/globice_couches.py`. Pour retirer une case, mettre `''` dans `reglages.js`.
+
 ## Mettre la carte en ligne
 
 - **Sur l'hébergement du site** : copier tout le dossier (par FTP ou le gestionnaire de fichiers de l'hébergeur),
