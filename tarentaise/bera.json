@@ -1,35 +1,32 @@
 {
- "maj": "2026-12-12T07:49+00:00",
+ "maj": "2026-12-12T22:00+00:00",
  "massifs": {
   "5": {
    "nom": "Beaufortain",
-   "redige": "2026-12-11T16:00:00",
-   "valable": "2026-12-12T18:00:00",
+   "redige": "2026-12-12T16:00:00",
+   "valable": "2026-12-13T18:00:00",
    "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
+   "loc1": "<2000",
+   "altitude": 2000,
    "risque2": 3,
-   "loc2": ">1800",
+   "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
     "E",
-    "SE",
-    "S",
-    "SO",
     "O",
     "NO"
    ],
    "enneigement": {
     "limiteNord": 1000,
-    "limiteSud": 1000,
+    "limiteSud": 1200,
     "niveaux": [
      {
       "alti": 1500,
       "n": 70,
-      "s": 30
+      "s": 25
      },
      {
       "alti": 2000,
@@ -38,46 +35,43 @@
      },
      {
       "alti": 2500,
-      "n": 190,
-      "s": 150
+      "n": 180,
+      "s": 140
      }
     ]
    }
   },
   "6": {
    "nom": "Haute-Tarentaise",
-   "redige": "2026-12-11T16:00:00",
-   "valable": "2026-12-12T18:00:00",
+   "redige": "2026-12-12T16:00:00",
+   "valable": "2026-12-13T18:00:00",
    "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
+   "loc1": "<2000",
+   "altitude": 2000,
    "risque2": 3,
-   "loc2": ">1800",
+   "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
     "E",
-    "SE",
-    "S",
-    "SO",
     "O",
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 800,
-    "limiteSud": 800,
+    "limiteNord": 1000,
+    "limiteSud": 1200,
     "niveaux": [
      {
       "alti": 1500,
       "n": 35,
-      "s": 25
+      "s": 20
      },
      {
       "alti": 2000,
       "n": 120,
-      "s": 110
+      "s": 100
      },
      {
       "alti": 2500,
