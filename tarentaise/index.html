@@ -24,6 +24,7 @@
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/foret.js"></script>
+<script src="../socle/lod2.js?v=4"></script>   <!-- ?v= : le format des dalles -->
 <script src="../socle/trace.js"></script>
 <script src="../socle/vue.js"></script>
 <script src="../socle/refuges.js"></script>
@@ -41,6 +42,7 @@
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
     fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
     maison: { nom: 'Montgirod', centre: [6.7368, 45.5923], zoom: 15 },
+    lod2: 'lod2/', batiments: 'office', toitDefaut: 'ardoise',   // toits en pente reconstruits (Roofer) sur les villages des Chapelles, affichés d'office de près ; toit inconnu : gris, comme la lauze et le bac acier du pays
     signets: [
       { nom: 'Les Chapelles et Montgirod', note: 'les villages du versant', centre: [6.7330, 45.5930], zoom: 14.2, pitch: 55, bearing: -20 },
       { nom: 'Picolard', centre: [6.7133, 45.5828], zoom: 14.6, pitch: 55, bearing: -10 },

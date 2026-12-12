@@ -177,8 +177,11 @@ def main():
         xk, yk = map(int, d['coordonnees_nw'].split('-')); x0, y0 = xk * 1000, (yk - 1) * 1000; nom = f'{xk:04d}_{yk:04d}'
         if nom in index['dalles'] and not os.environ.get('LOD2_RECONVERTIR'): print(nom, 'déjà faite'); continue   # LOD2_RECONVERTIR=1 : refait les fichiers, sans relancer Roofer
         w = os.path.join(TRAVAIL, nom); os.makedirs(w, exist_ok=True)
-        telecharger(d['url_npl'], os.path.join(w, 'pts.copc.laz'))
         if not os.path.exists(os.path.join(w, 'bati.json')): json.dump(batiments(x0, y0), open(os.path.join(w, 'bati.json'), 'w'))
+        # LOD2_MIN_BATI=<n> : laisse de côté les dalles de moins de n bâtiments (alpages, forêt), avant de télécharger leur nuage.
+        nb = len(json.load(open(os.path.join(w, 'bati.json')))['features'])
+        if nb < int(os.environ.get('LOD2_MIN_BATI', 0)): print(nom, 'laissée :', nb, 'bâtiments'); continue
+        telecharger(d['url_npl'], os.path.join(w, 'pts.copc.laz'))
         photo = os.path.join(sortie, nom + '.webp')
         if os.environ.get('LOD2_PHOTO') and not os.path.exists(photo):   # LOD2_PHOTO=1 : la photo de la dalle (25 cm), pour texturer les toits ; la carte ne s'en sert plus
             q = {'SERVICE': 'WMS', 'VERSION': '1.3.0', 'REQUEST': 'GetMap', 'LAYERS': 'ORTHOIMAGERY.ORTHOPHOTOS', 'STYLES': '', 'CRS': 'EPSG:2154',
