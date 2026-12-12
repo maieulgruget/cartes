@@ -123,6 +123,10 @@ LiDAR HD) et dresse un arbre à sa hauteur ; le relevé suit la carte. Sur toute
 les lieux-dits de l'IGN) et à l'arrivée. Bouton « Survol » des outils de la carte, dès qu'une rando est choisie ou
 qu'un itinéraire est tracé ; caméra rapprochée, barre de pause, d'allure et de halte suivante.
 
+`socle/vue.js` : ligne de vue (« D'ici, voit-on là-bas ? »). On touche l'œil puis le point regardé : la ligne se peint en
+vert là où le terrain se voit, en rouge là où le relief le cache, avec le profil, le rayon visuel et la crête qui arrête
+la vue. Courbure de la Terre et réfraction comprises. Cartes : La Réunion, Tarentaise (`Socle.vue({ cle })`).
+
 `socle/trace.js` (thème Itinéraire) sait suivre les sentiers : entre deux points posés, il demande le chemin au calcul
 d'itinéraire piéton de l'IGN (BD TOPO). Thème « Préparer » sur les cartes Corse, Réunion, Champignons et Marées ; bouton
 « Suivre les sentiers » (éteint au départ) dans l'itinéraire de la Tarentaise.
