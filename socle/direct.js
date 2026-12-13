@@ -23,8 +23,9 @@
    - ombres : un nombre entre 0 et 1 au lieu de true les rend plus légères (0,7 à La Réunion).
    La neige et la lumière (ombres portées, voile de nuit) s'éteignent chacune d'un toucher en tête de la liste des
    fonds (app.enDirect) ; allumées au départ, le choix est gardé.
-   - vent : 'discret' pose le vent partout, terre comprise, mais seulement de près (zoom 12,5 et plus), en petites
-     flèches pâles sur une grille de 4 × 4 points, avec la vitesse en km/h. Pour les cartes de terre.
+   - vent : 'discret' pose le vent partout, terre comprise, mais seulement de près (zoom 12,5 et plus), en flèches
+     blanches cernées de sombre, une tous les 110 points de l'écran environ, avec la vitesse en km/h (les chiffres qui se
+     gêneraient sont omis). Pour les cartes de terre. Elles s'éteignent avec « Vent » dans la liste des fonds.
    - pluie : de près, là où le radar n'a plus la finesse, un signe discret au lieu d'un dessin : « Il pleut ici »,
      « Il neige ici » ou « Pluie vers 14 h 30 » (prévision d'Open-Meteo au centre de la vue, par quarts d'heure, deux
      heures devant), dans le sous-titre et, en carte seule, dans une petite pastille en haut à gauche. Rien par temps
@@ -113,8 +114,12 @@
       if (!opts.vent || !ventOn()) return;
       const discret = opts.vent === 'discret'; if (discret && map.getZoom() < 12.5) return;
       const vue = app.emprise(0); if (!force && dedans(grilleVent, vue)) return;
-      const b = app.emprise(0.25), n = discret ? 4 : 6, la = [], lo = [];
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / n).toFixed(3)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / n).toFixed(3)); }
+      /* En discret, la grille suit l'écran et non la vue : une flèche tous les 110 points environ, quel que soit le zoom.
+         Avec 4 × 4 points sur la vue élargie, il n'en restait que deux ou trois à l'écran, trop espacées pour qu'on y lise
+         un champ de vent. De très près, plusieurs flèches tombent dans la même maille du modèle et se répètent : c'est voulu. */
+      const b = app.emprise(0.25), cv = map.getCanvas(), la = [], lo = [];
+      const nx = discret ? Math.min(9, Math.max(4, Math.round(cv.clientWidth * 1.5 / 110))) : 6, ny = discret ? Math.min(14, Math.max(4, Math.round(cv.clientHeight * 1.5 / 110))) : 6;
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / nx).toFixed(4)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / ny).toFixed(4)); }
       const r = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
       const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length) return;
       // Seulement sur la mer : le point du modèle est à l'altitude zéro (son relief de 90 m ne connaît pas l'estran).
@@ -126,9 +131,9 @@
       else {
         map.addSource('direct-vent', { type: 'geojson', data });
         map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', minzoom: discret ? 12.5 : 0, layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-          'icon-size': discret ? ['interpolate', ['linear'], ['get', 'v'], 0, 0.32, 20, 0.5, 45, 0.75] : ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
-          'text-field': ['concat', ['to-string', ['get', 'v']], ''], 'text-size': 10, 'text-offset': [0, 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true },
-          paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': discret ? 0.6 : 0.9, 'text-opacity': discret ? 0.7 : 1 } });
+          'icon-size': discret ? ['interpolate', ['linear'], ['get', 'v'], 0, 0.6, 20, 0.85, 45, 1.1] : ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
+          'text-field': ['concat', ['to-string', ['get', 'v']], ''], 'text-size': discret ? 11 : 10, 'text-offset': [0, discret ? 1.5 : 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true, 'text-padding': discret ? 6 : 2 },
+          paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.75)', 'text-halo-width': 1.3, 'icon-opacity': discret ? 0.92 : 0.9, 'text-opacity': discret ? 0.95 : 1 } });
       }
     }
 
