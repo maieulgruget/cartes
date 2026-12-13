@@ -19,9 +19,10 @@
      ou le modèle météo) ; ici on en fait un couvert : blanc au soleil, bleuté sur les versants qui tournent le dos à
      la lumière, clairsemé près de la limite d'enneigement, absent des parois raides, à demi caché sous la forêt
      (couvert de plus de 3 m, différence entre surface et sol du LiDAR HD). Une estimation, pas une image satellite.
-     Sur le fond gris, qui est blanc lui aussi, le sol sans neige reçoit une teinte : vert sourd en forêt, ocre pâle
-     ailleurs, pour que la limite de la neige se lise.
+     Seulement sur le Plan IGN HD : le fond gris, la photo et les autres fonds restent tels quels.
    - ombres : un nombre entre 0 et 1 au lieu de true les rend plus légères (0,7 à La Réunion).
+   La neige et la lumière (ombres portées, voile de nuit) s'éteignent chacune d'un toucher en tête de la liste des
+   fonds (app.enDirect) ; allumées au départ, le choix est gardé.
    - nuit : un voile bleu nuit, léger, qui monte au crépuscule (soleil entre +4° et −8°) et reste la nuit.
    - houle : 'fleches' pose sur la mer de petits chevrons bleus dans le sens où va la houle, avec sa hauteur ; 'titre'
      met dans le sous-titre la houle et la température de l'eau au centre de la vue (Open-Meteo Marine).
@@ -39,6 +40,10 @@
     const titres = {}, titrer = () => { const t = ['gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
     const map = app.map, avant = map.getLayer('analyses') ? 'analyses' : undefined;
     let libre = !app.active;
+    // Les réglages « En ce moment » de la liste des fonds : la neige du jour, la lumière de l'heure.
+    const oui = () => true, cacher = (...ids) => { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); };
+    const neigeOn = opts.neige && app.enDirect ? app.enDirect('neige', 'Neige du jour', 'sur le Plan HD, manteau estimé', a => { if (a) relief(true); else cacher('direct-neige'); }) : oui;
+    const lumiereOn = (opts.ombres || opts.nuit) && app.enDirect ? app.enDirect('lumiere', 'Lumière du moment', opts.nuit ? 'ombres de l\'heure, voile de nuit' : 'ombres de l\'heure', a => { if (a) { relief(true); soleil(); } else cacher('direct-ombres', 'direct-nuit'); }) : oui;
 
     // ---------- Pluie au radar ----------
     let radarHeure = null;
@@ -92,25 +97,32 @@
 
     // ---------- Relief de la vue : isotherme 0 °C et ombres du moment ----------
     let grilleRelief = null, cleRelief = null, tRelief = null, pentesRelief = null, couvertRelief = null, manteau = null, manteauHeure = 0;
-    async function relief() {
+    /* Le relief de la vue est lu un peu plus large qu'elle (20 % de marge) et gardé tant qu'elle reste dedans sans trop
+       zoomer : glisser la carte ne relit ni ne repeint rien. force = true repeint sur la grille gardée (l'heure a tourné,
+       le fond a changé, un réglage a été rallumé). */
+    const neigeIci = () => opts.neige && neigeOn() && app.fond === 'plan';
+    async function relief(force) {
       if (!(opts.gel || opts.ombres || opts.neige) || !libre) return;
-      if (map.getZoom() < 10) { app.retirer('direct-neige', 'direct-ombres', 'direct-gel-nom', 'direct-gel-halo', 'direct-gel'); titres.gel = null; titrer(); return; }
-      const b = app.emprise(0.05), cle = b.map(v => v.toFixed(3)).join();
-      if (cle !== cleRelief) {
-        cleRelief = cle; pentesRelief = couvertRelief = null;
+      if (map.getZoom() < 10) { app.retirer('direct-neige', 'direct-ombres', 'direct-gel-nom', 'direct-gel-halo', 'direct-gel'); grilleRelief = cleRelief = null; titres.gel = null; titrer(); return; }
+      if (!neigeIci()) cacher('direct-neige');
+      if (!(opts.gel || (opts.ombres && lumiereOn()) || neigeIci())) return;
+      const dedansGrille = grilleRelief && dedans({ b: grilleRelief.bornes }, app.emprise(0)), avecCouvert = !!neigeIci();
+      if (dedansGrille && !force && (couvertRelief || !avecCouvert)) return;
+      if (!dedansGrille || (avecCouvert && !couvertRelief)) {
+        const b = app.emprise(0.2), cle = b.map(v => v.toFixed(3)).join() + avecCouvert; cleRelief = cle;
         // Le sol, et pour la neige la surface (arbres compris) sur la même grille : leur écart dit où est la forêt.
-        const [sol, surface] = await Promise.all([app.grille(b, 300).catch(() => null), opts.neige ? app.grille(b, 300, { surface: true }).catch(() => null) : null]);
+        const [sol, surface] = await Promise.all([app.grille(b, 340).catch(() => null), avecCouvert ? app.grille(b, 340, { surface: true }).catch(() => null) : null]);
         if (cle !== cleRelief) return;   // la vue a encore bougé pendant la lecture
-        grilleRelief = sol; if (sol) pentesRelief = app.pentes(sol); if (sol && surface && surface.z.length === sol.z.length) couvertRelief = surface.z;
+        grilleRelief = sol; pentesRelief = sol ? app.pentes(sol) : null; couvertRelief = sol && surface && surface.z.length === sol.z.length ? surface.z : null;
       }
       const g = grilleRelief; if (!g || !libre) return;
-      if (opts.neige) await neigeDuMoment(g);
+      if (neigeIci()) await neigeDuMoment(g);
       if (!libre || g !== grilleRelief) return;
-      if (opts.ombres) ombresDuMoment(g);
+      if (opts.ombres && lumiereOn()) ombresDuMoment(g);
       if (opts.gel) await isotherme(g);
     }
     /* Le manteau neigeux, en couvert. Opacité : nulle sans neige, croissante jusqu'à une quinzaine de centimètres puis
-       avec l'épaisseur, sans jamais cacher le plan (0,7 au plus). Teinte : la pente éclairée par le soleil du moment
+       avec l'épaisseur, sans jamais cacher le plan (0,58 au plus). Teinte : la pente éclairée par le soleil du moment
        (la nuit, par la lumière conventionnelle du nord-ouest) est blanche, celle qui lui tourne le dos bleutée. */
     const lisse = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
     async function neigeDuMoment(g) {
@@ -126,7 +138,7 @@
         // Près de la limite, la neige tient par plaques : un grain fixe (il ne dépend que du lieu) décale l'épaisseur de quelques centimètres.
         const gr = Math.sin((g.x0 + (k % w + 0.5) * (g.x1 - g.x0) / w) * 0.0091 + Math.sin((g.y1 - (((k / w) | 0) + 0.5) * (g.y1 - g.y0) / h) * 0.0121) * 2.1) * 0.5 + 0.5;
         cm += (gr - 0.5) * 7;
-        let o = lisse(0, 14, cm) * (0.42 + 0.28 * lisse(15, 90, cm));
+        let o = lisse(0, 14, cm) * (0.34 + 0.24 * lisse(15, 90, cm));
         if (p === p) o *= 1 - 0.85 * lisse(40, 56, p);                       // la neige ne tient pas sur les parois
         if (couvert && couvert[k] - zk > 3) o *= 0.45;                        // sous les arbres, on voit surtout la forêt
         if (!(o > 0.01)) continue;
@@ -141,17 +153,10 @@
         let t = 0, m = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) { const x = i + di, y = j + dj; if (x < 0 || y < 0 || x >= w || y >= h) continue; const q = di && dj ? 1 : di || dj ? 2 : 4; t += alpha[y * w + x] * q; m += q; }
         doux[j * w + i] = t / m;
       }
-      const OMBRE = [188, 206, 234], SOLEIL = [255, 255, 255], gris = app.fond === 'gris', FORET = [86, 118, 92], SOL = [164, 160, 116];
-      app.poser('direct-neige', g, app.peindre(g, k => {
-        const o = doux[k], t = teinte[k], zk = z[k];
-        // Sur le fond gris : le sol sans neige, teinté (forêt ou herbe), sous la neige.
-        const v = gris && zk === zk ? (couvert && couvert[k] - zk > 3 ? FORET : SOL) : null, av = v ? (v === FORET ? 0.36 : 0.2) : 0;
-        const al = o + av * (1 - o); if (al < 0.02) return null;
-        const pn = o / al, r = OMBRE[0] + (SOLEIL[0] - OMBRE[0]) * t, ve = OMBRE[1] + (SOLEIL[1] - OMBRE[1]) * t, bl = OMBRE[2] + (SOLEIL[2] - OMBRE[2]) * t;
-        return v ? [r * pn + v[0] * (1 - pn), ve * pn + v[1] * (1 - pn), bl * pn + v[2] * (1 - pn), Math.round(al * 255)] : [r, ve, bl, Math.round(al * 255)];
-      }));
+      const OMBRE = [188, 206, 234], SOLEIL = [255, 255, 255];
+      app.poser('direct-neige', g, app.peindre(g, k => { const o = doux[k]; if (o < 0.02) return null; const t = teinte[k]; return [OMBRE[0] + (SOLEIL[0] - OMBRE[0]) * t, OMBRE[1] + (SOLEIL[1] - OMBRE[1]) * t, OMBRE[2] + (SOLEIL[2] - OMBRE[2]) * t, Math.round(o * 255)]; }));
       if (map.getLayer('direct-neige')) {
-        map.setLayoutProperty('direct-neige', 'visibility', libre ? 'visible' : 'none');
+        map.setLayoutProperty('direct-neige', 'visibility', libre && neigeIci() ? 'visible' : 'none');
         if (map.getLayer('direct-ombres')) map.moveLayer('direct-neige', 'direct-ombres');   // la neige sous les ombres portées
       }
     }
@@ -167,7 +172,7 @@
       const o = app.ombres(g, s.azimut, s.hauteur);
       const fo = Math.round(105 * (opts.ombres === true ? 1 : Math.min(1, Math.max(0.2, +opts.ombres || 1))));
       app.poser('direct-ombres', g, app.peindre(g, k => o[k] ? [28, 40, 72, fo] : null));
-      if (map.getLayer('direct-ombres')) map.setLayoutProperty('direct-ombres', 'visibility', libre ? 'visible' : 'none');
+      if (map.getLayer('direct-ombres')) map.setLayoutProperty('direct-ombres', 'visibility', libre && lumiereOn() ? 'visible' : 'none');
     }
     let modeleGel = null;
     async function isotherme(g) {
@@ -269,22 +274,23 @@
     // Le voile de la nuit : rien de jour, il monte quand le soleil passe de +4° à −8°, sans assombrir la carte au point de la cacher.
     function nuit(hauteur) {
       if (!opts.nuit) return;
+      if (!lumiereOn()) { if (map.getLayer('direct-nuit')) map.setLayoutProperty('direct-nuit', 'visibility', 'none'); return; }
       const o = 0.3 * lisse(-4, 8, -hauteur);
       try {
         if (!map.getLayer('direct-nuit')) map.addLayer({ id: 'direct-nuit', type: 'background', layout: { visibility: libre ? 'visible' : 'none' }, paint: { 'background-color': '#0d1836', 'background-opacity': o } }, avant);
-        else map.setPaintProperty('direct-nuit', 'background-opacity', o);
+        else { map.setPaintProperty('direct-nuit', 'background-opacity', o); map.setLayoutProperty('direct-nuit', 'visibility', libre ? 'visible' : 'none'); }
       } catch (e) { /* le style n'est pas prêt */ }
     }
 
     // ---------- Montrer, cacher, rafraîchir ----------
-    const montrer = oui => { libre = oui; for (const id of ['direct-radar', 'direct-vent', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); titrer(); if (oui) { vent(); houle(); relief(); } };
+    const montrer = oui => { libre = oui; for (const id of ['direct-radar', 'direct-vent', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui && !(id === 'direct-neige' && !neigeIci()) && !((id === 'direct-ombres' || id === 'direct-nuit') && !lumiereOn()) ? 'visible' : 'none'); titrer(); if (oui) { vent(); houle(); relief(true); } };
     app.auChoix(q => montrer(!q));
-    if (opts.neige && app.surFond) app.surFond.push(() => { if (libre && grilleRelief) neigeDuMoment(grilleRelief); });   // le fond gris appelle le sol teinté
+    if (opts.neige && app.surFond) app.surFond.push(() => { if (libre) relief(true); });   // la neige ne va qu'avec le Plan IGN HD
     map.on('moveend', () => { clearTimeout(tVent); tVent = setTimeout(() => { if (libre) { vent(); houle(); } }, 600); clearTimeout(tRelief); tRelief = setTimeout(() => { if (libre) relief(); }, 800); });
     // Changer de fond rend son ombrage d'origine au fond : on repasse vite pour rallumer la lumière du moment.
     setInterval(() => { if (!document.hidden) soleil(); }, 20000);
-    setInterval(() => { if (!document.hidden) { radar(); if (libre) { vent(true); houle(true); relief(); } } }, 10 * 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { radar(); soleil(); if (libre) { vent(true); houle(true); relief(); } } });
+    setInterval(() => { if (!document.hidden) { radar(); if (libre) { vent(true); houle(true); relief(true); } } }, 10 * 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { radar(); soleil(); if (libre) { vent(true); houle(true); relief(true); } } });
     radar(); vent(true); soleil(); houle(true); relief();
     return { get radarHeure() { return radarHeure; }, neigeAu };
   }
