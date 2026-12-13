@@ -411,8 +411,9 @@
   app.question(Socle.refuges.theme());
   app.question(Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
   // Le fond en direct, sans thème ouvert : le manteau neigeux du jour, la pluie au radar, la lumière et les ombres de
-  // l'heure, l'isotherme 0 °C. La bulle du point touché dit la neige probable à cet endroit.
-  const direct = Socle.direct.installer(app, { vent: false, gel: true, ombres: true, neige: manteauNeige });
+  // l'heure. La bulle du point touché dit la neige probable à cet endroit. La courbe du 0 °C (tireté bleu) n'y est
+  // plus : elle chargeait la carte ; elle se lit dans le thème « Gel ».
+  const direct = Socle.direct.installer(app, { vent: false, ombres: true, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
 })();
 </script>
