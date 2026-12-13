@@ -223,21 +223,37 @@
     }
     modeleNeige.set(cle, courbe); return courbe;
   }
+  /* Le manteau du moment, pour le thème « Épaisseur » comme pour le fond en direct. Rend { en(z, expo, pente) → cm }.
+     - L'orientation compte d'autant plus que la pente est forte : un replat n'est ni au nord ni au sud (part de nord
+       0,5), un versant de 25° ou plus l'est pleinement.
+     - Avec le bulletin : la neige part de zéro à la limite d'enneigement du versant et rejoint l'épaisseur du premier
+       niveau du bulletin (au lieu de valoir d'emblée celle de 1 500 m dès la limite). */
+  const partNord = (e, p) => e === e ? 0.5 + 0.5 * Math.cos(e * Math.PI / 180) * Math.min(1, (p === p ? p : 0) / 25) : 0.5;
+  async function manteauNeige() {
+    await lireBera(); const b = bera && bera.massifs[massif], enn = b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
+    const courbe = enn ? null : await neigeModele();
+    if (!enn && !courbe) return null;
+    const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
+    const cN = N ? N.map(n => [n.alti, n.n || 0]) : null, cS = N ? N.map(n => [n.alti, n.s || 0]) : null;
+    // épaisseur en un point : altitude z, part de nord dans l'orientation (1 = plein nord, 0 = plein sud)
+    const epaisseur = (z, nord) => {
+      if (enn) {
+        const lim = (enn.limiteSud || 0) + ((enn.limiteNord || 0) - (enn.limiteSud || 0)) * nord; if (z < lim) return 0;
+        const cm = lireCourbe(cN, z) * nord + lireCourbe(cS, z) * (1 - nord), bas = N[0].alti;
+        return Math.max(1, z < bas && bas > lim ? cm * (z - lim) / (bas - lim) : cm);
+      }
+      return lireCourbe(courbe, z + (nord - 0.5) * 300);
+    };
+    return { enn, courbe, b, epaisseur, en: (z, e, p) => epaisseur(z, partNord(e, p)) };
+  }
   const qNeige = {
     theme: 'Épaisseur', libelle: 'Où y a-t-il de la neige ?',
     aide: 'La carte répartit sur le relief une épaisseur de neige probable. Avec le bulletin d\'avalanche du jour, elle reprend sa limite d\'enneigement en versant nord et en versant sud et ses épaisseurs par altitude, puis donne à chaque pente la valeur de son altitude et de son orientation. Sans bulletin, elle part du modèle météo, dont les mailles font un à deux kilomètres : elle en tire une épaisseur selon l\'altitude, et remonte la limite de 150 m en versant sud, la descend d\'autant en versant nord. La bulle au point touché donne un ordre de grandeur, à quelques dizaines de centimètres près en altitude. Dans les deux cas, c\'est une estimation : ni la neige soufflée par le vent, ni une combe restée pleine, ni un versant déjà purgé ne sont vus. À comparer avec ce qu\'on voit de la vallée.',
     async ouvrir(app) {
-      await lireBera(); const b = bera && bera.massifs[massif], enn = b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
-      app.occupe(true, 'Lecture de l\'enneigement…'); const courbe = enn ? null : await neigeModele(); app.occupe(false); if (app.active !== qNeige) return;
-      if (!enn && !courbe) { app.repondre(qNeige.libelle, '<p>Ni le bulletin d\'avalanche ni le modèle météo ne répondent pour l\'instant. Réessaie dans un moment.</p>'); return; }
+      app.occupe(true, 'Lecture de l\'enneigement…'); const m = await manteauNeige(); app.occupe(false); if (app.active !== qNeige) return;
+      if (!m) { app.repondre(qNeige.libelle, '<p>Ni le bulletin d\'avalanche ni le modèle météo ne répondent pour l\'instant. Réessaie dans un moment.</p>'); return; }
+      const { enn, courbe, b, epaisseur } = m;
       const c = app.repondre(qNeige.libelle, `<p class="source"></p><p class="etat">Touche la carte pour l'épaisseur probable en un point.</p><div class="legende"></div>`);
-      const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
-      const cN = N ? N.map(n => [n.alti, n.n || 0]) : null, cS = N ? N.map(n => [n.alti, n.s || 0]) : null;
-      // épaisseur en un point : altitude z, part de nord dans l'orientation (1 = plein nord, 0 = plein sud)
-      const epaisseur = (z, nord) => {
-        if (enn) { const lim = (enn.limiteSud || 0) + ((enn.limiteNord || 0) - (enn.limiteSud || 0)) * nord; return z < lim ? 0 : Math.max(1, lireCourbe(cN, z) * nord + lireCourbe(cS, z) * (1 - nord)); }
-        return lireCourbe(courbe, z + (nord - 0.5) * 300);
-      };
       qNeige.epaisseur = epaisseur;
       c.querySelector('.source').innerHTML = enn
         ? `Source : <span class="fort">bulletin d'avalanche</span> (${app.propre(b.nom.toLowerCase())}). Limite de la neige : ${enn.limiteNord || '?'} m au nord, ${enn.limiteSud || '?'} m au sud.`
@@ -245,7 +261,7 @@
       const dessiner = () => {
         const g = memoN.g, a = memoN.a; if (!g || app.active !== qNeige) return;
         app.poser('neige', g, app.peindre(g, k => {
-          const z = g.z[k]; if (!(z === z)) return null; const e = a.expo[k], nord = e === e ? (Math.cos(e * Math.PI / 180) + 1) / 2 : 0.5, cm = epaisseur(z, nord);
+          const z = g.z[k]; if (!(z === z)) return null; const e = a.expo[k], cm = epaisseur(z, partNord(e, a.pente[k]));
           if (cm < 2) return null; const q = classeN(cm); return masquesNeige.has(CLN[q][0]) ? null : CLN[q][3];
         }));
       };
@@ -262,7 +278,7 @@
       // L'état de la neige avec son épaisseur : gèle-t-il ici en ce moment ? (isotherme 0 °C du modèle, comme dans « Gel »)
       let gel = ''; try { const p = await chargerPrevis(), hh = p && p.village.hourly; if (hh) { let i = hh.time.findIndex(t => new Date(t).getTime() >= Date.now()); if (i < 0) i = 0; const iso = hh.freezing_level_height[i]; if (iso != null) gel = g.z[k] >= iso ? `il gèle ici (0 °C à ${Math.round(iso / 50) * 50} m)` : `il dégèle ici (0 °C à ${Math.round(iso / 50) * 50} m)`; } } catch (e) { gel = ''; }
       if (app.active !== qNeige) return;
-      const e = memoN.a.expo[k], nord = e === e ? (Math.cos(e * Math.PI / 180) + 1) / 2 : 0.5, cm = qNeige.epaisseur(g.z[k], nord);
+      const e = memoN.a.expo[k], cm = qNeige.epaisseur(g.z[k], partNord(e, memoN.a.pente[k]));
       const texte = cm < 2 ? '<span class="fort">pas de neige</span> probable' : `environ <span class="fort">${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm</span> de neige`;
       document.querySelector('.reponse .etat').innerHTML = `Ici, à <span class="fort">${Math.round(g.z[k])} m</span>, versant ${ROSE[Math.round(e / 45) % 8]} : ${texte}.`;
       app.bulle(ll, `${texte}${gel ? '<br>' + gel : ''}<small>${Math.round(g.z[k])} m, versant ${ROSE[Math.round(e / 45) % 8]} · ordre de grandeur : la neige soufflée ou fondue localement n'est pas vue</small>`);
@@ -394,8 +410,10 @@
   app.question(Socle.bus.theme({ url: '../transports/tarentaise.json', reseaux: "Les navettes de Bourg-Saint-Maurice et le funiculaire des Arcs" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   app.question(Socle.refuges.theme());
   app.question(Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
-  // Le fond en direct, sans thème ouvert : la pluie au radar, la lumière et les ombres de l'heure, l'isotherme 0 °C.
-  Socle.direct.installer(app, { vent: false, gel: true, ombres: true });
+  // Le fond en direct, sans thème ouvert : le manteau neigeux du jour, la pluie au radar, la lumière et les ombres de
+  // l'heure, l'isotherme 0 °C. La bulle du point touché dit la neige probable à cet endroit.
+  const direct = Socle.direct.installer(app, { vent: false, gel: true, ombres: true, neige: manteauNeige });
+  app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
 })();
 </script>
 </body>

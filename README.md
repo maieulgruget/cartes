@@ -249,7 +249,8 @@ Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi pose
 
 
 **Sur d'autres cartes** (`Socle.direct.installer(app, { … })`) :
-- **La Tarentaise** (`gel`, `ombres`) : l'isotherme 0 °C de l'heure (Open-Meteo, au centre de la vue) tracé en tireté bleu clair sur le relief, avec son altitude, et la limite pluie-neige qui en découle (250 m plus bas, une règle d'usage quand il précipite) ; les ombres portées par le relief à l'heure présente, légères. Sans vent ni flèches.
+- **La Tarentaise** (`neige`, `gel`, `ombres`) : le manteau neigeux du jour en couvert sur le relief (l'estimation du thème « Épaisseur » : bulletin d'avalanche, sinon modèle météo), blanc au soleil et bleuté à l'ombre, à demi caché sous la forêt (écart entre surface et sol du LiDAR HD), absent des parois de plus de 55° ; sur le fond gris, le sol sans neige est teinté (forêt, herbe) pour que la limite se lise ; la bulle du point touché donne la neige probable. Puis l'isotherme 0 °C de l'heure (Open-Meteo, au centre de la vue) tracé en tireté bleu clair sur le relief, avec son altitude, et la limite pluie-neige qui en découle (250 m plus bas, une règle d'usage quand il précipite) ; les ombres portées par le relief à l'heure présente, légères. Sans vent ni flèches.
+- **La Réunion** (`ombres: 0.7`, `nuit`) : la lumière du moment, sans radar ni vent : l'ombrage éclairé depuis le vrai soleil, les ombres portées des remparts plus légères que dans le thème « Ombres », et un voile bleu nuit qui monte au crépuscule.
 - **Voile** (`houle: 'fleches'`) : le vent sur la mer et, en chevrons bleus, la houle dans le sens où elle va, avec sa hauteur (Open-Meteo Marine, 5 × 5 points).
 - **Plongée à Antibes** (`houle: 'titre'`) : la houle et la température de l'eau au centre de la vue.
 
