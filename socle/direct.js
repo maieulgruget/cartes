@@ -23,6 +23,12 @@
    - ombres : un nombre entre 0 et 1 au lieu de true les rend plus légères (0,7 à La Réunion).
    La neige et la lumière (ombres portées, voile de nuit) s'éteignent chacune d'un toucher en tête de la liste des
    fonds (app.enDirect) ; allumées au départ, le choix est gardé.
+   - vent : 'discret' pose le vent partout, terre comprise, mais seulement de près (zoom 12,5 et plus), en petites
+     flèches pâles sur une grille de 4 × 4 points, avec la vitesse en km/h. Pour les cartes de terre.
+   - pluie : de près, là où le radar n'a plus la finesse, un signe discret au lieu d'un dessin : « Il pleut ici »,
+     « Il neige ici » ou « Pluie vers 14 h 30 » (prévision d'Open-Meteo au centre de la vue, par quarts d'heure, deux
+     heures devant), dans le sous-titre et, en carte seule, dans une petite pastille en haut à gauche. Rien par temps
+     sec. Le radar et le signe s'éteignent ensemble (« Pluie » dans la liste des fonds).
    - nuit : un voile bleu nuit, léger, qui monte au crépuscule (soleil entre +4° et −8°) et reste la nuit.
    - houle : 'fleches' pose sur la mer de petits chevrons bleus dans le sens où va la houle, avec sa hauteur ; 'titre'
      met dans le sous-titre la houle et la température de l'eau au centre de la vue (Open-Meteo Marine).
@@ -35,20 +41,22 @@
   const S = window.Socle, RAD = Math.PI / 180;
 
   function installer(app, opts) {
-    opts = Object.assign({ radar: true, vent: true, soleil: true, gel: false, ombres: false, houle: false, neige: null, nuit: false }, opts || {});
+    opts = Object.assign({ radar: true, vent: true, soleil: true, gel: false, ombres: false, houle: false, neige: null, nuit: false, pluie: false }, opts || {});
     // Ce que le direct a à dire (altitude du 0 °C, houle et eau) va au sous-titre ; en « carte seule », il se tait.
-    const titres = {}, titrer = () => { const t = ['gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
+    const titres = {}, titrer = () => { const t = ['pluie', 'gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
     const map = app.map, avant = map.getLayer('analyses') ? 'analyses' : undefined;
     let libre = !app.active;
     // Les réglages « En ce moment » de la liste des fonds : la neige du jour, la lumière de l'heure.
     const oui = () => true, cacher = (...ids) => { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); };
+    const pluieOn = opts.pluie && app.enDirect ? app.enDirect('pluie', 'Pluie', 'radar de loin, signe de près', a => { if (a) { radar(); pluie(true); if (map.getLayer('direct-radar')) map.setLayoutProperty('direct-radar', 'visibility', libre ? 'visible' : 'none'); } else { cacher('direct-radar'); direPluie(null); } }) : oui;
+    const ventOn = opts.vent && app.enDirect ? app.enDirect('vent', 'Vent', opts.vent === 'discret' ? 'petites flèches, de près' : 'flèches sur la mer', a => { if (a) { vent(true); if (map.getLayer('direct-vent')) map.setLayoutProperty('direct-vent', 'visibility', libre ? 'visible' : 'none'); } else cacher('direct-vent', 'direct-houle'); if (a) houle(true); }) : oui;
     const neigeOn = opts.neige && app.enDirect ? app.enDirect('neige', 'Neige du jour', 'sur le Plan HD, manteau estimé', a => { if (a) relief(true); else cacher('direct-neige'); }) : oui;
     const lumiereOn = (opts.ombres || opts.nuit) && app.enDirect ? app.enDirect('lumiere', 'Lumière du moment', opts.nuit ? 'ombres de l\'heure, voile de nuit' : 'ombres de l\'heure', a => { if (a) { relief(true); soleil(); } else cacher('direct-ombres', 'direct-nuit'); }) : oui;
 
     // ---------- Pluie au radar ----------
     let radarHeure = null;
     async function radar() {
-      if (!opts.radar) return;
+      if (!opts.radar || !pluieOn()) return;
       try {
         const j = await (await fetch('https://api.rainviewer.com/public/weather-maps.json', { cache: 'no-cache' })).json();
         const f = j.radar && j.radar.past && j.radar.past[j.radar.past.length - 1]; if (!f) return;
@@ -57,9 +65,37 @@
         if (map.getSource('direct-radar')) map.getSource('direct-radar').setTiles([url]);
         else {
           map.addSource('direct-radar', { type: 'raster', tiles: [url], tileSize: 256, maxzoom: 7, attribution: 'Pluie : RainViewer' });
-          map.addLayer({ id: 'direct-radar', type: 'raster', source: 'direct-radar', layout: { visibility: libre ? 'visible' : 'none' }, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 10, 0.3, 11.5, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, avant);
+          map.addLayer({ id: 'direct-radar', type: 'raster', source: 'direct-radar', layout: { visibility: libre && pluieOn() ? 'visible' : 'none' }, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 8, 0.55, 10, 0.3, 11.5, 0], 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, avant);
         }
       } catch (e) { /* le radar ne répond pas : la carte reste sans */ }
+    }
+
+    // ---------- Le signe de pluie, de près ----------
+    /* Une goutte et quelques mots, seulement s'il pleut (0,1 mm ou plus sur le quart d'heure) ou si la pluie arrive dans
+       les deux heures. Le code du temps dit si c'est de la neige. Relu toutes les 10 minutes et quand la vue s'est
+       déplacée de plus de 5 km. */
+    let pastillePluie = null, pluieLue = null;
+    const GOUTTE = '<svg viewBox="0 0 12 16" width="10" height="13" aria-hidden="true"><path d="M6 1C6 1 1.2 7 1.2 10.4a4.8 4.8 0 0 0 9.6 0C10.8 7 6 1 6 1z" fill="#7cc8f2"/></svg>';
+    function direPluie(t) {
+      titres.pluie = t; titrer();
+      if (!pastillePluie) { pastillePluie = document.createElement('div'); pastillePluie.className = 'pluiepastille'; document.body.append(pastillePluie); }
+      pastillePluie.hidden = !(t && libre); if (t) pastillePluie.innerHTML = GOUTTE + '<span>' + app.propre(t) + '</span>';
+    }
+    async function pluie(force) {
+      if (!opts.pluie) return;
+      if (!pluieOn()) { direPluie(null); return; }
+      const c = map.getCenter();
+      if (!force && pluieLue && Date.now() - pluieLue.t < 9 * 60000 && app.distKm([c.lng, c.lat], pluieLue.ll) < 5) { direPluie(pluieLue.texte); return; }
+      const r = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(3)}&longitude=${c.lng.toFixed(3)}&current=precipitation,weather_code&minutely_15=precipitation,weather_code&forecast_minutely_15=9&timezone=auto`);
+      if (!r || !r.current) return;
+      const neige = code => (code >= 71 && code <= 77) || code === 85 || code === 86;
+      let texte = null;
+      if (r.current.precipitation >= 0.1) texte = neige(r.current.weather_code) ? 'Il neige ici' : 'Il pleut ici';
+      else if (r.minutely_15 && r.minutely_15.time) {
+        const q = r.minutely_15, i = q.time.findIndex((h, k) => h > r.current.time && q.precipitation[k] >= 0.1);
+        if (i >= 0) texte = `${neige(q.weather_code && q.weather_code[i]) ? 'Neige' : 'Pluie'} vers ${+q.time[i].slice(11, 13)} h ${q.time[i].slice(14, 16)}`.replace(' h 00', ' h');
+      }
+      pluieLue = { t: Date.now(), ll: [c.lng, c.lat], texte }; direPluie(texte);
     }
 
     // ---------- Vent sur la mer ----------
@@ -74,24 +110,25 @@
     }
     const dedans = (g, b) => g && b[0] >= g.b[0] && b[1] >= g.b[1] && b[2] <= g.b[2] && b[3] <= g.b[3] && (b[2] - b[0]) > (g.b[2] - g.b[0]) * 0.3;
     async function vent(force) {
-      if (!opts.vent) return;
+      if (!opts.vent || !ventOn()) return;
+      const discret = opts.vent === 'discret'; if (discret && map.getZoom() < 12.5) return;
       const vue = app.emprise(0); if (!force && dedans(grilleVent, vue)) return;
-      const b = app.emprise(0.25), n = 6, la = [], lo = [];
+      const b = app.emprise(0.25), n = discret ? 4 : 6, la = [], lo = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / n).toFixed(3)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / n).toFixed(3)); }
       const r = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
       const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length) return;
       // Seulement sur la mer : le point du modèle est à l'altitude zéro (son relief de 90 m ne connaît pas l'estran).
-      const feats = l.map((p, k) => p && p.current && (p.elevation == null || p.elevation <= 0.5) ? { type: 'Feature', properties: { v: Math.round(p.current.wind_speed_10m), d: (p.current.wind_direction_10m + 180) % 360 }, geometry: { type: 'Point', coordinates: [+lo[k], +la[k]] } } : null).filter(Boolean);
+      const feats = l.map((p, k) => p && p.current && (discret || p.elevation == null || p.elevation <= 0.5) ? { type: 'Feature', properties: { v: Math.round(p.current.wind_speed_10m), d: (p.current.wind_direction_10m + 180) % 360 }, geometry: { type: 'Point', coordinates: [+lo[k], +la[k]] } } : null).filter(Boolean);
       grilleVent = { b };
       const data = { type: 'FeatureCollection', features: feats };
       imageFleche();
       if (map.getSource('direct-vent')) map.getSource('direct-vent').setData(data);
       else {
         map.addSource('direct-vent', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-          'icon-size': ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
+        map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', minzoom: discret ? 12.5 : 0, layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+          'icon-size': discret ? ['interpolate', ['linear'], ['get', 'v'], 0, 0.32, 20, 0.5, 45, 0.75] : ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
           'text-field': ['concat', ['to-string', ['get', 'v']], ''], 'text-size': 10, 'text-offset': [0, 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true },
-          paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': 0.9 } });
+          paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': discret ? 0.6 : 0.9, 'text-opacity': discret ? 0.7 : 1 } });
       }
     }
 
@@ -236,6 +273,7 @@
         titres.houle = `houle ${fr(k.wave_height, 1)} m de ${ROSE[Math.round(k.wave_direction / 45) % 8]}, ${Math.round(k.wave_period)} s` + (k.sea_surface_temperature != null ? ` · eau à ${Math.round(k.sea_surface_temperature)} °C` : '');
         titrer(); return;
       }
+      if (!ventOn()) return;   // les chevrons de houle s'éteignent avec le vent
       const vue = app.emprise(0); if (!force && dedans(grilleHoule, vue)) return;
       const b = app.emprise(0.25), n = 5, la = [], lo = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / n).toFixed(3)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / n).toFixed(3)); }
@@ -248,7 +286,7 @@
       if (map.getSource('direct-houle')) map.getSource('direct-houle').setData(data);
       else {
         map.addSource('direct-houle', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
+        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre && ventOn() ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
           'text-field': ['get', 'h'], 'text-size': 10, 'text-offset': [0, 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true },
           paint: { 'text-color': '#cfeeff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': 0.9 } });
       }
@@ -283,15 +321,15 @@
     }
 
     // ---------- Montrer, cacher, rafraîchir ----------
-    const montrer = oui => { libre = oui; for (const id of ['direct-radar', 'direct-vent', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui && !(id === 'direct-neige' && !neigeIci()) && !((id === 'direct-ombres' || id === 'direct-nuit') && !lumiereOn()) ? 'visible' : 'none'); titrer(); if (oui) { vent(); houle(); relief(true); } };
+    const montrer = oui => { libre = oui; for (const id of ['direct-radar', 'direct-vent', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui && !(id === 'direct-radar' && !pluieOn()) && !((id === 'direct-vent' || id === 'direct-houle') && !ventOn()) && !(id === 'direct-neige' && !neigeIci()) && !((id === 'direct-ombres' || id === 'direct-nuit') && !lumiereOn()) ? 'visible' : 'none'); titrer(); if (pastillePluie) pastillePluie.hidden = !(oui && titres.pluie); if (oui) { vent(); houle(); relief(true); pluie(); } };
     app.auChoix(q => montrer(!q));
     if (opts.neige && app.surFond) app.surFond.push(() => { if (libre) relief(true); });   // la neige ne va qu'avec le Plan IGN HD
-    map.on('moveend', () => { clearTimeout(tVent); tVent = setTimeout(() => { if (libre) { vent(); houle(); } }, 600); clearTimeout(tRelief); tRelief = setTimeout(() => { if (libre) relief(); }, 800); });
+    map.on('moveend', () => { clearTimeout(tVent); tVent = setTimeout(() => { if (libre) { vent(); houle(); pluie(); } }, 600); clearTimeout(tRelief); tRelief = setTimeout(() => { if (libre) relief(); }, 800); });
     // Changer de fond rend son ombrage d'origine au fond : on repasse vite pour rallumer la lumière du moment.
     setInterval(() => { if (!document.hidden) soleil(); }, 20000);
-    setInterval(() => { if (!document.hidden) { radar(); if (libre) { vent(true); houle(true); relief(true); } } }, 10 * 60000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) { radar(); soleil(); if (libre) { vent(true); houle(true); relief(true); } } });
-    radar(); vent(true); soleil(); houle(true); relief();
+    setInterval(() => { if (!document.hidden) { radar(); if (libre) { vent(true); houle(true); relief(true); pluie(true); } } }, 10 * 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { radar(); soleil(); if (libre) { vent(true); houle(true); relief(true); pluie(true); } } });
+    radar(); vent(true); soleil(); houle(true); relief(); pluie(true);
     return { get radarHeure() { return radarHeure; }, neigeAu };
   }
 

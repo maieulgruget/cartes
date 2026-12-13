@@ -413,7 +413,7 @@
   // Le fond en direct, sans thème ouvert : sur le Plan IGN HD, le manteau neigeux du jour ; la pluie au radar ; l'ombrage
   // éclairé depuis le soleil de l'heure. La bulle du point touché dit la neige probable. Ni la courbe du 0 °C (thème
   // « Gel ») ni les ombres portées (thème « À une heure ») : elles chargeaient le fond.
-  const direct = Socle.direct.installer(app, { vent: false, neige: manteauNeige });
+  const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
 })();
 </script>

@@ -1335,8 +1335,9 @@
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
 
-  // Le fond en direct, sans thème ouvert : la pluie au radar, le vent sur la mer, la lumière du soleil de l'heure.
-  Socle.direct.installer(app, { vent: false });   // sans les flèches de vent : le thème « Vent au sol » les donne quand on les cherche
+  // Le fond en direct, sans thème ouvert : la pluie (radar de loin, signe « Il pleut ici » ou « Pluie vers 14 h 30 » de
+  // près), la lumière du soleil de l'heure.
+  Socle.direct.installer(app, { vent: 'discret', pluie: true });   // le vent en petites flèches pâles, seulement de près   // sans les flèches de vent : le thème « Vent au sol » les donne quand on les cherche
 })();
 </script>
 </body>

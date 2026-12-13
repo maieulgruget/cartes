@@ -248,6 +248,12 @@ Chaque carte déclare ses départements (`vigilance: ['22']` dans sa configurati
 Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi poser le vent sur la mer, en petites flèches, mais La baie s'en passe : le thème « Vent au sol » le donne quand on le cherche) : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Le radar se rafraîchit toutes les 10 minutes et s'efface pendant les thèmes.
 
 
+**La pluie de près (`pluie: true`, La baie et la Tarentaise).** Le radar s'efface au zoom 11,5 ; plus près, un signe discret le remplace : « Il pleut ici », « Il neige ici » ou « Pluie vers 14 h 30 », d'après la prévision d'Open-Meteo au centre de la vue (quarts d'heure, deux heures devant). Dans le sous-titre, et en carte seule dans une pastille en haut à gauche ; rien par temps sec. « Pluie », dans la rubrique « En ce moment », éteint le radar et le signe.
+
+**Le vent de près (`vent: 'discret'`, La baie et la Tarentaise).** À partir du zoom 12,5, de petites flèches pâles avec la vitesse en km/h, terre comprise (4 × 4 points du modèle Open-Meteo). « Vent » l'éteint.
+
+**Le bouton « En ce moment »** (horloge, dans la rangée d'outils, sous le bouton des fonds) éteint d'un toucher tout ce que la carte pose du moment et rend le fond nu ; un second toucher rallume tout. Il n'apparaît que sur les cartes qui posent quelque chose.
+
 **Allumer, éteindre.** La neige du jour, la lumière du moment (ombres portées, voile de nuit) et, sur Marées, la mer du moment s'éteignent d'un toucher en tête de la liste des fonds, rubrique « En ce moment » (`app.enDirect(cle, nom, note, fn)`). Allumés au départ ; le choix est gardé par carte.
 
 **Sur d'autres cartes** (`Socle.direct.installer(app, { … })`) :
