@@ -192,7 +192,7 @@
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     return blob.arrayBuffer();
   }
-  /* Plan IGN HD seul. Il ne couvre pas tout : à terre (centre de la Bretagne) il laisse du blanc, comblé plus bas par le Plan IGN v2 ;
+  /* Plan IGN HD seul. Il ne couvre pas tout : à terre (centre de la Bretagne) il laisse du blanc, que l'on garde tel quel ;
      en mer il ne dessine le bleu que près des côtes et laisse le large en blanc. Ce blanc-là est repeint en bleu, mais
      seulement là où le relief mondial donne franchement de la mer (altitude sous -2 m) : un blanc de terre reste blanc. */
   const MER_PLAN = [64, 130, 156];
@@ -242,41 +242,7 @@
     }
     return mer ? m : null;
   }
-  /* Trous du Plan HD à terre. L'IGN ne l'a pas encore produit partout : au sud de Saint-Brieuc (Loudéac, Pontivy) ses
-     tuiles existent mais sont blanches, sur une emprise aux bords droits. Les grandes plages blanches qui restent après le
-     traitement de la mer (cœur : tout un voisinage de 5 × 5 blanc, sur plus de 1 500 points de la tuile, puis leur lisière)
-     sont remplies par le Plan IGN v2 de la même tuile : un autre dessin, mais la carte n'a plus de trou. Ses noms sont
-     dans l'image ; dans ces trous seulement, ils peuvent doubler ceux du fond. */
-  async function comblerPlan(brut, z, x, y) {
-    if (!brut) return brut;
-    try {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(await createImageBitmap(new Blob([brut])), 0, 0);
-      const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
-      let blancs = 0; for (let k = 0; k < 65536; k += 7) if (d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243) blancs++;
-      if (blancs < 220) return brut;   // moins de 2 % de blanc : rien à combler
-      const blanc = new Uint8Array(65536); for (let k = 0; k < 65536; k++) blanc[k] = d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243 ? 1 : 0;
-      const somme = (src) => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
-      const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
-      const Ib = somme(blanc), coeur = new Uint8Array(65536); let nc = 0;
-      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const q = compte(Ib, i, j, 2); if (q[0] >= q[1]) { coeur[j * 256 + i] = 1; nc++; } }
-      if (nc < 1500) return brut;   // des taches blanches du dessin, pas un manque
-      const r = await fetch(wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png').replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return brut;
-      const c2 = document.createElement('canvas'); c2.width = c2.height = 256;
-      const ctx2 = c2.getContext('2d', { willReadFrequently: true }); ctx2.drawImage(await createImageBitmap(await r.blob()), 0, 0);
-      const v2 = ctx2.getImageData(0, 0, 256, 256).data, Ic = somme(coeur);
-      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
-        const k = j * 256 + i; if (!compte(Ic, i, j, 2)[0] || d[4 * k] + d[4 * k + 1] + d[4 * k + 2] < 690) continue;   // le cœur et sa lisière claire
-        if (v2[4 * k + 3] < 128) continue;
-        d[4 * k] = v2[4 * k]; d[4 * k + 1] = v2[4 * k + 1]; d[4 * k + 2] = v2[4 * k + 2];
-      }
-      ctx.putImageData(im, 0, 0);
-      return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
-    } catch (e) { return brut; }   // le Plan v2 ne répond pas : le blanc reste
-  }
-  async function tuilePlan(z, x, y) { return comblerPlan(await tuilePlanHD(z, x, y), z, x, y); }
-  async function tuilePlanHD(z, x, y) {
+  async function tuilePlan(z, x, y) {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);
     let brut = null;
