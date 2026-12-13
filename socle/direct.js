@@ -26,6 +26,7 @@
    - vent : 'discret' pose le vent partout, terre comprise, mais seulement de près (zoom 12,5 et plus), en flèches
      blanches cernées de sombre, une tous les 110 points de l'écran environ, avec la vitesse en km/h (les chiffres qui se
      gêneraient sont omis). Pour les cartes de terre. Elles s'éteignent avec « Vent » dans la liste des fonds.
+   La pluie (radar et signe) ne se montre que sur le fond gris, allumée d'office, et s'éteint d'un toucher.
    - pluie : de près, là où le radar n'a plus la finesse, un signe discret au lieu d'un dessin : « Il pleut ici »,
      « Il neige ici » ou « Pluie vers 14 h 30 » (prévision d'Open-Meteo au centre de la vue, par quarts d'heure, deux
      heures devant), dans le sous-titre et, en carte seule, dans une petite pastille en haut à gauche. Rien par temps
@@ -49,7 +50,15 @@
     let libre = !app.active;
     // Les réglages « En ce moment » de la liste des fonds : la neige du jour, la lumière de l'heure.
     const oui = () => true, cacher = (...ids) => { for (const id of ids) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', 'none'); };
-    const pluieOn = opts.pluie && app.enDirect ? app.enDirect('pluie', 'Pluie', 'radar de loin, signe de près', a => { if (a) { radar(); pluie(true); if (map.getLayer('direct-radar')) map.setLayoutProperty('direct-radar', 'visibility', libre ? 'visible' : 'none'); } else { cacher('direct-radar'); direPluie(null); } }) : oui;
+    /* La pluie (radar et signe) ne se pose que sur le fond gris : sur le Plan IGN HD et les autres fonds, elle brouillait la
+       carte. Sur le gris, elle est allumée d'office et s'éteint d'un toucher (« Pluie » dans la liste des fonds). */
+    const pluieChoix = (opts.pluie || opts.radar) && app.enDirect ? app.enDirect('pluie', 'Pluie', 'sur le fond gris : radar de loin, signe de près', a => majPluie(a)) : oui;
+    const pluieOn = () => pluieChoix() && app.fond === 'gris';
+    function majPluie() {
+      if (pluieOn()) { radar(); pluie(true); if (map.getLayer('direct-radar')) map.setLayoutProperty('direct-radar', 'visibility', libre ? 'visible' : 'none'); }
+      else { cacher('direct-radar'); direPluie(null); }
+    }
+    if (app.surFond) app.surFond.push(() => majPluie());
     const ventOn = opts.vent && app.enDirect ? app.enDirect('vent', 'Vent', opts.vent === 'discret' ? 'petites flèches, de près' : 'flèches sur la mer', a => { if (a) { vent(true); if (map.getLayer('direct-vent')) map.setLayoutProperty('direct-vent', 'visibility', libre ? 'visible' : 'none'); } else cacher('direct-vent', 'direct-houle'); if (a) houle(true); }) : oui;
     const neigeOn = opts.neige && app.enDirect ? app.enDirect('neige', 'Neige du jour', 'sur le Plan HD, manteau estimé', a => { if (a) relief(true); else cacher('direct-neige'); }) : oui;
     const lumiereOn = (opts.ombres || opts.nuit) && app.enDirect ? app.enDirect('lumiere', 'Lumière du moment', opts.nuit ? 'ombres de l\'heure, voile de nuit' : 'ombres de l\'heure', a => { if (a) { relief(true); soleil(); } else cacher('direct-ombres', 'direct-nuit'); }) : oui;
