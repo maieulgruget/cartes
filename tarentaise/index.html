@@ -410,10 +410,10 @@
   app.question(Socle.bus.theme({ url: '../transports/tarentaise.json', reseaux: "Les navettes de Bourg-Saint-Maurice et le funiculaire des Arcs" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   app.question(Socle.refuges.theme());
   app.question(Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
-  // Le fond en direct, sans thème ouvert : le manteau neigeux du jour, la pluie au radar, la lumière et les ombres de
-  // l'heure. La bulle du point touché dit la neige probable à cet endroit. La courbe du 0 °C (tireté bleu) n'y est
-  // plus : elle chargeait la carte ; elle se lit dans le thème « Gel ».
-  const direct = Socle.direct.installer(app, { vent: false, ombres: true, neige: manteauNeige });
+  // Le fond en direct, sans thème ouvert : sur le Plan IGN HD, le manteau neigeux du jour ; la pluie au radar ; l'ombrage
+  // éclairé depuis le soleil de l'heure. La bulle du point touché dit la neige probable. Ni la courbe du 0 °C (thème
+  // « Gel ») ni les ombres portées (thème « À une heure ») : elles chargeaient le fond.
+  const direct = Socle.direct.installer(app, { vent: false, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
 })();
 </script>

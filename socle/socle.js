@@ -724,17 +724,30 @@
     // Le bouton des fonds ouvre une courte liste : un toucher choisit, un toucher ailleurs referme.
     const listeFonds = el('div', { class: 'listefonds', hidden: '' });
     document.body.append(listeFonds);
+    /* Ce que la carte montre d'office du moment (la neige du jour, la lumière de l'heure, la mer de maintenant) s'allume et
+       s'éteint en tête de cette liste, sans bouton de plus sur la carte. Allumé au départ ; le choix est gardé par carte. */
+    const directs = [], cleDirect = c => 'direct:' + (cfg.id || '') + ':' + c;
+    function enDirect(cle, nom, note, fn) {
+      let actif = true; try { actif = localStorage.getItem(cleDirect(cle)) !== 'non'; } catch (e) { /* pas de mémoire : allumé */ }
+      const d = { cle, nom, note, actif, fn }; directs.push(d); return () => d.actif;
+    }
     function ouvrirFonds() {
       const ligne = f => `<button data-f="${f}" aria-pressed="${f === fond}">${FONDS[f].nom}<small>${FONDS[f].note}</small></button>`;
       const anciens = fonds.filter(f => FONDS[f].ancien);
       /* Un seul réglage des bâtiments, en bas : en volume ou non. Leur style suit le fond (réaliste sur la photo, par usage
          sur le gris, aux couleurs du plan sur le Plan HD) ; d'office ils sont en volume sur le gris et la photo. */
       const GROUPES = [['reperer', 'Se repérer'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain']];
-      listeFonds.innerHTML = GROUPES.map(([g, t]) => { const l = fonds.filter(f => FONDS[f].groupe === g); return l.length ? `<p>${t}</p>` + l.map(ligne).join('') : ''; }).join('')
+      listeFonds.innerHTML = (directs.length ? '<p>En ce moment</p>' + directs.map(d => `<button data-d="${d.cle}" aria-pressed="${d.actif}">${d.nom}<small>${d.actif ? d.note : 'éteint'}</small></button>`).join('') : '') + GROUPES.map(([g, t]) => { const l = fonds.filter(f => FONDS[f].groupe === g); return l.length ? `<p>${t}</p>` + l.map(ligne).join('') : ''; }).join('')
         + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
       listeFonds.hidden = false;
     }
     listeFonds.onclick = e => {
+      const bd = e.target.closest('button[data-d]');
+      if (bd) {   // la liste reste ouverte : on voit le réglage changer, et la carte derrière
+        e.stopPropagation(); const d = directs.find(x => x.cle === bd.dataset.d); if (!d) return;
+        d.actif = !d.actif; try { localStorage.setItem(cleDirect(d.cle), d.actif ? 'oui' : 'non'); } catch (er) { /* sans mémoire */ }
+        try { d.fn(d.actif); } catch (er) { console.error(er); } ouvrirFonds(); return;
+      }
       const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
     bBati.onclick = e => {
       e.stopPropagation(); batiments = !batiments; bBati.setAttribute('aria-pressed', String(batiments));
@@ -803,7 +816,7 @@
 
     const app = {
       map, cfg, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, propre, versGeo, versMerc, distKm,
-      get fond() { return fond; }, mettreFond, mettre3d, surFond, altitudeMonde,
+      get fond() { return fond; }, mettreFond, mettre3d, surFond, enDirect, altitudeMonde,
       // Marges d'un cadrage (fitBounds) : celles du téléphone, où le panneau occupe le bas ; sur ordinateur la colonne est déjà comptée par la marge de la carte.
       marges(telephone) { return bureau() ? { top: 80, bottom: 50, left: 50, right: 90 } : telephone; }, get bureau() { return bureau(); }, ecran,
       get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
