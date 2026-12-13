@@ -643,7 +643,9 @@
      cinq minutes et à chaque déplacement ; le sous-titre donne le niveau, le sens et la prochaine pleine ou basse mer.
      Les thèmes de la mer et des oiseaux dessinent leur propre mer : celle-ci s'efface pendant qu'ils sont ouverts. */
   {
-    const propres = new Set([q1, q2, q3, q4, q5, q6]), libre = () => !propres.has(app.active);
+    // « Mer du moment » s'éteint en tête de la liste des fonds (allumée au départ, choix gardé).
+    const merOn = app.enDirect ? app.enDirect('mer', 'Mer du moment', 'la marée de maintenant', a => { tour++; if (a) direct(); else { app.retirer('mer'); app.sousTitre(null); } }) : () => true;
+    const propres = new Set([q1, q2, q3, q4, q5, q6]), libre = () => merOn() && !propres.has(app.active);
     let tour = 0, tMove = null;
     async function direct() {
       const moi = ++tour; if (!libre()) return;
@@ -657,7 +659,7 @@
       const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
       peindreMer(g, niv, bas, haut);
     }
-    app.auChoix(q => { tour++; if (propres.has(q)) app.retirer('mer'); else direct(); });   // le thème repose sa propre mer s'il en a une
+    app.auChoix(q => { tour++; if (propres.has(q)) app.retirer('mer'); else if (merOn()) direct(); });   // le thème repose sa propre mer s'il en a une
     map.on('moveend', () => { clearTimeout(tMove); tMove = setTimeout(() => { if (libre()) direct(); }, 400); });
     setInterval(() => { if (!document.hidden && libre()) direct(); }, 3e5);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && libre()) direct(); });

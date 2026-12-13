@@ -217,6 +217,11 @@ body.ecran .titre .vigi { font-size: clamp(13px, 1.15vw, 26px); }
 .vigipastille i { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; }
 body.libre .vigipastille { display: flex; }
 body.pleintheme .vigipastille, body.ecran .vigipastille { display: none; }
+/* Le signe de pluie du fond en direct, en carte seule : une goutte et quelques mots, sous la pastille de vigilance s'il y en a une. */
+.pluiepastille { display: none; position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 4; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line, rgba(255,255,255,0.14)); color: var(--ink); pointer-events: none; }
+body.libre .pluiepastille:not([hidden]) { display: flex; }
+body.libre:has(.vigipastille:not(:empty)) .pluiepastille { top: calc(48px + env(safe-area-inset-top)); }
+body.pleintheme .pluiepastille, body.ecran .pluiepastille, body:has(.pastilletrace:not([hidden])) .pluiepastille { display: none !important; }
 .outils button.ecran { display: none; }
 .menu .qr { background: #fff; border-radius: 12px; padding: 6px; width: 220px; max-width: 100%; margin: 8px auto; }
 .menu .qr svg { display: block; width: 100%; height: auto; }
