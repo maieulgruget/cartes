@@ -1,10 +1,10 @@
 {
- "maj": "2026-12-15T12:11+00:00",
+ "maj": "2026-12-16T02:14+00:00",
  "massifs": {
   "5": {
    "nom": "Beaufortain",
-   "redige": "2026-12-14T17:00:00",
-   "valable": "2026-12-15T18:00:00",
+   "redige": "2026-12-15T16:00:00",
+   "valable": "2026-12-16T18:00:00",
    "risque1": 2,
    "loc1": "",
    "altitude": null,
@@ -16,20 +16,17 @@
     "N",
     "NE",
     "E",
-    "SE",
-    "S",
-    "SO",
     "O",
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1100,
-    "limiteSud": 1200,
+    "limiteNord": 1200,
+    "limiteSud": 1400,
     "niveaux": [
      {
       "alti": 1500,
       "n": 70,
-      "s": 25
+      "s": 20
      },
      {
       "alti": 2000,
@@ -39,15 +36,15 @@
      {
       "alti": 2500,
       "n": 185,
-      "s": 145
+      "s": 140
      }
     ]
    }
   },
   "6": {
    "nom": "Haute-Tarentaise",
-   "redige": "2026-12-14T17:00:00",
-   "valable": "2026-12-15T18:00:00",
+   "redige": "2026-12-15T16:00:00",
+   "valable": "2026-12-16T18:00:00",
    "risque1": 2,
    "loc1": "",
    "altitude": null,
@@ -59,15 +56,12 @@
     "N",
     "NE",
     "E",
-    "SE",
-    "S",
-    "SO",
     "O",
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1100,
-    "limiteSud": 1200,
+    "limiteNord": 1300,
+    "limiteSud": 1400,
     "niveaux": [
      {
       "alti": 1500,
@@ -76,13 +70,13 @@
      },
      {
       "alti": 2000,
-      "n": 115,
-      "s": 95
+      "n": 110,
+      "s": 80
      },
      {
       "alti": 2500,
-      "n": 135,
-      "s": 105
+      "n": 130,
+      "s": 100
      }
     ]
    }
