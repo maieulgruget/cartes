@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Annecy">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>En montagne — autour d'Annecy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/vent.js"></script>
+<script src="../socle/direct.js"></script>
+<script src="../socle/previsions.js"></script>
+<script src="../socle/soleil.js"></script>
+<script src="../socle/foret.js"></script>
+<script src="../socle/trace.js"></script>
+<script src="../socle/vue.js"></script>
+<script src="../socle/refuges.js"></script>
+<script src="../socle/bus.js"></script>
+</head>
+<body>
+<script>
+(async function () {
+  const ROSE = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
+  const app = await Socle.creer({
+    id: 'annecy', racine: '../', vigilance: ['74', '73'], titre: 'En montagne', sousTitre: 'Autour d\'Annecy',
+    chercher: 'Chercher un sommet, un col, un hameau, une adresse',   // ce que la recherche invite à trouver sur cette carte
+    centre: [6.2400, 45.8500], zoom: 11, pitch: 55, bearing: 70, pitch3d: 60,   // d'Annecy, le regard vers la Tournette et les Aravis
+    recherche: { centre: [6.2500, 45.8500], rayonKm: 60 },
+    fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
+    fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
+    maison: { nom: 'Annecy', centre: [6.1230, 45.8990], zoom: 13.5 },
+    signets: [
+      { nom: 'Le lac et ses montagnes', note: 'vue d\'ensemble', centre: [6.2000, 45.8450], zoom: 10.9, pitch: 50, bearing: 0 },
+      { nom: 'La Tournette', note: 'le sommet du lac, 2 351 m', centre: [6.2862, 45.8272], zoom: 13.2, pitch: 60, bearing: 80 },
+      { nom: 'Semnoz : Crêt de Châtillon', note: 'la montagne d\'Annecy', centre: [6.1039, 45.7984], zoom: 13.4, pitch: 58, bearing: 20 },
+      { nom: 'Parmelan', centre: [6.2380, 45.9481], zoom: 13.2, pitch: 60, bearing: 40 },
+      { nom: 'Plateau des Glières', centre: [6.3402, 45.9598], zoom: 13, pitch: 55, bearing: 0 },
+      { nom: 'Aravis : combes de La Clusaz', note: 'Trou de la Mouche, Tardevant, les Confins', centre: [6.5050, 45.9180], zoom: 12.8, pitch: 60, bearing: 120 },
+      { nom: 'Pointe Percée et col de la Colombière', centre: [6.5200, 45.9720], zoom: 12.4, pitch: 60, bearing: 90 },
+      { nom: 'Col des Aravis', centre: [6.4649, 45.8723], zoom: 13, pitch: 60, bearing: 150 },
+      { nom: 'Mont Charvin et Sulens', centre: [6.4000, 45.8120], zoom: 12.6, pitch: 60, bearing: 120 },
+      { nom: 'Bauges : Arcalod, Trélod, Sambuy', centre: [6.2250, 45.6900], zoom: 12.2, pitch: 58, bearing: 180 },
+      { nom: 'Bauges : Margériaz', centre: [6.0341, 45.6351], zoom: 12.6, pitch: 58, bearing: 100 }
+    ],
+    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée. Photo aérienne et plan : IGN. Prévisions : Open-Meteo. Bulletins d\'avalanche : Météo-France (massifs des Aravis et des Bauges). Les pentes, les ombres et la limite du gel sont calculées dans la page, sur la vue affichée : plus la vue est rapprochée, plus la maille est fine. Outil de préparation, qui ne remplace ni le bulletin d\'avalanche de Météo-France ni le jugement sur le terrain.'
+  });
+  const { map } = app;
+
+  // ---------- 1. Pentes croisées avec l'orientation et l'altitude ----------
+  const choix = { seuil: 30, expos: new Set(['N', 'NE', 'E']), altMin: 1600 };
+  const memoP = {}, masquesPentes = new Set();
+  // Bulletin d'avalanche du jour, déposé par le relais (bera.json). Absent ou trop ancien : on reste en saisie à la main.
+  let bera = null, massif = '2', beraLu = false;
+  /* Deux massifs de Météo-France se partagent la carte : les Aravis (2 : Bornes et Aravis, à l'est du lac, Tournette et
+     Parmelan compris) et les Bauges (4 : au sud-ouest, Semnoz compris). La limite suit le lac puis la trouée de
+     Faverges et d'Ugine : une droite d'Annecy à Albertville la rend assez bien. Le massif retenu est celui du centre de
+     la vue ; relu au plus quatre fois par seconde, car le manteau neigeux le demande à chaque maille. */
+  const massifEn = (lng, lat) => lat < 45.90 - 0.833 * (lng - 6.12) ? '4' : '2';
+  let mcT = 0, mcV = '2';
+  const massifDuCentre = () => { const t = performance.now(); if (t - mcT > 250) { const c = map.getCenter(); mcV = massifEn(c.lng, c.lat); mcT = t; } return mcV; };
+  // Une seule lecture, partagée : un thème ouvert pendant que le fond en direct lit le bulletin attend la même réponse
+  // (sans quoi il repartait sans bulletin, en saisie à la main).
+  function lireBera() {
+    if (!beraLu) beraLu = (async () => {
+      try { const r = await fetch('bera.json?' + Math.floor(Date.now() / 6e5)); if (r.ok) { const j = await r.json(); if (j && j.massifs && Object.keys(j.massifs).length) bera = j; } } catch (e) { bera = null; }
+      return bera;
+    })();
+    return beraLu;
+  }
+  const NIVEAUX = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
+  function appliquerBera() {
+    const b = bera && bera.massifs[massif]; if (!b) return false;
+    if (b.pentes && b.pentes.length) choix.expos = new Set(b.pentes);
+    // l'altitude du bulletin sépare deux niveaux de risque : on retient la tranche la plus exposée
+    choix.altMin = b.altitude && b.risque2 != null ? (b.risque2 >= b.risque1 ? Math.round(b.altitude / 100) * 100 : 500) : 500;
+    return true;
+  }
+  const qPentes = {
+    theme: 'Avalanche', libelle: 'Quelles pentes éviter ?',
+    aide: 'Le bulletin d\'avalanche du jour dit sur quelles orientations de versant et à partir de quelle altitude le danger est le plus marqué. L\'orientation est la direction vers laquelle la pente regarde : un versant nord tourne le dos au soleil. Elle compte parce que le vent dépose la neige sur les versants abrités de lui, et parce que le soleil transforme la neige des versants sud bien plus vite que celle des versants nord. L\'altitude compte parce que la quantité de neige et le froid changent avec elle. La pente, enfin : une plaque part surtout au-dessus de 30°. La carte colore donc les pentes qui cumulent les trois critères. Les pentes sont calculées sur le relevé LiDAR de l\'IGN ; de loin, elles sont lissées et sous-estimées, il faut zoomer sur le secteur visé. La carte ne sait rien de la neige elle-même. Les trois réglages : les orientations (les versants que le bulletin désigne comme les plus dangereux ; tout cocher revient à ne pas trier par versant), la pente minimale (30° est le seuil à partir duquel une plaque peut partir, 35° et 40° ne gardent que le plus raide, là où les départs sont les plus fréquents) et l\'altitude (le bulletin donne souvent un niveau de risque différent au-dessus d\'une altitude). Quand le bulletin du jour est disponible, ses orientations et son altitude sont reportées automatiquement, pour le massif du centre de la vue (Aravis et Bornes à l\'est du lac, Bauges au sud-ouest, Semnoz compris) ; tu peux toujours changer de massif ou les modifier à la main.',
+    async ouvrir(app) {
+      await lireBera(); if (bera && !qPentes.dejaApplique) { const m0 = massifDuCentre(); massif = bera.massifs[m0] ? m0 : Object.keys(bera.massifs)[0]; qPentes.auto = m0; appliquerBera(); qPentes.dejaApplique = true; }
+      const b = bera && bera.massifs[massif];
+      const texteBera = b => { const d = new Date(b.valable || b.redige), vieux = Date.now() - d.getTime() > 36 * 36e5;
+        return `Risque <span class="fort">${b.risquemaxi || b.risque1} sur 5 (${NIVEAUX[b.risquemaxi || b.risque1] || '?'})</span>` + (b.altitude && b.risque2 != null ? ` : ${b.risque1} en dessous de ${b.altitude} m, ${b.risque2} au-dessus` : '') + `. Pentes les plus exposées : ${b.pentes && b.pentes.length ? b.pentes.join(', ') : 'non précisées'}. <span class="petit2">Bulletin valable jusqu'au ${d.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}${vieux ? ' — <b>périmé</b>, le relais n\'a pas tourné' : ''}.</span>`; };
+      const c = app.repondre(qPentes.libelle, `
+        ${b ? `<div class="ligne"><label>Bulletin Météo-France</label><div class="puces massifs">${Object.entries(bera.massifs).map(([id, m]) => `<button data-m="${id}" aria-pressed="${id === massif}">${app.propre(m.nom.toLowerCase().replace(/(^|[-\s])(\S)/g, (x, s, l) => s + l.toUpperCase()))}</button>`).join('')}</div></div><p class="bera">${texteBera(b)}</p>`
+          : `<p>Reporte ici le bulletin d'avalanche du jour : les orientations exposées, et l'altitude à partir de laquelle il s'applique.</p>`}
+        <div class="ligne"><label>Orientations</label><div class="puces expos">${ROSE.map(r => `<button data-r="${r}" aria-pressed="${choix.expos.has(r)}">${r}</button>`).join('')}</div></div>
+        <div class="ligne"><label>Pente à partir de</label><div class="puces seuils">${[30, 35, 40].map(s => `<button data-s="${s}" aria-pressed="${choix.seuil === s}">${s}°</button>`).join('')}</div></div>
+        <div class="ligne"><label>Au-dessus de <span class="fort alt">${choix.altMin} m</span></label></div>
+        <input type="range" class="altmin" min="500" max="2800" step="100" value="${choix.altMin}">
+        <p class="etat"></p>
+        <div class="legende"></div>`);
+      const masques = app.legende(c, [{ cle: 'a', couleur: '#f4d35e', texte: '30-35°' }, { cle: 'b', couleur: '#ee964b', texte: '35-40°' }, { cle: 'c', couleur: '#e63946', texte: '40-45°' }, { cle: 'd', couleur: '#9d4edd', texte: 'plus de 45°' }, { cle: 'h', couleur: 'rgba(40,50,70,.6)', texte: 'raide, hors critères' }], () => dessiner(), masquesPentes);
+      const dessiner = () => {
+        const g = memoP.g, a = memoP.a; if (!g || app.active !== qPentes) return;
+        let n = 0, tot = 0;
+        const url = app.peindre(g, k => {
+          const p = a.pente[k]; if (!(p >= 0)) return null; tot++;
+          if (p < choix.seuil) return null;
+          const dans = g.z[k] >= choix.altMin && choix.expos.has(ROSE[Math.round(a.expo[k] / 45) % 8]);
+          if (!dans) return masques.has('h') ? null : [40, 50, 70, 70];
+          n++; if (masques.has(p < 35 ? 'a' : p < 40 ? 'b' : p < 45 ? 'c' : 'd')) return null;
+          return p < 35 ? [244, 211, 94, 200] : p < 40 ? [238, 150, 75, 210] : p < 45 ? [230, 57, 70, 215] : [157, 78, 221, 220];
+        });
+        app.poser('pentes-aval', g, url);   // pas « pentes » : c'est déjà le nom du fond « Pentes » de l'IGN
+        const ha = n * g.pas * g.pas / 1e4;
+        c.querySelector('.etat').innerHTML = g.pas > 25 ? '<span class="fort">Zoome sur le secteur visé</span> : vues de loin, les pentes sont sous-estimées.' : 'Touche la carte pour connaître la pente et l\'orientation d\'un point.';
+      };
+      const recharger = async () => {
+        // La vue est passée dans l'autre massif : son bulletin remplace le précédent (un choix fait à la main tient tant qu'on reste dans le même massif).
+        const m0 = massifDuCentre(); if (b && m0 !== qPentes.auto) { qPentes.auto = m0; if (bera.massifs[m0] && m0 !== massif) prendreMassif(m0); }
+        const bb = app.emprise(0), cle = bb.map(v => v.toFixed(4)).join();
+        if (memoP.cle !== cle) { app.occupe(true, 'Calcul des pentes…'); memoP.g = await app.grille(bb, 460); memoP.a = app.pentes(memoP.g); memoP.cle = cle; app.occupe(false); }
+        dessiner();
+      };
+      const prendreMassif = id => {
+        massif = id; appliquerBera();
+        c.querySelectorAll('.massifs button').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === id));
+        c.querySelector('.bera').innerHTML = texteBera(bera.massifs[id]);
+        c.querySelectorAll('.expos button').forEach(x => x.setAttribute('aria-pressed', choix.expos.has(x.dataset.r)));
+        c.querySelector('.altmin').value = choix.altMin; c.querySelector('.alt').textContent = choix.altMin + ' m'; dessiner();
+      };
+      if (b) c.querySelector('.massifs').onclick = e => { const id = e.target.dataset.m; if (id) prendreMassif(id); };
+      c.querySelector('.expos').onclick = e => { const r = e.target.dataset.r; if (!r) return; choix.expos.has(r) ? choix.expos.delete(r) : choix.expos.add(r); e.target.setAttribute('aria-pressed', choix.expos.has(r)); dessiner(); };
+      c.querySelector('.seuils').onclick = e => { const s = +e.target.dataset.s; if (!s) return; choix.seuil = s; c.querySelectorAll('.seuils button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s)); dessiner(); };
+      c.querySelector('.altmin').oninput = e => { choix.altMin = +e.target.value; c.querySelector('.alt').textContent = choix.altMin + ' m'; dessiner(); };
+      app.suivre(qPentes, recharger); await recharger();
+    },
+    toucher(app, ll) {
+      const g = memoP.g, k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0) return;
+      const p = memoP.a.pente[k], e = memoP.a.expo[k];
+      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, pente de <span class="fort">${Math.round(p)}°</span> tournée vers le <span class="fort">${ROSE[Math.round(e / 45) % 8]}</span>.`;
+      app.bulle(ll, `Pente de <span class="fort">${Math.round(p)}°</span> vers le ${ROSE[Math.round(e / 45) % 8]}<small>${Math.round(g.z[k])} m</small>`);
+    },
+    fermer(app) { app.retirer('pentes-aval'); }
+  };
+
+  // ---------- 2. Prévisions : au village et en altitude ----------
+  const PT = { lat: 45.8810, lon: 6.3250 };   // Thônes, entre Bornes, Aravis et Tournette : le point des prévisions générales
+  const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'];
+  let previs = null;
+  async function chargerPrevis() {
+    if (previs) return previs;
+    const base = `https://api.open-meteo.com/v1/forecast?latitude=${PT.lat}&longitude=${PT.lon}&timezone=Europe%2FParis&forecast_days=4`;
+    const [village, haut] = await Promise.all([
+      app.meteo(base + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum&hourly=freezing_level_height'),
+      app.meteo(base + '&elevation=2000&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant')
+    ]);
+    if (village) previs = { village, haut };
+    return previs;
+  }
+  // Prévisions au point touché : le module commun (socle/previsions.js), avec l'altitude du 0 °C.
+  const qTemps = Socle.previsions.theme({ fuseau: 'Europe/Paris', point: [PT.lon, PT.lat], gel: true,
+    aide: 'La bulle sur la carte donne le temps qu\'il fait maintenant au point touché. Le panneau donne trois jours, et le jour choisi heure par heure, avec l\'altitude du 0 °C. Prévisions du modèle Open-Meteo au point touché, ramenées à son altitude réelle : la température est corrigée de l\'écart entre l\'altitude du modèle et celle du terrain. Le vent est celui du modèle à 10 m du sol, à prendre comme un ordre de grandeur, surtout sur les crêtes. La neige annoncée est un cumul, sur la journée ou sur l\'heure.' });
+
+  // ---------- 3. Limite du gel sur le relief ----------
+  const memoG = {}, masquesGel = new Set();
+  const qGel = {
+    plein: () => ({ lecture: '.quand' }),
+    theme: 'Gel', libelle: 'Où la neige regèle-t-elle ?',
+    aide: 'L\'isotherme 0 °C est l\'altitude où la température de l\'air passe sous zéro. Au-dessus, il gèle : la neige reste froide et les précipitations tombent en neige ; en dessous, il dégèle et il pleut. En hiver, presque toute la montagne est au-dessus, c\'est normal : ce sont alors les teintes qui renseignent, plus on monte, plus il fait froid (environ 6,5 °C de moins par 1 000 m). L\'altitude de l\'isotherme vient du modèle de prévision ; au sol, une nuit claire fait geler plus bas, et un versant au soleil dégèle plus haut.',
+    async ouvrir(app) {
+      app.occupe(true, 'Prévisions…'); const p = await chargerPrevis(); app.occupe(false);
+      if (!p) { app.repondre(qGel.libelle, '<p>Les prévisions ne répondent pas pour l\'instant. Réessaie dans un moment.</p>'); return; }
+      const hh = p.village.hourly, maintenant = Date.now();
+      let i0 = hh.time.findIndex(t => new Date(t).getTime() >= maintenant); if (i0 < 0) i0 = 0;
+      const c = app.repondre(qGel.libelle, `<p>Il gèle au-dessus de <span class="fort iso"></span> <span class="quand"></span></p>
+        <div class="ligne"><button class="now">Maintenant</button><input type="range" class="h" min="0" max="${hh.time.length - 1}" value="${i0}" style="flex:1;min-width:120px"></div>
+        <p class="etat"></p><div class="legende"></div><p class="petit">Touche la carte pour la température estimée en un point.</p>`);
+      const CL = [['a', '#bfe3f2', '0 à −3 °C', [191, 227, 242, 120]], ['b', '#7fb8de', '−3 à −6 °C', [127, 184, 222, 150]], ['c', '#3f7fc0', '−6 à −10 °C', [63, 127, 192, 170]], ['d', '#3b3f9e', 'sous −10 °C', [59, 63, 158, 185]]];
+      const dessiner = () => {
+        const g = memoG.g; if (!g || app.active !== qGel) return;
+        const i = +c.querySelector('.h').value, iso = hh.freezing_level_height[i], t = new Date(hh.time[i]);
+        c.querySelector('.iso').textContent = Math.round(iso / 50) * 50 + ' m';
+        c.querySelector('.quand').textContent = `${JOURS[t.getDay()]} ${t.getDate()} à ${t.getHours()} h`;
+        app.poser('gel', g, app.peindre(g, k => { const z = g.z[k]; if (!(z === z) || z < iso) return null; const T = -(z - iso) * 0.0065, q = T > -3 ? 0 : T > -6 ? 1 : T > -10 ? 2 : 3; return masques.has(CL[q][0]) ? null : CL[q][3]; }));
+        c.querySelector('.etat').textContent = `Température de l'air estimée : environ ${Math.round(-(2000 - iso) * 0.0065)} °C à 2 000 m, ${Math.round(-(1000 - iso) * 0.0065)} °C à 1 000 m.`;
+      };
+      const masques = app.legende(c, CL.map(x => ({ cle: x[0], couleur: x[1], texte: x[2] })), dessiner, masquesGel);
+      const recharger = async () => {
+        const b = app.emprise(0), cle = b.map(v => v.toFixed(4)).join();
+        if (memoG.cle !== cle) { app.occupe(true, 'Lecture du relief…'); memoG.g = await app.grille(b, 460); memoG.cle = cle; app.occupe(false); }
+        dessiner();
+      };
+      /* Au point touché : son altitude, la température estimée de l'air à l'heure du curseur, et l'écart à l'isotherme
+         0 °C. Le point est gardé : la bulle suit le curseur des heures. */
+      qGel.lire = ll => {
+        const g = memoG.g, k = g ? app.indice(g, ll.lng, ll.lat) : -1, z = k >= 0 ? g.z[k] : NaN; if (!(z === z)) { app.bulle(ll, 'Hors de la vue calculée : déplace la carte.'); return; }
+        const i = +c.querySelector('.h').value, iso = hh.freezing_level_height[i], t = new Date(hh.time[i]), T = -(z - iso) * 0.0065, ec = Math.round(Math.abs(z - iso) / 10) * 10;
+        app.bulle(ll, `<span class="fort">${z >= iso ? 'Il gèle ici' : 'Il dégèle ici'}</span> : environ ${T > -0.5 && T < 0.5 ? '0' : (T > 0 ? '+' : '−') + Math.abs(Math.round(T))} °C<small>${Math.round(z)} m, ${ec < 30 ? 'à la hauteur du 0 °C' : ec + ' m ' + (z >= iso ? 'au-dessus' : 'en dessous') + ' du 0 °C'} (${Math.round(iso / 50) * 50} m)</small><small>${JOURS[t.getDay()]} ${t.getDate()} à ${t.getHours()} h · température de l'air, pas de la neige</small>`);
+      };
+      qGel.dernier = null;
+      c.querySelector('.h').oninput = () => { dessiner(); if (qGel.dernier) qGel.lire(qGel.dernier); };
+      c.querySelector('.now').onclick = () => { c.querySelector('.h').value = i0; dessiner(); if (qGel.dernier) qGel.lire(qGel.dernier); };
+      app.suivre(qGel, recharger); await recharger();
+    },
+    toucher(app, ll) { if (qGel.lire) { qGel.dernier = ll; qGel.lire(ll); } },
+    fermer(app) { qGel.lire = null; qGel.dernier = null; app.retirer('gel'); }
+  };
+
+  // ---------- Neige : manteau probable, peint sur le relief ----------
+  /* Deux sources. Le bulletin d'avalanche, quand le relais l'a déposé : limite de la neige en versant nord et sud,
+     épaisseur par altitude. Sinon le modèle météo : épaisseur de neige de quelques mailles autour de la vue, d'où l'on
+     tire une relation épaisseur-altitude, décalée selon l'orientation. Dans les deux cas, c'est le relief LiDAR qui
+     répartit la neige : chaque pente reçoit l'épaisseur de son altitude et de son orientation. */
+  const memoN = {}, masquesNeige = new Set(), modeleNeige = new Map();
+  const CLN = [['a', '#dfeaf2', 'moins de 10 cm', [240, 246, 251, 60]], ['b', '#ffffff', '10 à 30 cm', [255, 255, 255, 105]], ['c', '#cfe6fb', '30 à 60 cm', [205, 230, 252, 140]], ['d', '#8fc1f0', '60 cm à 1 m', [150, 198, 242, 165]], ['e', '#4f86d6', 'plus d\'1 m', [88, 142, 218, 190]]];   // d'autant plus couvrante que la neige est épaisse : le plan reste lisible dessous
+  const classeN = cm => cm < 10 ? 0 : cm < 30 ? 1 : cm < 60 ? 2 : cm < 100 ? 3 : 4;
+  // Épaisseur (cm) lue sur une suite de couples [altitude, épaisseur] triés, par interpolation ; constante au-delà.
+  const lireCourbe = (pts, z) => { if (!pts.length) return 0; if (z <= pts[0][0]) return pts[0][1]; for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / Math.max(1, b[0] - a[0]); } return pts[pts.length - 1][1]; };
+  async function neigeModele() {
+    const c = map.getCenter(), cle = c.lat.toFixed(1) + ',' + c.lng.toFixed(1);
+    if (modeleNeige.has(cle)) return modeleNeige.get(cle);
+    // neuf points autour du centre : chacun rend l'épaisseur de neige de sa maille du modèle et l'altitude de cette maille
+    const pts = []; for (const dy of [-0.07, 0, 0.07]) for (const dx of [-0.10, 0, 0.10]) pts.push([c.lng + dx, c.lat + dy]);
+    const rep = await Promise.all(pts.map(p => app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${p[1].toFixed(3)}&longitude=${p[0].toFixed(3)}&elevation=nan&cell_selection=nearest&hourly=snow_depth&forecast_days=1&timezone=GMT`)));
+    const h = new Date().getUTCHours(), couples = [];
+    rep.forEach(j => { const v = j && j.hourly && j.hourly.snow_depth && j.hourly.snow_depth[Math.min(h, j.hourly.snow_depth.length - 1)]; if (v != null && j.elevation != null && isFinite(j.elevation)) couples.push([j.elevation, v * 100]); });
+    let courbe = null;
+    if (couples.length >= 3) {
+      couples.sort((a, b) => a[0] - b[0]);
+      // la neige ne diminue pas quand on monte : on lisse les inversions dues aux mailles voisines
+      for (let i = 1; i < couples.length; i++) if (couples[i][1] < couples[i - 1][1]) couples[i][1] = couples[i - 1][1];
+      courbe = couples;
+    }
+    modeleNeige.set(cle, courbe); return courbe;
+  }
+  /* Le manteau du moment, pour le thème « Épaisseur » comme pour le fond en direct. Rend { en(z, expo, pente) → cm }.
+     - L'orientation compte d'autant plus que la pente est forte : un replat n'est ni au nord ni au sud (part de nord
+       0,5), un versant de 25° ou plus l'est pleinement.
+     - Avec le bulletin : la neige part de zéro à la limite d'enneigement du versant et rejoint l'épaisseur du premier
+       niveau du bulletin (au lieu de valoir d'emblée celle de 1 500 m dès la limite). */
+  const partNord = (e, p) => e === e ? 0.5 + 0.5 * Math.cos(e * Math.PI / 180) * Math.min(1, (p === p ? p : 0) / 25) : 0.5;
+  const ennDe = b => b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
+  // Le manteau d'un massif : d'après son bulletin s'il donne l'enneigement, sinon d'après le modèle météo (courbe).
+  function manteauDe(b, courbe) {
+    const enn = ennDe(b); if (!enn && !courbe) return null;
+    const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
+    const cN = N ? N.map(n => [n.alti, n.n || 0]) : null, cS = N ? N.map(n => [n.alti, n.s || 0]) : null;
+    // épaisseur en un point : altitude z, part de nord dans l'orientation (1 = plein nord, 0 = plein sud)
+    const epaisseur = (z, nord) => {
+      if (enn) {
+        const lim = (enn.limiteSud || 0) + ((enn.limiteNord || 0) - (enn.limiteSud || 0)) * nord; if (z < lim) return 0;
+        const cm = lireCourbe(cN, z) * nord + lireCourbe(cS, z) * (1 - nord), bas = N[0].alti;
+        return Math.max(1, z < bas && bas > lim ? cm * (z - lim) / (bas - lim) : cm);
+      }
+      return lireCourbe(courbe, z + (nord - 0.5) * 300);
+    };
+    return { enn, courbe: enn ? null : courbe, b: enn ? b : null, epaisseur };
+  }
+  /* Rend { epaisseur, en, courant() }. Le massif se relit à chaque appel : quand la vue passe des Aravis aux Bauges,
+     la neige peinte suit, sans attendre que le fond en direct redemande le manteau (une fois par heure). */
+  async function manteauNeige() {
+    await lireBera(); const ids = ['2', '4'], bs = ids.map(id => bera && bera.massifs[id]);
+    const courbe = bs.every(ennDe) ? null : await neigeModele();
+    const par = {}; ids.forEach((id, i) => { par[id] = manteauDe(bs[i], courbe); });
+    if (!ids.some(id => par[id])) return null;
+    const courant = () => par[massifDuCentre()] || par['2'] || par['4'];
+    const epaisseur = (z, nord) => courant().epaisseur(z, nord);
+    return { courant, epaisseur, en: (z, e, p) => epaisseur(z, partNord(e, p)) };
+  }
+  const qNeige = {
+    theme: 'Épaisseur', libelle: 'Où y a-t-il de la neige ?',
+    aide: 'La carte répartit sur le relief une épaisseur de neige probable. Avec le bulletin d\'avalanche du jour (celui des Aravis à l\'est du lac, celui des Bauges au sud-ouest, selon le centre de la vue), elle reprend sa limite d\'enneigement en versant nord et en versant sud et ses épaisseurs par altitude, puis donne à chaque pente la valeur de son altitude et de son orientation. Sans bulletin, elle part du modèle météo, dont les mailles font un à deux kilomètres : elle en tire une épaisseur selon l\'altitude, et remonte la limite de 150 m en versant sud, la descend d\'autant en versant nord. La bulle au point touché donne un ordre de grandeur, à quelques dizaines de centimètres près en altitude. Dans les deux cas, c\'est une estimation : ni la neige soufflée par le vent, ni une combe restée pleine, ni un versant déjà purgé ne sont vus. À comparer avec ce qu\'on voit de la vallée.',
+    async ouvrir(app) {
+      app.occupe(true, 'Lecture de l\'enneigement…'); const m = await manteauNeige(); app.occupe(false); if (app.active !== qNeige) return;
+      if (!m) { app.repondre(qNeige.libelle, '<p>Ni le bulletin d\'avalanche ni le modèle météo ne répondent pour l\'instant. Réessaie dans un moment.</p>'); return; }
+      const { epaisseur } = m;
+      const c = app.repondre(qNeige.libelle, `<p class="source"></p><p class="etat">Touche la carte pour l'épaisseur probable en un point.</p><div class="legende"></div>`);
+      qNeige.epaisseur = epaisseur;
+      // La source se redit quand la vue change de massif (Aravis à l'est du lac, Bauges au sud-ouest).
+      const direSource = () => { const { enn, courbe, b } = m.courant(); c.querySelector('.source').innerHTML = enn
+        ? `Source : <span class="fort">bulletin d'avalanche</span> (${app.propre(b.nom.toLowerCase())}). Limite de la neige : ${enn.limiteNord || '?'} m au nord, ${enn.limiteSud || '?'} m au sud.`
+        : (() => { const seuil = courbe.find(p => p[1] >= 5); return `Source : <span class="fort">modèle météo</span> (mailles d'un à deux kilomètres). ${seuil ? `Neige au sol à partir d'environ <span class="fort">${Math.round(seuil[0] / 50) * 50} m</span>` : 'Pas de neige au sol dans le secteur'}, jusqu'à ${Math.round(courbe[courbe.length - 1][1])} cm vers ${Math.round(courbe[courbe.length - 1][0] / 50) * 50} m.`; })(); };
+      direSource();
+      const dessiner = () => {
+        const g = memoN.g, a = memoN.a; if (!g || app.active !== qNeige) return;
+        app.poser('neige', g, app.peindre(g, k => {
+          const z = g.z[k]; if (!(z === z)) return null; const e = a.expo[k], cm = epaisseur(z, partNord(e, a.pente[k]));
+          if (cm < 2) return null; const q = classeN(cm); return masquesNeige.has(CLN[q][0]) ? null : CLN[q][3];
+        }));
+      };
+      app.legende(c, CLN.map(x => ({ cle: x[0], couleur: x[1], texte: x[2] })), dessiner, masquesNeige);
+      const recharger = async () => {
+        const bb = app.emprise(0), cle = bb.map(v => v.toFixed(4)).join();
+        if (memoN.cle !== cle) { app.occupe(true, 'Lecture du relief…'); memoN.g = await app.grille(bb, 460); memoN.a = app.pentes(memoN.g); memoN.cle = cle; app.occupe(false); }
+        if (app.active === qNeige) direSource();
+        dessiner();
+      };
+      app.suivre(qNeige, recharger); await recharger();
+    },
+    async toucher(app, ll) {
+      const g = memoN.g, k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !qNeige.epaisseur) return;
+      // L'état de la neige avec son épaisseur : gèle-t-il ici en ce moment ? (isotherme 0 °C du modèle, comme dans « Gel »)
+      let gel = ''; try { const p = await chargerPrevis(), hh = p && p.village.hourly; if (hh) { let i = hh.time.findIndex(t => new Date(t).getTime() >= Date.now()); if (i < 0) i = 0; const iso = hh.freezing_level_height[i]; if (iso != null) gel = g.z[k] >= iso ? `il gèle ici (0 °C à ${Math.round(iso / 50) * 50} m)` : `il dégèle ici (0 °C à ${Math.round(iso / 50) * 50} m)`; } } catch (e) { gel = ''; }
+      if (app.active !== qNeige) return;
+      const e = memoN.a.expo[k], cm = qNeige.epaisseur(g.z[k], partNord(e, memoN.a.pente[k]));
+      const texte = cm < 2 ? '<span class="fort">pas de neige</span> probable' : `environ <span class="fort">${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm</span> de neige`;
+      document.querySelector('.reponse .etat').innerHTML = `Ici, à <span class="fort">${Math.round(g.z[k])} m</span>, versant ${ROSE[Math.round(e / 45) % 8]} : ${texte}.`;
+      app.bulle(ll, `${texte}${gel ? '<br>' + gel : ''}<small>${Math.round(g.z[k])} m, versant ${ROSE[Math.round(e / 45) % 8]} · ordre de grandeur : la neige soufflée ou fondue localement n'est pas vue</small>`);
+    },
+    fermer(app) { app.retirer('neige'); }
+  };
+
+  // ---------- Stations et cols : la neige au pied et en haut des domaines, la route fermée l'hiver ----------
+  /* Aucune donnée ouverte ne dit l'enneigement mesuré des stations, ni l'état des cols au jour le jour. Le thème dit donc
+     ce qu'on sait : l'épaisseur que le bulletin d'avalanche du massif donne aux altitudes du bas et du haut de chaque
+     domaine (une estimation à l'échelle du massif, pas un relevé de la station), et pour le col de la Colombière sa
+     fermeture d'hiver. Altitudes des domaines : ordres de grandeur publiés par les stations, à vérifier. */
+  const STATIONS = [
+    { nom: 'La Clusaz', ll: [6.4384, 45.9082], village: 1040, sommet: 2470, domaine: 'La Clusaz – Manigod', massif: '2', site: 'https://laclusaz.com/' },
+    { nom: 'Le Grand-Bornand', ll: [6.4552, 45.9735], village: 1000, sommet: 2100, domaine: 'Le Grand-Bornand (Chinaillon)', massif: '2', site: 'https://www.legrandbornand.com/' },
+    { nom: 'Manigod', ll: [6.4045, 45.8773], village: 1460, sommet: 1780, domaine: 'La Clusaz – Manigod (Croix Fry, Merdassier)', massif: '2' },
+    { nom: 'Le Semnoz', ll: [6.1023, 45.8027], village: 1480, sommet: 1700, domaine: 'Semnoz', massif: '4' },
+    { nom: 'Aillons-Margériaz', ll: [6.0470, 45.6400], village: 1000, sommet: 1845, domaine: 'Aillons-Margériaz', massif: '4' }
+  ];
+  const COLS = [
+    { nom: 'Col de la Colombière', ll: [6.4755, 45.9922], alt: 1613, route: 'RD 4, du Grand-Bornand au Reposoir', rouvert: '6 mai' }
+  ];
+  const NOM_MASSIF = { '2': 'Aravis', '4': 'Bauges' };
+  const qStations = {
+    theme: 'Stations et cols', libelle: 'Combien de neige en station, et les cols ?',
+    aide: 'Pour chaque domaine, l\'épaisseur de neige que le bulletin d\'avalanche du jour donne à l\'altitude du bas et à celle du haut, moyenne des versants nord et sud : bulletin des Aravis pour La Clusaz, Le Grand-Bornand et Manigod, bulletin des Bauges pour le Semnoz et les Aillons. C\'est une estimation à l\'échelle du massif : elle ne voit ni la neige de culture, ni le damage, ni ce que le vent a soufflé. Le bulletin d\'enneigement de chaque station se lit sur son site. Le col de la Colombière ferme l\'hiver, aux premières neiges, et le Département annonce sa réouverture au printemps, après déneigement ; les autres routes de col du secteur (Aravis, Croix Fry, Leschaux) restent en principe ouvertes, avec des fermetures ponctuelles. L\'état du jour est sur inforoute74.fr. Altitudes des domaines : ordres de grandeur.',
+    async ouvrir(app) {
+      await lireBera();
+      // épaisseur moyenne nord-sud à l'altitude z, d'après le bulletin du massif ; rien sous la limite moyenne de la neige
+      const ENN = {}, NIV = {}; for (const id of ['2', '4']) { const e = ennDe(bera && bera.massifs[id]); ENN[id] = e; NIV[id] = e ? e.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null; }
+      const limite = id => ((ENN[id].limiteNord || 0) + (ENN[id].limiteSud || 0)) / 2;
+      const cm = (id, z) => { if (!ENN[id]) return null; return z < limite(id) ? 0 : lireCourbe(NIV[id].map(n => [n.alti, ((n.n || 0) + (n.s || 0)) / 2]), z); };
+      const dire = v => v == null ? '?' : v < 5 ? 'pas de neige' : v < 10 ? 'moins de 10 cm' : `≈ ${Math.round(v / 10) * 10} cm`;
+      qStations.cm = cm; qStations.dire = dire; qStations.ENN = ENN;
+      const lus = ['2', '4'].filter(id => ENN[id]);
+      const c = app.repondre(qStations.libelle, `<p class="etat">${lus.length ? 'Limite de la neige d\'après les bulletins d\'avalanche : ' + lus.map(id => `vers ${Math.round(limite(id) / 50) * 50} m (${NOM_MASSIF[id]})`).join(', ') + '.' : 'Pas de bulletin d\'avalanche du jour : les épaisseurs ne sont pas estimées.'}</p>
+        <div style="display:grid;grid-template-columns:1fr auto auto;gap:3px 10px;font-size:13px;margin:4px 0">${'<span class="petit2">domaine</span><span class="petit2">en bas</span><span class="petit2">en haut</span>' + STATIONS.map(s => `<span>${app.propre(s.nom)}</span><span>${dire(cm(s.massif, s.village))}</span><span>${dire(cm(s.massif, s.sommet))}</span>`).join('')}</div>
+        <p class="petit2" style="margin:4px 0 6px">Estimation tirée des bulletins, pas un relevé de station. Fermé l'hiver : col de la Colombière. <a href="https://www.inforoute74.fr/" target="_blank" rel="noopener">État des routes du jour</a></p>
+        <div class="legende"><span><i style="background:#ffffff;border-radius:50%"></i>station</span><span><i style="background:#d8432f"></i>col fermé l'hiver</span></div>
+        <p class="petit">Touche une station pour ses altitudes, ou le col pour sa fermeture d'hiver.</p>`);
+      if (!map.hasImage('picto-station')) {
+        const dessin = (nom, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'); f(g); map.addImage(nom, g.getImageData(0, 0, 48, 48), { pixelRatio: 2 }); };
+        dessin('picto-station', g => { g.beginPath(); g.arc(24, 24, 21, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1a2e4a'; g.stroke(); g.strokeStyle = '#2f6db3'; g.lineWidth = 2.6; g.lineCap = 'round';
+          for (let i = 0; i < 3; i++) { const a = i * Math.PI / 3; g.beginPath(); g.moveTo(24 - 12 * Math.cos(a), 24 - 12 * Math.sin(a)); g.lineTo(24 + 12 * Math.cos(a), 24 + 12 * Math.sin(a)); g.stroke(); } });
+        dessin('picto-col', g => { g.beginPath(); g.arc(24, 24, 21, 0, 7); g.fillStyle = '#d8432f'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke(); g.fillStyle = '#ffffff'; g.fillRect(11, 20, 26, 8); });
+      }
+      const pts = [...STATIONS.map((s, i) => ({ type: 'Feature', properties: { k: 's', i, nom: s.nom }, geometry: { type: 'Point', coordinates: s.ll } })),
+        ...COLS.map((s, i) => ({ type: 'Feature', properties: { k: 'c', i, nom: s.nom }, geometry: { type: 'Point', coordinates: s.ll } }))];
+      if (!map.getSource('stations-cols')) map.addSource('stations-cols', { type: 'geojson', data: { type: 'FeatureCollection', features: pts } });
+      map.addLayer({ id: 'stations-cols', type: 'symbol', source: 'stations-cols', layout: { 'icon-image': ['match', ['get', 'k'], 's', 'picto-station', 'picto-col'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 0.85], 'icon-allow-overlap': true,
+        'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 12, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true, 'text-max-width': 9 },
+        paint: { 'text-color': '#10192a', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 } });
+    },
+    toucher(app, ll) {
+      const pt = map.project(ll), f = map.getLayer('stations-cols') && map.queryRenderedFeatures([[pt.x - 16, pt.y - 16], [pt.x + 16, pt.y + 16]], { layers: ['stations-cols'] })[0];
+      if (!f) { app.bullePoint(ll); return; }   // ni station ni col : la bulle du fond
+      const fr = n => n.toLocaleString('fr-FR');
+      if (f.properties.k === 's') {
+        const s = STATIONS[f.properties.i], cm = qStations.cm, dire = qStations.dire;
+        app.bulle(ll, `<span class="fort">${app.propre(s.nom)}</span><small>${app.propre(s.domaine)} · bas ${fr(s.village)} m, haut ${fr(s.sommet)} m (ordres de grandeur)</small>`
+          + (qStations.ENN[s.massif] ? `<small>D'après le bulletin d'avalanche des ${NOM_MASSIF[s.massif]} : en bas, ${dire(cm(s.massif, s.village))} ; en haut, ${dire(cm(s.massif, s.sommet))}. Une estimation, pas un relevé.</small>` : '')
+          + (s.site ? `<small><a href="${s.site}" target="_blank" rel="noopener">Site de la station</a></small>` : ''));
+      } else {
+        const c = COLS[f.properties.i];
+        app.bulle(ll, `<span class="fort">${app.propre(c.nom)}</span><small>${fr(c.alt)} m · ${app.propre(c.route)}</small><small>Fermé l'hiver, des premières neiges au printemps. En 2026, il avait rouvert le ${c.rouvert}.</small><small><a href="https://www.inforoute74.fr/" target="_blank" rel="noopener">État des routes du jour</a></small>`);
+      }
+    },
+    fermer(app) { app.retirer('stations-cols'); app.sansBulle(); }
+  };
+
+  // ---------- Itinéraire : profil, temps, pentes traversées et dominantes, soleil ----------
+  const T = Socle.traceOutils, L = Socle.lumiere;
+  const qTrace = Socle.trace({
+    bus: '../transports/annecy.json',
+    cle: 'annecy', nom: 'Sortie autour d\'Annecy', libelle: 'Par où monter ?', sentiers: 'choix', allure: { montee: 400 },   // à skis on coupe droit ; l'été, le bouton fait suivre les sentiers
+    aide: 'Tracé posé au doigt. La carte en tire le profil et le dénivelé, un temps de montée (dénivelé et distance combinés), la longueur passée sur des pentes de 30° ou plus et leur orientation, les pentes raides qui dominent le tracé à moins de 80 m, et l\'heure d\'arrivée du soleil. Entre deux points, le tracé coupe droit. Les pentes lointaines (couloirs, grandes faces) ne sont pas comptées, et la carte ne sait rien de la neige.',
+    intro: 'Touche la carte pour poser le départ, puis chaque point de passage jusqu\'au sommet.',
+    pied: 'Outil de préparation : il ne remplace ni le bulletin d\'avalanche ni l\'observation du manteau neigeux.',
+    async analyse(app, d) {
+      const { g, a } = d, n = d.dist.length;
+      // temps de montée : dénivelé et distance combinés (le plus long des deux, plus la moitié de l'autre)
+      const temps = v => { const h1 = d.dplus / v, h2 = d.total / 1000 / 4; return Math.max(h1, h2) + Math.min(h1, h2) / 2; };
+      // pentes traversées, par orientation
+      let raide = 0, pmax = 0, imax = 0; const parExpo = {};
+      for (let i = 1; i < n; i++) { const l = d.dist[i] - d.dist[i - 1], p = d.pente[i]; if (p > pmax) { pmax = p; imax = i; } if (p >= 30) { raide += l; const r = ROSE[Math.round(d.expo[i] / 45) % 8]; parExpo[r] = (parExpo[r] || 0) + l; } }
+      // pentes qui dominent le tracé : la plus forte pente à moins de 80 m, plus haut que le tracé
+      const r = Math.max(1, Math.round(80 / g.pas)); let dom = 0, idom = 0, nbDom = 0;
+      for (let i = 0; i < n; i += 2) {
+        const k = app.indice(g, d.xy[i][0], d.xy[i][1]); if (k < 0) continue; const i0 = k % g.w, j0 = (k - i0) / g.w; let m = 0;
+        for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const ii = i0 + di, jj = j0 + dj; if (ii < 0 || jj < 0 || ii >= g.w || jj >= g.h || di * di + dj * dj > r * r) continue; const kk = jj * g.w + ii; if (g.z[kk] > d.z[i] + 5 && a.pente[kk] > m) m = a.pente[kk]; }
+        if (m >= 30) nbDom++; if (m > dom) { dom = m; idom = i; }
+      }
+      const partDom = Math.round(100 * nbDom / Math.ceil(n / 2));
+      d.repere = pmax >= 30 ? d.xy[imax] : (dom >= 30 ? d.xy[idom] : null);
+      d.repereNom = pmax >= 30 ? `pente la plus forte : ${Math.round(pmax)}°` : (dom >= 30 ? `sous une pente de ${Math.round(dom)}°` : '');
+      // soleil : heure d'arrivée du soleil au départ, à mi-parcours et à l'arrivée, le jour choisi dans le thème Soleil
+      if (!L.etat.jour) Object.assign(L.etat, L.maintenant('Europe/Paris'));
+      const c0 = d.xy[n >> 1]; let gl = g; try { gl = await app.grille([c0[0] - 0.32, c0[1] - 0.22, c0[0] + 0.32, c0[1] + 0.22], 520); } catch (e) { gl = g; }
+      const premier = i => { const k = app.indice(gl, d.xy[i][0], d.xy[i][1]); if (k < 0) return null; for (let m = 0; m < 1440; m += 5) { const s = app.soleil(L.instant('Europe/Paris', L.etat.jour, m), d.xy[i][1], d.xy[i][0]); if (app.eclaire(gl, k, s.azimut, s.hauteur)) return m; } return null; };
+      const sol = [['départ', 0], ['mi-parcours', n >> 1], ['arrivée', n - 1]].map(([nom, i]) => { const m = premier(i); return `${nom} ${m == null ? 'sans soleil' : 'à ' + L.hm(m)}`; });
+      const expos = Object.entries(parExpo).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${T.km(v)}`).join(', ');
+      return `<p>Montée : environ <span class="fort">${T.duree(temps(400))}</span> à 400 m/h, ${T.duree(temps(300))} à 300 m/h, pauses non comprises.</p>
+        <p>${raide > 0 ? `Le tracé passe <span class="fort">${T.km(raide)}</span> sur des pentes de 30° ou plus (en rouge), orientées ${expos}. Pente la plus forte sous les skis : <span class="fort">${Math.round(pmax)}°</span> vers ${Math.round(d.z[imax])} m (point rouge).` : `Le tracé reste sous 30° de pente : au plus <span class="fort">${Math.round(pmax)}°</span>, vers ${Math.round(d.z[imax])} m.`}</p>
+        <p>${dom >= 30 ? `Au-dessus du tracé, à moins de 80 m, la pente atteint <span class="fort">${Math.round(dom)}°</span> vers ${Math.round(d.z[idom])} m ; <span class="fort">${partDom} %</span> du parcours passe sous une pente de 30° ou plus.` : 'Aucune pente de 30° ou plus ne domine le tracé à moins de 80 m.'}</p>
+        <p>Soleil le ${L.etat.jour.split('-').reverse().join('/')} : ${sol.join(', ')}.</p>
+        <p class="petit">Maille de calcul : ${Math.round(g.pas)} m. Un tracé posé en quelques points coupe droit entre eux : ajoute des points dans les passages raides. Les pentes au-delà de 80 m (couloirs, grandes faces) ne sont pas comptées. L'heure du soleil tient compte des crêtes jusqu'à 25 km, sur une maille d'une centaine de mètres.</p>`;
+    }
+  });
+  // Familles : la neige (son épaisseur, puis son état : gel ou dégel), le soleil (à une heure, sur la journée), la météo.
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  // Ordre de préparation d'une sortie : le temps qu'il fera, la neige, le soleil sur les versants, puis les pentes à
+  // éviter et le tracé ; les refuges et la forêt en dernier.
+  famille('Météo', qTemps);
+  famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', unite: 'kmh', theme: 'Vent au sol', libelle: 'D\'où souffle le vent au sol ?' }));
+  famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', unite: 'kmh', exageration: 1, theme: 'Vent en altitude', niveaux: [{ cle: '10m', alt: null, nom: 'au sol', coul: '#ffffff' }, { cle: '800hPa', alt: 2000, nom: 'vers 2 000 m', coul: '#ffd166' }, { cle: '700hPa', alt: 3000, nom: 'vers 3 000 m', coul: '#ff7b9c' }] }));
+  famille('Neige', qNeige);
+  famille('Neige', qGel);
+  famille('Neige', qStations);
+  famille('Soleil', Socle.lumiere.lumiere({ theme: 'À une heure', libelle: 'Où est le soleil à cette heure ?', fuseau: 'Europe/Paris', note: 'Neige de printemps ou versant resté à l\'ombre : l\'heure d\'arrivée du soleil décide de la qualité de la neige.' }));
+  famille('Soleil', Socle.lumiere.duree({ theme: 'Sur la journée', fuseau: 'Europe/Paris', noteDuree: 'Un versant qui ne voit le soleil que deux heures en décembre garde sa neige froide : c\'est ce qui dit à quelle heure passer.' }));
+  app.question(qPentes);
+  app.question(qTrace);
+  app.question(Socle.vue({ cle: 'annecy' }));   // ligne de vue : d'ici, voit-on là-bas ?
+  app.question(Socle.bus.theme({ url: '../transports/annecy.json', reseaux: "Le réseau Sibra du Grand Annecy" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
+  app.question(Socle.refuges.theme());
+  app.question(Socle.foret({ note: 'En lisière haute, les aulnes verts et les trouées sans arbres signalent souvent les couloirs d\'avalanche.' }));
+  // Le fond en direct, sans thème ouvert : sur le Plan IGN HD, le manteau neigeux du jour ; la pluie au radar ; l'ombrage
+  // éclairé depuis le soleil de l'heure. La bulle du point touché dit la neige probable. Ni la courbe du 0 °C (thème
+  // « Gel ») ni les ombres portées (thème « À une heure ») : elles chargeaient le fond.
+  const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
+  app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
+})();
+</script>
+</body>
+</html>
