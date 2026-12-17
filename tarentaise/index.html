@@ -61,10 +61,14 @@
   const memoP = {}, masquesPentes = new Set();
   // Bulletin d'avalanche du jour, déposé par le relais (bera.json). Absent ou trop ancien : on reste en saisie à la main.
   let bera = null, massif = '5', beraLu = false;
-  async function lireBera() {
-    if (beraLu) return bera; beraLu = true;
-    try { const r = await fetch('bera.json?' + Math.floor(Date.now() / 6e5)); if (r.ok) { const j = await r.json(); if (j && j.massifs && Object.keys(j.massifs).length) bera = j; } } catch (e) { bera = null; }
-    return bera;
+  // Une seule lecture, partagée : un thème ouvert pendant que le fond en direct lit le bulletin attend la même réponse
+  // (sans quoi il repartait sans bulletin, en saisie à la main).
+  function lireBera() {
+    if (!beraLu) beraLu = (async () => {
+      try { const r = await fetch('bera.json?' + Math.floor(Date.now() / 6e5)); if (r.ok) { const j = await r.json(); if (j && j.massifs && Object.keys(j.massifs).length) bera = j; } } catch (e) { bera = null; }
+      return bera;
+    })();
+    return beraLu;
   }
   const NIVEAUX = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
   function appliquerBera() {

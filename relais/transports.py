@@ -9,7 +9,7 @@ Chaque zone réunit les réseaux qui desservent une ou plusieurs cartes ; elle s
               → cartes baie, marées, Maison de la Baie, plongée Saint-Brieuc
   azur        Envibus (Sophia Antipolis, Antibes), Sillages (pays de Grasse), Palmbus (Cannes), Lignes d'Azur et cars Zou !
               qui passent dans l'ouest des Alpes-Maritimes → champignons Gréolières, plongée Antibes, club APA
-  annecy      Sibra (Grand Annecy) → champignons Annecy
+  annecy      Sibra (Grand Annecy) → champignons Annecy, ski Annecy
   tarentaise  navettes de Bourg-Saint-Maurice, funiculaire des Arcs → ski Tarentaise
   reunion     Car Jaune, Kar'Ouest, Citalis, Alternéo, Estival → La Réunion
   corse       cars interurbains (Via Strada), Chemins de fer de la Corse, navette de la Restonica → randos Corse

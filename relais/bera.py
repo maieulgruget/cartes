@@ -1,11 +1,15 @@
-"""Relais du bulletin d'avalanche : lit le bulletin XML de Météo-France pour les massifs voulus et l'écrit en JSON
-à côté de la carte. La clé reste dans les secrets du dépôt (variable d'environnement METEOFRANCE_BRA), jamais dans la page."""
+"""Relais du bulletin d'avalanche : lit le bulletin XML de Météo-France pour les massifs de chaque carte et l'écrit en JSON
+à côté d'elle (tarentaise/bera.json, annecy/bera.json). La clé reste dans les secrets du dépôt (variable d'environnement METEOFRANCE_BRA), jamais dans la page."""
 import json, os, sys, time, urllib.request, urllib.error, datetime
 import xml.etree.ElementTree as ET
 
 BASE = "https://public-api.meteofrance.fr/public/DPBRA/v1/massif/BRA?id-massif={id}&format=xml"
-MASSIFS = {5: "Beaufortain", 6: "Haute-Tarentaise"}
-SORTIE = os.path.join(os.path.dirname(__file__), "..", "tarentaise", "bera.json")
+# Une carte, ses massifs (identifiants de Météo-France) : chacune reçoit son bera.json.
+CARTES = {
+    "tarentaise": {5: "Beaufortain", 6: "Haute-Tarentaise"},
+    "annecy": {2: "Aravis", 4: "Bauges"},
+}
+MASSIFS = {idm: nom for massifs in CARTES.values() for idm, nom in massifs.items()}
 ROSE = {"N": "N", "NE": "NE", "E": "E", "SE": "SE", "S": "S", "SW": "SO", "W": "O", "NW": "NO"}
 
 def entier(v):
@@ -45,23 +49,28 @@ def lire(idm, cle):
 def main():
     cle = os.environ.get("METEOFRANCE_BRA", "").strip()
     if not cle: sys.exit("Secret METEOFRANCE_BRA absent : rien n'est lu.")
-    sortie, erreurs = {"maj": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "massifs": {}}, 0
-    # Un massif illisible aujourd'hui garde son dernier bulletin connu (la page signale un bulletin périmé).
-    try:
-        with open(SORTIE, encoding="utf-8") as f: sortie["massifs"] = json.load(f).get("massifs", {})
-    except (OSError, ValueError): pass
-    lus = 0
-    for idm in MASSIFS:
+    lus, erreurs = 0, 0
+    for carte, massifs in CARTES.items():
+        fichier = os.path.join(os.path.dirname(__file__), "..", carte, "bera.json")
+        sortie, lus_ici = {"maj": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="minutes"), "massifs": {}}, 0
+        # Un massif illisible aujourd'hui garde son dernier bulletin connu (la page signale un bulletin périmé).
         try:
-            sortie["massifs"][str(idm)] = lire(idm, cle); lus += 1
-            print("lu :", MASSIFS[idm], sortie["massifs"][str(idm)]["redige"])
-            time.sleep(2)
-        except urllib.error.HTTPError as e:
-            erreurs += 1; print("ÉCHEC", MASSIFS[idm], e.code, e.read()[:300].decode("utf-8", "replace"))
-        except Exception as e:
-            erreurs += 1; print("ÉCHEC", MASSIFS[idm], repr(e))
-    if not lus: sys.exit("Aucun bulletin lu : le fichier précédent est gardé.")
-    with open(SORTIE, "w", encoding="utf-8") as f: json.dump(sortie, f, ensure_ascii=False, indent=1)
+            with open(fichier, encoding="utf-8") as f: sortie["massifs"] = json.load(f).get("massifs", {})
+        except (OSError, ValueError): pass
+        for idm in massifs:
+            try:
+                sortie["massifs"][str(idm)] = lire(idm, cle); lus_ici += 1
+                print("lu :", carte, MASSIFS[idm], sortie["massifs"][str(idm)]["redige"])
+                time.sleep(2)
+            except urllib.error.HTTPError as e:
+                erreurs += 1; print("ÉCHEC", MASSIFS[idm], e.code, e.read()[:300].decode("utf-8", "replace"))
+            except Exception as e:
+                erreurs += 1; print("ÉCHEC", MASSIFS[idm], repr(e))
+        # Une carte dont aucun massif n'a été lu garde son fichier précédent, tel quel.
+        if lus_ici:
+            with open(fichier, "w", encoding="utf-8") as f: json.dump(sortie, f, ensure_ascii=False, indent=1)
+        lus += lus_ici
+    if not lus: sys.exit("Aucun bulletin lu : les fichiers précédents sont gardés.")
     if erreurs: print(f"Attention : {erreurs} massif(s) non lu(s), leur dernier bulletin est gardé.")
 
 if __name__ == "__main__": main()
