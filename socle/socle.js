@@ -192,7 +192,7 @@
     const blob = await new Promise(res => c.toBlob(res, 'image/png'));
     return blob.arrayBuffer();
   }
-  /* Plan IGN HD seul. Il ne couvre pas tout : à terre (centre de la Bretagne) il laisse du blanc, que l'on garde tel quel ;
+  /* Plan IGN HD seul. Il ne couvre pas tout : à terre (centre de la Bretagne) il laisse du blanc, comblé plus bas par le Plan IGN v2 ;
      en mer il ne dessine le bleu que près des côtes et laisse le large en blanc. Ce blanc-là est repeint en bleu, mais
      seulement là où le relief mondial donne franchement de la mer (altitude sous -2 m) : un blanc de terre reste blanc. */
   const MER_PLAN = [64, 130, 156];
@@ -242,7 +242,42 @@
     }
     return mer ? m : null;
   }
-  async function tuilePlan(z, x, y) {
+  /* Trous du Plan HD à terre. L'IGN ne l'a pas encore produit partout : au sud de Saint-Brieuc (Loudéac, Pontivy) ses
+     tuiles existent mais sont blanches, sur une emprise aux bords droits. Les grandes plages blanches qui restent après le
+     traitement de la mer (cœur : tout un voisinage de 5 × 5 blanc, sur plus de 1 500 points de la tuile, puis leur lisière)
+     sont remplies par le Plan IGN v2 de la même tuile : un autre dessin, mais la carte n'a plus de trou. Ses noms sont
+     dans l'image ; dans ces trous seulement, ils peuvent doubler ceux du fond. */
+  async function comblerPlan(brut, z, x, y) {
+    if (!brut) return brut;
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const ctx = c.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(await createImageBitmap(new Blob([brut])), 0, 0);
+      const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
+      let blancs = 0; for (let k = 0; k < 65536; k += 7) if (d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243) blancs++;
+      if (blancs < 220) return brut;   // moins de 2 % de blanc : rien à combler
+      const blanc = new Uint8Array(65536); for (let k = 0; k < 65536; k++) blanc[k] = d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243 ? 1 : 0;
+      const somme = (src) => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
+      const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
+      const Ib = somme(blanc), coeur = new Uint8Array(65536); let nc = 0;
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const q = compte(Ib, i, j, 2); if (q[0] >= q[1]) { coeur[j * 256 + i] = 1; nc++; } }
+      if (nc < 1500) return brut;   // des taches blanches du dessin, pas un manque
+      if ((await etrangerDe(z, x, y)).part > 0.97) return brut;   // tuile à l'étranger : son blanc est couvert par la carte du pays, rien à demander
+      const r = await fetch(wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png').replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return brut;
+      const c2 = document.createElement('canvas'); c2.width = c2.height = 256;
+      const ctx2 = c2.getContext('2d', { willReadFrequently: true }); ctx2.drawImage(await createImageBitmap(await r.blob()), 0, 0);
+      const v2 = ctx2.getImageData(0, 0, 256, 256).data, Ic = somme(coeur);
+      for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
+        const k = j * 256 + i; if (!compte(Ic, i, j, 2)[0] || d[4 * k] + d[4 * k + 1] + d[4 * k + 2] < 690) continue;   // le cœur et sa lisière claire
+        if (v2[4 * k + 3] < 128) continue;
+        d[4 * k] = v2[4 * k]; d[4 * k + 1] = v2[4 * k + 1]; d[4 * k + 2] = v2[4 * k + 2];
+      }
+      ctx.putImageData(im, 0, 0);
+      return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
+    } catch (e) { return brut; }   // le Plan v2 ne répond pas : le blanc reste
+  }
+  async function tuilePlan(z, x, y) { return comblerPlan(await tuilePlanHD(z, x, y), z, x, y); }
+  async function tuilePlanHD(z, x, y) {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);
     let brut = null;
@@ -465,25 +500,37 @@
     return { iso: p.iso, polys };
   })).catch(() => { paysPromesse = null; return []; }));
   async function image(url) { try { const r = await fetch(url); if (!r.ok) return null; return await createImageBitmap(await r.blob()); } catch (e) { return null; } }
-  async function tuileEtranger(z, x, y) {
-    const pays = await lirePays(), n = 1 << z, t0 = [x / n, y / n, (x + 1) / n, (y + 1) / n];
-    // Les pays dont un morceau touche la tuile, rangés par source.
-    const parSource = new Map();
+  /* Ce qui, dans une tuile, est hors de France : les pays dont un morceau la touche vraiment (et non sa seule emprise : celle
+     de l'Italie ou de Monaco couvre toute la Côte d'Azur), rangés par source, et la part de la tuile qu'ils couvrent. Le test
+     se fait sur une vignette de 32 × 32 points : rien n'est demandé au réseau pour une tuile française. */
+  const ETRANGER_PRES = 13;   // vers le 1/50 000 : de plus loin, les pays voisins restent d'un gris très léger
+  async function etrangerDe(z, x, y) {
+    const pays = await lirePays(), n = 1 << z, t0 = [x / n, y / n, (x + 1) / n, (y + 1) / n], parSource = new Map();
+    const v = document.createElement('canvas'); v.width = v.height = 32; const vx = v.getContext('2d', { willReadFrequently: true });
+    const chemin = (ctx, polys, taille) => { ctx.beginPath(); for (const q of polys) for (const ring of q.r) ring.forEach((pt, i) => { const px = (pt[0] * n - x) * taille, py = (pt[1] * n - y) * taille; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); };
+    let tout = 0;
     for (const p of pays) {
       const polys = p.polys.filter(q => q.b[0] < t0[2] && q.b[2] > t0[0] && q.b[1] < t0[3] && q.b[3] > t0[1]);
       if (!polys.length) continue;
+      vx.clearRect(0, 0, 32, 32); chemin(vx, polys, 32); vx.fill('evenodd');
+      const d = vx.getImageData(0, 0, 32, 32).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) k++;
+      if (!k) continue;   // l'emprise touche la tuile, le pays non
+      tout += k;
       const src = SOURCES_PAYS[p.iso] || OPENTOPO;
       if (!parSource.has(src)) parSource.set(src, []);
       parSource.get(src).push(...polys);
     }
+    return { parSource, part: Math.min(1, tout / 1024), chemin };
+  }
+  async function tuileEtranger(z, x, y) {
+    const { parSource, chemin } = await etrangerDe(z, x, y);
     if (!parSource.size) return (await vide()).slice(0);
     const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d');
+    const dessiner = (im, polys) => { ctx.save(); chemin(ctx, polys, 256); ctx.clip('evenodd'); if (im) ctx.drawImage(im, 0, 0, 256, 256); else ctx.fillRect(0, 0, 256, 256); ctx.restore(); };
+    /* De loin, les pays voisins sont un aplat gris très clair : la France se lit seule, et aucune carte étrangère n'est
+       demandée pour rien. Leurs cartes topographiques arrivent en zoomant, vers le 1/50 000. */
+    if (z < ETRANGER_PRES) { ctx.fillStyle = '#eef0f1'; for (const polys of parSource.values()) dessiner(null, polys); return createImageBitmap(c); }
     const url = u => u.replace('{z}', z).replace('{x}', x).replace('{y}', y);
-    const dessiner = (im, polys) => {
-      ctx.save(); ctx.beginPath();
-      for (const q of polys) for (const ring of q.r) ring.forEach((pt, i) => { const px = (pt[0] * n - x) * 256, py = (pt[1] * n - y) * 256; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
-      ctx.clip('evenodd'); ctx.drawImage(im, 0, 0, 256, 256); ctx.restore();
-    };
     const sources = [...parSource.keys()], images = await Promise.all(sources.map(src => image(url(src))));
     let secours = null;
     for (let k = 0; k < sources.length; k++) {
@@ -597,7 +644,7 @@
       { id: 'orthothr', type: 'raster', source: 'orthothr', minzoom: 13, layout: { visibility: 'none' } },
       { id: 'plan', type: 'raster', source: 'plan', layout: { visibility: 'none' } },
       { id: 'scan25', type: 'raster', source: 'scan25', layout: { visibility: 'none' } },
-      { id: 'etranger', type: 'raster', source: 'etranger', minzoom: 5, layout: { visibility: 'none' } },   // hors de France, sur le Plan HD et la carte 25 (cfg.etranger)
+      { id: 'etranger', type: 'raster', source: 'etranger', minzoom: 5, layout: { visibility: 'none' } },   // hors de France, sur le Plan HD et la carte 25 (cfg.etranger) ; gris clair de loin, carte du pays de près
       { id: 'pentes', type: 'raster', source: 'pentes', paint: { 'raster-opacity': 0.62 }, layout: { visibility: 'none' } },   // par-dessus la carte au 1/25 000, qui reste lisible dessous
       { id: 'littoral', type: 'raster', source: 'littoral', minzoom: 6, layout: { visibility: 'none' } },
       { id: 'infrarouge', type: 'raster', source: 'infrarouge', minzoom: 6, layout: { visibility: 'none' } },
