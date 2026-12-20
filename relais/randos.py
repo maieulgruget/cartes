@@ -7,6 +7,8 @@ Deux sources, réunies dans le même fichier :
 1. Les GPX déposés dans corse/gpx/. Pour chacun : distance, dénivelés, altitudes extrêmes. Un fichier
    « même-nom.komoot » posé à côté (le numéro du tour Komoot) lui fait demander à Komoot le type de chemin et la nature
    du sol le long du tracé ; « même-nom.bilan.json » peut porter, à défaut, les totaux relevés sur la page du tour.
+   Un GPX qui porte un itinéraire (rte) au lieu d'une trace (trk) est une balade prévue : elle est marquée « prévu »,
+   et sa date est celle de ses métadonnées. C'est la façon d'ajouter une balade à la main, sans passer par Komoot.
 
 2. Le compte Komoot lui-même, quand les identifiants sont donnés par l'environnement (KOMOOT_EMAIL, KOMOOT_PASSWORD,
    jamais écrits dans le dépôt) : la liste des tours du compte est parcourue, et ceux qui partent de France sont
@@ -128,10 +130,11 @@ def tours_du_compte():
 
 def lire_gpx(chemin):
     root = ET.parse(chemin).getroot()
-    nom = (root.findtext('.//g:trk/g:name', namespaces=NS) or root.findtext('.//g:metadata/g:name', namespaces=NS) or '').strip()
-    t0 = root.findtext('.//g:trkpt/g:time', namespaces=NS)
+    nom = (root.findtext('.//g:trk/g:name', namespaces=NS) or root.findtext('.//g:rte/g:name', namespaces=NS) or root.findtext('.//g:metadata/g:name', namespaces=NS) or '').strip()
+    t0 = root.findtext('.//g:trkpt/g:time', namespaces=NS) or root.findtext('.//g:metadata/g:time', namespaces=NS)
     lire = lambda balise: [[float(p.get('lon')), float(p.get('lat')), float(p.findtext('g:ele', 'nan', NS))] for p in root.iterfind('.//g:' + balise, NS)]
-    return nom, (t0[:10] if t0 else None), lire('trkpt') or lire('rtept')   # une trace, sinon un itinéraire
+    trace = lire('trkpt')
+    return nom, (t0[:10] if t0 else None), trace or lire('rtept'), not trace   # une trace, sinon un itinéraire (une balade prévue)
 
 
 def troncons(items, n):
@@ -182,8 +185,10 @@ features, pris = [], set()
 # 1. Les GPX déposés
 for chemin in sorted(glob.glob(os.path.join(DOSSIER, '*.gpx'))):
     base, ident = chemin[:-4], os.path.basename(chemin)[:-4]
-    nom, date, pts = lire_gpx(chemin)
+    nom, date, pts, prevu = lire_gpx(chemin)
     props = {'id': ident, 'nom': nom or ident, 'date': date, 'source': 'GPX'}
+    if prevu:
+        props['prevu'] = True
     if os.path.exists(base + '.komoot') or os.path.exists(base + '.komoot.json'):
         texte = open(base + '.komoot', encoding='utf-8').read() if os.path.exists(base + '.komoot') else ''
         m, jeton = re.search(r'(\d{5,})', texte), re.search(r'share_token=([\w-]+)', texte)

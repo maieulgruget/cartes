@@ -6,13 +6,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Corse">
+<meta name="apple-mobile-web-app-title" content="Balades">
 <meta name="theme-color" content="#0e1622">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-180.png">
-<title>Mes randos en Corse</title>
+<title>Mes balades</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
@@ -41,13 +41,14 @@
 (async function () {
   const F = 'Europe/Paris', avaitVue = location.hash.length > 1;   // une adresse qui porte déjà une vue la garde
   const app = await Socle.creer({
-    id: 'corse', racine: '../', vigilance: ['2A', '2B'], titre: 'Mes randos', sousTitre: 'Corse et France',
+    id: 'corse', racine: '../', vigilance: ['2A', '2B'], titre: 'Mes balades', sousTitre: 'Corse, France, et les prochaines',
     chercher: 'Chercher un sommet, un col, un village, un refuge',   // ce que la recherche invite à trouver sur cette carte
     centre: [9.2300, 41.9400], zoom: 9.4, pitch: 50, bearing: -20, pitch3d: 60,
     recherche: { centre: [2.5, 46.5], rayonKm: 1100 },
     signets: [
       { nom: 'Toute la Corse', centre: [9.10, 42.15], zoom: 7.7, pitch: 0, bearing: 0 },
       { nom: 'Toute la France', note: 'un point par rando ; les tracés viennent en zoomant', centre: [2.6, 46.4], zoom: 4.9, pitch: 0, bearing: 0 },
+      { nom: 'Cap Ferrat', note: 'de Beaulieu à Villefranche', centre: [7.3270, 43.6900], zoom: 12.6, pitch: 0, bearing: 0 },
       { nom: 'Aiguilles de Bavella', note: 'le col, 1 218 m', centre: [9.2244, 41.7961], zoom: 13.2, pitch: 62, bearing: -30 },
       { nom: 'Monte Incudine', note: 'le sommet du sud', centre: [9.2073, 41.8494], zoom: 13.2, pitch: 62, bearing: 20 },
       { nom: 'Monte Renoso', centre: [9.1334, 42.0597], zoom: 13, pitch: 62, bearing: -20 },
@@ -56,7 +57,7 @@
       { nom: 'Monte Rotondo', centre: [9.0579, 42.2161], zoom: 13, pitch: 62, bearing: 30 },
       { nom: 'Monte Cinto', note: 'le toit de l\'île', centre: [8.9459, 42.3795], zoom: 12.8, pitch: 62, bearing: -40 }
     ],
-    sources: 'Itinéraires : mes tours Komoot partis de France (et les GPX déposés), préparés par relais/randos.py ; hors de Corse, chaque tracé est rogné de 400 m à ses deux bouts (distance, dénivelés, et, quand Komoot les donne, type de chemin et nature du sol). Les altitudes du profil sont celles du GPX ; les dénivelés ne comptent une montée ou une descente qu\'au-delà de 3 m. Relief : LiDAR HD de l\'IGN là où il existe, relief mondial ailleurs. Photo aérienne et plan : IGN. Souvenirs de terrain, pas un topo : un sentier a pu changer depuis.'
+    sources: 'Itinéraires : mes tours Komoot partis de France et les GPX déposés (une balade prévue est un GPX d\'itinéraire, marqué « prévu »), préparés par relais/randos.py ; hors de Corse, chaque tracé est rogné de 400 m à ses deux bouts (distance, dénivelés, et, quand Komoot les donne, type de chemin et nature du sol). Les altitudes du profil sont celles du GPX ; les dénivelés ne comptent une montée ou une descente qu\'au-delà de 3 m. Relief : LiDAR HD de l\'IGN là où il existe, relief mondial ailleurs. Photo aérienne et plan : IGN. Souvenirs de terrain, pas un topo : un sentier a pu changer depuis.'
   });
   const { map } = app, P = app.propre;
   const km = v => (v >= 100 ? Math.round(v) : v.toFixed(1).replace('.', ',')) + ' km';
@@ -165,7 +166,7 @@
 
   const qRandos = {
     plein: () => ({ bloc: '.profil' }),
-    theme: 'Randos', libelle: 'Où suis-je passé ?',
+    theme: 'Randos', libelle: 'Où suis-je passé, où vais-je ?',
     aide: 'Mes itinéraires, drapés sur le relief. De loin, chaque rando est un point ; les tracés arrivent à l\'échelle d\'une région, et la liste ne porte que les randos de la vue affichée. Le tracé choisi se colore selon la pente le long du chemin, l\'altitude, ou, quand Komoot en donne le détail, la nature du sol et le type de chemin. La pente est celle du sentier (lissée sur 150 m), pas celle du versant. Le doigt promené sur le profil montre l\'endroit sur la carte ; toucher le tracé choisi place le repère sur le profil.',
     ouvrir(app) {
       if (!randos.length) { app.repondre(qRandos.libelle, '<p class="etat">Aucune rando pour l\'instant : dépose un GPX dans corse/gpx/ puis lance relais/randos.py.</p>'); return; }

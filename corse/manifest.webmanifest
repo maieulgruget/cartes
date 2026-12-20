@@ -1,6 +1,6 @@
 {
- "name": "Mes randos en Corse",
- "short_name": "Corse",
+ "name": "Mes balades",
+ "short_name": "Balades",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
