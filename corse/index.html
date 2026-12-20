@@ -41,7 +41,7 @@
 (async function () {
   const F = 'Europe/Paris', avaitVue = location.hash.length > 1;   // une adresse qui porte déjà une vue la garde
   const app = await Socle.creer({
-    id: 'corse', racine: '../', vigilance: ['2A', '2B'], titre: 'Mes balades', sousTitre: 'Corse, France, et les prochaines',
+    id: 'corse', racine: '../', vigilance: ['2A', '2B'], etranger: true, titre: 'Mes balades', sousTitre: 'Corse, France, et les prochaines',
     chercher: 'Chercher un sommet, un col, un village, un refuge',   // ce que la recherche invite à trouver sur cette carte
     centre: [9.2300, 41.9400], zoom: 9.4, pitch: 50, bearing: -20, pitch3d: 60,
     recherche: { centre: [2.5, 46.5], rayonKm: 1100 },
@@ -57,7 +57,7 @@
       { nom: 'Monte Rotondo', centre: [9.0579, 42.2161], zoom: 13, pitch: 62, bearing: 30 },
       { nom: 'Monte Cinto', note: 'le toit de l\'île', centre: [8.9459, 42.3795], zoom: 12.8, pitch: 62, bearing: -40 }
     ],
-    sources: 'Itinéraires : mes tours Komoot partis de France et les GPX déposés (une balade prévue est un GPX d\'itinéraire, marqué « prévu »), préparés par relais/randos.py ; hors de Corse, chaque tracé est rogné de 400 m à ses deux bouts (distance, dénivelés, et, quand Komoot les donne, type de chemin et nature du sol). Les altitudes du profil sont celles du GPX ; les dénivelés ne comptent une montée ou une descente qu\'au-delà de 3 m. Relief : LiDAR HD de l\'IGN là où il existe, relief mondial ailleurs. Photo aérienne et plan : IGN. Souvenirs de terrain, pas un topo : un sentier a pu changer depuis.'
+    sources: 'Itinéraires : mes tours Komoot partis de France et les GPX déposés (une balade prévue est un GPX d\'itinéraire, marqué « prévu »), préparés par relais/randos.py ; hors de Corse, chaque tracé est rogné de 400 m à ses deux bouts (distance, dénivelés, et, quand Komoot les donne, type de chemin et nature du sol). Les altitudes du profil sont celles du GPX ; les dénivelés ne comptent une montée ou une descente qu\'au-delà de 3 m. Relief : LiDAR HD de l\'IGN là où il existe, relief mondial ailleurs. Photo aérienne et plan : IGN. Hors de France : swisstopo (Suisse), IGN España (Espagne, CC BY 4.0), OpenTopoMap (CC BY-SA, données OpenStreetMap) ailleurs ; frontières Natural Earth, recalées sur ADMIN EXPRESS de l\'IGN le long de la France. Souvenirs de terrain, pas un topo : un sentier a pu changer depuis.'
   });
   const { map } = app, P = app.propre;
   const km = v => (v >= 100 ? Math.round(v) : v.toFixed(1).replace('.', ',')) + ' km';

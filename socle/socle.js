@@ -445,6 +445,54 @@
     if (!brut) return (await vide()).slice(0);
     return remparts(brut, z, x, y);
   }
+  /* Hors de France (cfg.etranger) : la carte topographique de chaque pays, découpée à sa frontière, par-dessus le Plan
+     IGN HD (blanc hors de France) et la carte au 1/25 000. La Suisse et le Liechtenstein prennent la carte nationale de
+     swisstopo (données ouvertes), l'Espagne le MTN de l'IGN espagnol (CC BY 4.0), les autres pays OpenTopoMap (carte de
+     randonnée tirée d'OpenStreetMap, courbes de niveau et sentiers). Les frontières viennent de Natural Earth au 1/10 M,
+     simplifiées à 40 m environ (socle/pays.json) ; la mer et la France restent au fond choisi. Une carte nationale qui ne
+     répond pas laisse la place à OpenTopoMap. */
+  const SOURCES_PAYS = {
+    CHE: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
+    LIE: 'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
+    ESP: 'https://www.ign.es/wmts/mapa-raster?service=WMTS&request=GetTile&version=1.0.0&layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}'
+  };
+  const OPENTOPO = 'https://tile.opentopomap.org/{z}/{x}/{y}.png';
+  let paysPromesse = null;
+  const lirePays = () => paysPromesse || (paysPromesse = fetch(new URL('pays.json', SOCLE_ICI).href).then(r => r.json()).then(l => l.map(p => {
+    // En coordonnées de la projection (0 à 1), une fois pour toutes ; l'emprise aussi.
+    const mx = lon => (lon + 180) / 360, my = lat => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+    const polys = p.p.map(poly => { const r = poly.map(ring => ring.map(c => [mx(c[0]), my(c[1])])); let o = 1, n = 1, e = 0, s2 = 0; for (const c of r[0]) { o = Math.min(o, c[0]); e = Math.max(e, c[0]); n = Math.min(n, c[1]); s2 = Math.max(s2, c[1]); } return { r, b: [o, n, e, s2] }; });
+    return { iso: p.iso, polys };
+  })).catch(() => { paysPromesse = null; return []; }));
+  async function image(url) { try { const r = await fetch(url); if (!r.ok) return null; return await createImageBitmap(await r.blob()); } catch (e) { return null; } }
+  async function tuileEtranger(z, x, y) {
+    const pays = await lirePays(), n = 1 << z, t0 = [x / n, y / n, (x + 1) / n, (y + 1) / n];
+    // Les pays dont un morceau touche la tuile, rangés par source.
+    const parSource = new Map();
+    for (const p of pays) {
+      const polys = p.polys.filter(q => q.b[0] < t0[2] && q.b[2] > t0[0] && q.b[1] < t0[3] && q.b[3] > t0[1]);
+      if (!polys.length) continue;
+      const src = SOURCES_PAYS[p.iso] || OPENTOPO;
+      if (!parSource.has(src)) parSource.set(src, []);
+      parSource.get(src).push(...polys);
+    }
+    if (!parSource.size) return (await vide()).slice(0);
+    const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d');
+    const url = u => u.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    const dessiner = (im, polys) => {
+      ctx.save(); ctx.beginPath();
+      for (const q of polys) for (const ring of q.r) ring.forEach((pt, i) => { const px = (pt[0] * n - x) * 256, py = (pt[1] * n - y) * 256; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+      ctx.clip('evenodd'); ctx.drawImage(im, 0, 0, 256, 256); ctx.restore();
+    };
+    const sources = [...parSource.keys()], images = await Promise.all(sources.map(src => image(url(src))));
+    let secours = null;
+    for (let k = 0; k < sources.length; k++) {
+      let im = images[k];
+      if (!im && sources[k] !== OPENTOPO) im = secours || (secours = await image(url(OPENTOPO)));
+      if (im) dessiner(im, parSource.get(sources[k]));
+    }
+    return createImageBitmap(c);
+  }
   function brancherRelief() {
     if (brancherRelief.fait) return; brancherRelief.fait = true;
     maplibregl.addProtocol('ignsur', async (params) => {
@@ -459,6 +507,10 @@
     maplibregl.addProtocol('ignsur3d', async (params) => {
       const [couche, z, x, y] = params.url.replace('ignsur3d://', '').split('/');
       return { data: await remparts(await tuileSur(couche, +z, +x, +y), +z, +x, +y) };
+    });
+    maplibregl.addProtocol('ignetranger', async (params) => {
+      const [z, x, y] = params.url.replace('ignetranger://', '').split('/').map(Number);
+      return { data: await tuileEtranger(z, x, y) };
     });
     maplibregl.addProtocol('ignplan', async (params) => {
       const [z, x, y] = params.url.replace('ignplan://', '').split('/').map(Number);
@@ -517,6 +569,7 @@
       plan: { type: 'raster', tiles: ['ignplan://{z}/{x}/{y}'], tileSize: 256, minzoom: 6, maxzoom: 18, attribution: 'Plan IGN © IGN' },
       // Carte au 1/25 000 (SCAN 25) : accès par la clé grand public de l'IGN, réservée à un usage personnel et non commercial.
       scan25: { type: 'raster', tiles: [`${GEOPF}/private/tms/1.0.0/GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR/{z}/{x}/{y}.jpeg?apikey=ign_scan_ws`], tileSize: 256, minzoom: 6, maxzoom: 16, attribution: 'SCAN 25® © IGN' },
+      etranger: { type: 'raster', tiles: ['ignetranger://{z}/{x}/{y}'], tileSize: 256, minzoom: 5, maxzoom: 17, attribution: 'Hors de France : © swisstopo, © IGN España (CC BY 4.0), © OpenTopoMap (CC BY-SA), © contributeurs OpenStreetMap ; frontières Natural Earth' },
       ombrage: { type: 'raster', tiles: [wmts('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', 'image/png')], tileSize: 256, maxzoom: 18, attribution: 'LiDAR HD © IGN' },
       geologie: { type: 'raster', tiles: [wmts('BRGM_SCAN_D_GEOL50', 'image/jpeg')], tileSize: 256, maxzoom: 15, attribution: 'Carte géologique © BRGM' },
       geol250: { type: 'raster', tiles: [wmts('BRGM_SCAN_F_GEOL250', 'image/jpeg')], tileSize: 256, maxzoom: 14, attribution: 'Carte géologique © BRGM' },
@@ -544,6 +597,7 @@
       { id: 'orthothr', type: 'raster', source: 'orthothr', minzoom: 13, layout: { visibility: 'none' } },
       { id: 'plan', type: 'raster', source: 'plan', layout: { visibility: 'none' } },
       { id: 'scan25', type: 'raster', source: 'scan25', layout: { visibility: 'none' } },
+      { id: 'etranger', type: 'raster', source: 'etranger', minzoom: 5, layout: { visibility: 'none' } },   // hors de France, sur le Plan HD et la carte 25 (cfg.etranger)
       { id: 'pentes', type: 'raster', source: 'pentes', paint: { 'raster-opacity': 0.62 }, layout: { visibility: 'none' } },   // par-dessus la carte au 1/25 000, qui reste lisible dessous
       { id: 'littoral', type: 'raster', source: 'littoral', minzoom: 6, layout: { visibility: 'none' } },
       { id: 'infrarouge', type: 'raster', source: 'infrarouge', minzoom: 6, layout: { visibility: 'none' } },
@@ -704,6 +758,8 @@
     };
     /* Une seule photo dans le choix des fonds : la meilleure (« Photo »). L'ortho-express (« Photo 2025 ») reste dans le code,
        qu'une carte peut rallumer (cfg.photoRecente = true) là où elle apporterait vraiment quelque chose. */
+    // Hors de France, les cartes des pays voisins sous le Plan HD et la carte au 1/25 000 (cfg.etranger, carte « Mes balades »).
+    if (cfg.etranger) for (const f of ['plan', 'scan25', 'pentes']) FONDS[f].calques = FONDS[f].calques.slice(0, 1).concat(['etranger'], FONDS[f].calques.slice(1));
     const exclus = (cfg.fondsExclus || []).concat(cfg.geologie === false ? ['geologie'] : [], cfg.photoRecente ? [] : ['recent'],
       Object.keys(FONDS).filter(f => FONDS[f].enPlus && !(cfg.fondsEnPlus || []).includes(f)));
     const fonds = Object.keys(FONDS).filter(f => !exclus.includes(f)), IMAGES = [...new Set(Object.values(FONDS).flatMap(f => f.calques))];
