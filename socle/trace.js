@@ -427,6 +427,120 @@
       else if (c && d) c.querySelector('.etat').innerHTML = resume();
     };
 
+    /* Dicter l'itinéraire : « départ gare de Beaulieu, puis le phare du Cap Ferrat, puis par ici, arrivée Villefranche ».
+       La phrase (dictée au micro du téléphone, ou tapée) se coupe sur « puis », « ensuite », « après », « par », « jusqu'à »,
+       les virgules ; chaque nom est cherché dans le géocodage de l'IGN (lieux-dits, sommets, gares, plages, puis adresses),
+       le plus près du point d'avant, ou du centre de la vue pour le premier. « Ici » ou « là » demande un toucher de la
+       carte. « Retour au départ » ferme la boucle. Une phrase qui commence par « ajoute », « et » ou « puis » prolonge le
+       tracé en cours au lieu de le remplacer. Puis le calcul sur les sentiers prend le relais, comme pour un tracé posé au
+       doigt. La reconnaissance de la voix est celle du navigateur (Safari, Chrome) : rien ne part ailleurs que chez lui. */
+    let dictee = null, enAttenteDoigt = null;
+    const Reco = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const sansAccent = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    function morceaux(texte) {
+      // Sans accents ni majuscules : \b ne connaît que les lettres sans accent, et le géocodage de l'IGN s'en passe.
+      let t = ' ' + sansAccent(texte.toLowerCase()).replace(/[’']/g, "'").replace(/[.!?;:]+/g, ',') + ' ';
+      const ajout = /^\s*(ajoute[rz]?|et|puis|ensuite)\b/.test(t);
+      t = t.replace(/\b(puis|ensuite|apres|jusqu'aux|jusqu'au|jusqu'a|pour finir|enfin|direction|en passant par|passe par|passer par|par)\b/g, ',');
+      t = t.replace(/\b(arrivee|arriver|j'arrive|finir|termine[rz]?)\b/g, ',$1');
+      // Ce qui entoure un nom de lieu sans en faire partie ; les articles restent (« La Turbie », « Le Cannet »).
+      const vides = /^(je pars|je partirais|je partirai|partir|depart|on part|pars|commence[rz]?|arrivee|arriver|j'arrive|finir|termine[rz]?|aller|va|vais|j'irai|j'irais|on va|ajoute[rz]?|et|de|du|des|d'|depuis|a|au|aux|vers|jusqu'au|jusqu'aux)\b\s*/;
+      const DOIGT = /^(ici|la|la-bas|labas|ce point|cet endroit|la ou je touche|a cet endroit)$/, BOUCLE = /(retour|revenir|rentrer|reviens).*depart|^(en )?boucle$/;
+      const out = [];
+      for (let m of t.split(/[,\n]+/)) {
+        m = m.trim(); if (!m) continue;
+        if (BOUCLE.test(m)) { out.push({ boucle: true, texte: m }); continue; }
+        let avant;
+        do { avant = m; m = m.replace(vides, '').replace(/\s+(et|puis|ensuite)$/, '').trim(); } while (m !== avant && m);
+        if (!m) continue;
+        if (DOIGT.test(m)) out.push({ doigt: true, texte: m });
+        else out.push({ texte: m });
+      }
+      return { ajout, items: out };
+    }
+    async function chercher(nom, pres) {
+      const lire = async (index, n) => {
+        try { const r = await fetch(`${S.GEOPF}/geocodage/search?index=${index}&limit=${n}&q=${encodeURIComponent(nom)}&lon=${pres[0].toFixed(5)}&lat=${pres[1].toFixed(5)}`); return r.ok ? ((await r.json()).features || []) : []; } catch (e) { return []; }
+      };
+      const [a, b] = await Promise.all([lire('poi', 8), lire('address', 4)]);
+      /* Le score de l'IGN tient déjà compte de la proximité. Les lieux (sommets, phares, plages, communes) passent avant les
+         adresses, sauf pour une adresse avec un numéro ; parmi les lieux à égalité de score ou presque, le plus proche du
+         point d'avant : « la plage » après Saint-Jean, c'est celle d'à côté. */
+      const ok = l => l.filter(f => f.geometry && f.properties && f.properties.score > 0.35);
+      const lieux = ok(a), adresses = ok(b), meilleur = l => l.length ? Math.max(...l.map(f => f.properties.score)) : 0;
+      const l = /\d/.test(nom) && adresses.length ? adresses : lieux.length && meilleur(lieux) >= 0.5 ? lieux : adresses.length ? adresses : lieux;
+      if (!l.length) return null;
+      const m = meilleur(l), bons = l.filter(f => f.properties.score >= m - 0.05).map(f => ({ f, dk: S.distKm(pres, f.geometry.coordinates) })).sort((x, y) => x.dk - y.dk);
+      const f = bons[0].f, pr = f.properties;
+      if (bons[0].dk > 80) return null;   // trop loin de la carte : sans doute un homonyme
+      const c = f.geometry.coordinates;
+      return { p: [+c[0].toFixed(6), +c[1].toFixed(6)], nom: pr.toponym || pr.name || pr.label || nom };
+    }
+    function fermerDictee() { if (dictee) { if (dictee.reco) try { dictee.reco.abort(); } catch (e) { } dictee.el.remove(); dictee = null; } }
+    function ouvrirDictee(app) {
+      if (dictee) { fermerDictee(); return; }
+      const el = document.createElement('div'); el.className = 'dictee';
+      el.innerHTML = `<div class="d-tete"><b>Dicter l'itinéraire</b><button class="d-x" aria-label="Fermer">×</button></div>
+        <p class="d-aide">Par exemple : « départ gare de Beaulieu, puis phare du Cap Ferrat, puis par ici, arrivée Villefranche ». « Ici » : tu toucheras la carte. Commence par « ajoute » pour prolonger le tracé.</p>
+        <textarea rows="2" placeholder="Dis ou écris l'itinéraire"></textarea>
+        <div class="puces">${Reco ? '<button class="d-micro" aria-pressed="false">🎙 Parler</button>' : ''}<button class="d-ok">Tracer</button></div><p class="d-etat"></p>`;
+      document.body.appendChild(el);
+      dictee = { el, reco: null };
+      const champ = el.querySelector('textarea'), etat = el.querySelector('.d-etat');
+      el.querySelector('.d-x').onclick = fermerDictee;
+      el.querySelector('.d-ok').onclick = () => dicter(app, champ.value, etat);
+      champ.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); dicter(app, champ.value, etat); } };
+      if (!Reco) { etat.textContent = 'Ce navigateur ne prend pas la voix ici : le micro du clavier fait la même chose.'; champ.focus(); return; }
+      const micro = el.querySelector('.d-micro');
+      const ecouter = () => {
+        if (dictee.reco) { try { dictee.reco.stop(); } catch (e) { } return; }
+        const r = new Reco(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = false; dictee.reco = r;
+        const debut = champ.value ? champ.value.trim() + ', ' : '';
+        r.onresult = e => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; champ.value = debut + t; };
+        r.onerror = e => { etat.dataset.erreur = '1'; etat.textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Micro refusé : autorise-le dans les réglages du navigateur, ou tape l\'itinéraire.' : 'Je n\'ai rien entendu, réessaie.'; };
+        r.onend = () => { if (!dictee) return; dictee.reco = null; micro.setAttribute('aria-pressed', 'false'); micro.textContent = '🎙 Parler'; if (champ.value.trim() && !etat.dataset.erreur) dicter(app, champ.value, etat); };
+        delete etat.dataset.erreur; micro.setAttribute('aria-pressed', 'true'); micro.textContent = '■ J\'écoute…'; etat.textContent = 'Parle, puis tais-toi : le tracé se fait tout seul.';
+        try { r.start(); } catch (e) { dictee.reco = null; etat.textContent = 'Le micro ne démarre pas : tape l\'itinéraire.'; }
+      };
+      micro.onclick = ecouter;
+      ecouter();   // on a touché « Dicter » : on écoute tout de suite
+    }
+    async function dicter(app, texte, etat) {
+      const { ajout, items } = morceaux(texte || '');
+      if (!items.length) { etat.textContent = 'Je n\'ai pas compris de lieu. Essaie « départ …, puis …, arrivée … ».'; return; }
+      etat.textContent = 'Je cherche les lieux…';
+      const base = ajout ? pts.map(p => p.slice()) : [], lus = [];
+      let pres = base.length ? base[base.length - 1] : (c => [c.lng, c.lat])(app.map.getCenter());
+      const rates = [];
+      for (const it of items) {
+        if (it.doigt) { lus.push({ doigt: true }); continue; }
+        if (it.boucle) { const p0 = (base[0] || (lus.find(x => x.p) || {}).p); if (p0) lus.push({ p: p0.slice(), nom: 'retour au départ' }); continue; }
+        const r = await chercher(it.texte, pres);
+        if (!dictee) return;
+        if (!r) { rates.push(it.texte); continue; }
+        lus.push(r); pres = r.p;
+      }
+      if (rates.length) etat.innerHTML = `Introuvable : <b>${rates.map(app.propre).join('</b>, <b>')}</b>. Je trace sans.`;
+      const doigts = lus.filter(x => x.doigt).length;
+      if (base.length + lus.length < 2) { etat.innerHTML = (rates.length ? etat.innerHTML + ' ' : '') + 'Il faut au moins deux lieux.'; return; }
+      const fin = () => {
+        const nv = base.concat(lus.map(x => x.p));
+        lus.forEach(x => { if (x.nom && x.p) noms.set(cleNom(x.p), x.nom); });
+        memoriser(); courant = null; tour++; d = null; if (q._majGardes) q._majGardes();
+        const k0 = ajout ? Math.max(0, base.length - 1) : 0;
+        pts = nv; brins = nv.slice(1).map((_, i) => i < k0 ? brins[i] : null); pauses = nv.map((_, i) => i < base.length ? (pauses[i] || 0) : 0); modes = brins.map((_, i) => i < k0 ? (modes[i] || 'pied') : 'pied');
+        enAttenteDoigt = null; fermerDictee(); app.sansBulle(); dessinerLigne(app);
+        remplir(app);
+      };
+      if (!doigts) { fin(); return; }
+      // « Ici » : les touchers de la carte remplissent les trous dans l'ordre.
+      const lieux = lus.filter(x => x.p).map(x => x.p);
+      enAttenteDoigt = { reste: doigts, remplir(p) { const t = lus.find(x => x.doigt); t.p = p; delete t.doigt; this.reste--; if (this.reste) majAttente(); else fin(); } };
+      const majAttente = () => { etat.innerHTML = `<span class="fort">Touche la carte</span> pour « ici »${doigts > 1 ? ` (${doigts - enAttenteDoigt.reste + 1} sur ${doigts})` : ''}.`; };
+      majAttente();
+      if (lieux.length) { const [o, s2, e, n] = emprise(base.concat(lieux)); if (e - o > 1e-4 || n - s2 > 1e-4) app.map.fitBounds([[o, s2], [e, n]], { padding: app.marges({ top: 220, bottom: 140, left: 50, right: 50 }), maxZoom: 15, duration: 800 }); }
+    }
+
     const q = {
       theme: opts.theme || 'Itinéraire', libelle: opts.libelle || 'Par où passer ?', aide: opts.aide || ((opts.sentiers ? 'Tracé posé au doigt : entre deux points, la carte suit les sentiers et les routes de la BD TOPO (calcul d\'itinéraire piéton de l\'IGN) ; « Suivre les sentiers » éteint, elle coupe droit, pour le hors-sentier. Un sentier absent de la BD TOPO n\'est pas suivi.' : 'Tracé posé au doigt : entre deux points, le tracé coupe droit : il faut en poser davantage dans les passages délicats.') +
         ' Pose le départ, puis l\'arrivée ; touche ensuite le tracé là où il doit passer pour y ajouter un point de passage (ou « Point de passage », puis l\'endroit voulu : le point se range entre les deux qui l\'encadrent). Toucher un point le déplace, le retire ou, en chemin, lui donne une pause ; on peut aussi le faire glisser. La carte tire du relevé de l\'IGN le profil, la distance, le dénivelé, et l\'heure de passage en chaque point, pour le départ choisi (pauses comprises).' +
@@ -436,11 +550,12 @@
         const c = app.repondre(q.libelle, `<p class="etat"></p><div class="profil"></div><div class="etapes"></div><div class="bilan"></div>
           <div class="puces horaire" style="margin-top:8px"><button class="hmoins" aria-label="Partir un quart d'heure plus tôt">− 15 min</button><button class="hdep" title="Toucher pour partir maintenant">Départ ${heure(depart)}</button><button class="hplus" aria-label="Partir un quart d'heure plus tard">+ 15 min</button>${avecBus ? `<button class="bus" aria-pressed="${modes.length > 0 && modes.every(m => m === 'bus')}" title="Faire les étapes en bus quand c'est plus rapide">En bus</button><button class="bjour" title="Jour du trajet en bus">${jourTexte()}</button>` : ''}</div>
           <div class="puces gardes" style="margin-top:8px"></div>
-          <div class="puces" style="margin-top:8px"><button class="pass" aria-pressed="false" title="Le prochain toucher de la carte s'insère dans le tracé">+ Point de passage</button><button class="undo">↶ Annuler</button>${opts.sentiers ? `<button class="sent" aria-pressed="${surSentiers}">${opts.reseau === 'velo' ? 'Suivre routes et pistes' : 'Suivre les sentiers'}</button>` : ''}<button class="inv" title="Parcourir le tracé dans l'autre sens">Inverser</button><button class="boucle" title="Ajouter le départ comme arrivée">Retour au départ</button><button class="raz">Effacer le tracé</button><button class="garde" aria-pressed="${gardeTrace}" title="Le tracé reste dessiné quand on passe à un autre thème">Garder sur la carte</button><button class="enr" title="Ranger ce tracé sous un nom, sur cet appareil, pour le ressortir plus tard">Enregistrer</button><button class="sup" hidden>Retirer de la liste</button><button class="gpx">GPX</button><button class="imp">Fiche à imprimer</button></div>`);
+          <div class="puces" style="margin-top:8px"><button class="dict" title="Dire ou écrire l'itinéraire : départ, puis…, arrivée">🎙 Dicter</button><button class="pass" aria-pressed="false" title="Le prochain toucher de la carte s'insère dans le tracé">+ Point de passage</button><button class="undo">↶ Annuler</button>${opts.sentiers ? `<button class="sent" aria-pressed="${surSentiers}">${opts.reseau === 'velo' ? 'Suivre routes et pistes' : 'Suivre les sentiers'}</button>` : ''}<button class="inv" title="Parcourir le tracé dans l'autre sens">Inverser</button><button class="boucle" title="Ajouter le départ comme arrivée">Retour au départ</button><button class="raz">Effacer le tracé</button><button class="garde" aria-pressed="${gardeTrace}" title="Le tracé reste dessiné quand on passe à un autre thème">Garder sur la carte</button><button class="enr" title="Ranger ce tracé sous un nom, sur cet appareil, pour le ressortir plus tard">Enregistrer</button><button class="sup" hidden>Retirer de la liste</button><button class="gpx">GPX</button><button class="imp">Fiche à imprimer</button></div>`);
         q._c = c; passage = false;
         if (opts.sentiers) c.querySelector('.sent').onclick = e => { surSentiers = !surSentiers; e.currentTarget.setAttribute('aria-pressed', surSentiers); garder(); };
         c.querySelector('.pass').onclick = () => { passage = !passage && pts.length >= 2; if (!passage && pts.length < 2) { app.occupe(true, 'Pose d\'abord le départ et l\'arrivée'); setTimeout(() => app.occupe(false), 2000); } majPassage(c); };
         c.querySelector('.undo').onclick = () => annuler(app);
+        c.querySelector('.dict').onclick = () => ouvrirDictee(app);
         c.querySelector('.inv').onclick = () => inverser(app);
         c.querySelector('.boucle').onclick = () => { if (pts.length < 2) return; appliquer(app, pts.concat([pts[0].slice()]), { type: 'ajouter', i: pts.length }); };
         c.querySelector('.raz').onclick = () => { memoriser(); tourBrins++; pts = []; brins = []; pauses = []; modes = []; courant = null; garder(); calculer(app, c); majGardes(); };
@@ -505,6 +620,7 @@
         app.map.on('mousemove', 'trace-bord', surTrace); app.map.on('mouseleave', 'trace-bord', horsTrace); await calculer(app, c);
       },
       async toucher(app, ll) {
+        if (enAttenteDoigt) { enAttenteDoigt.remplir([+ll.lng.toFixed(6), +ll.lat.toFixed(6)]); return; }
         if (ed && ed.toucher(app, ll)) { if (passage) { passage = false; majPassage(q._c); } return; }
         const p = [+ll.lng.toFixed(6), +ll.lat.toFixed(6)];
         if (passage && pts.length >= 2) { passage = false; majPassage(q._c); ed.inserer(p); return; }
@@ -519,14 +635,14 @@
       plein(app) {
         const clic = sel => () => { const b = q._c && q._c.querySelector(sel); if (b) b.click(); };
         const aller = t => () => { taillePlein = t; app.plein(q.plein(app)); if (t === 'carte') cadrerTrace(app); };
-        const pass = { texte: '+ Passage', action: clic('.pass'), actif: () => passage }, annul = { texte: '↶ Annuler', action: clic('.undo') };
+        const pass = { texte: '+ Passage', action: clic('.pass'), actif: () => passage }, annul = { texte: '↶ Annuler', action: clic('.undo') }, dict = { texte: '🎙 Dicter', action: () => ouvrirDictee(app), actif: () => !!dictee };
         const consigne = opts.intro || 'Touche la carte pour poser le départ, puis l\'arrivée ; touche le tracé pour y ajouter un point de passage.';
-        if (taillePlein === 'carte') return { boutons: [{ texte: '▴ Profil et réglages', action: aller('profil') }, pass, annul], consigne };
-        const base = [{ texte: '⤢ Voir', action: aller('carte') }, pass, annul, { texte: taillePlein === 'reglages' ? 'Réglages ▴' : 'Réglages ▾', action: aller(taillePlein === 'reglages' ? 'profil' : 'reglages'), actif: () => taillePlein === 'reglages' }];
+        if (taillePlein === 'carte') return { boutons: [{ texte: '▴ Profil et réglages', action: aller('profil') }, dict, pass, annul], consigne };
+        const base = [{ texte: '⤢ Voir', action: aller('carte') }, dict, pass, annul, { texte: taillePlein === 'reglages' ? 'Réglages ▴' : 'Réglages ▾', action: aller(taillePlein === 'reglages' ? 'profil' : 'reglages'), actif: () => taillePlein === 'reglages' }];
         return { bloc: ['.profil', '.etapes'], boutons: taillePlein === 'reglages' ? base.concat(['.hmoins', '.hdep', '.hplus', avecBus ? '.bus' : null, avecBus ? '.bjour' : null, opts.sentiers ? '.sent' : null, '.inv', '.boucle', '.raz', '.garde', '.enr', '.gpx'].filter(Boolean)) : base, consigne };
       },
       // « Garder sur la carte » : le tracé reste dessiné sous les autres thèmes ; on revient ici pour le retirer ou l'effacer.
-      fermer(app) { tour++; suivi = null; passage = false; if (ed) { ed.detacher(); ed = null; } app.map.off('mousemove', 'trace-bord', surTrace); app.map.off('mouseleave', 'trace-bord', horsTrace); app.survol.arreter(); app.survol.retirer('trace'); if (gardeTrace && pts.length > 1) { setTimeout(majPastille, 0); return; } oter(app); majPastille(); }
+      fermer(app) { tour++; suivi = null; passage = false; enAttenteDoigt = null; fermerDictee(); if (ed) { ed.detacher(); ed = null; } app.map.off('mousemove', 'trace-bord', surTrace); app.map.off('mouseleave', 'trace-bord', horsTrace); app.survol.arreter(); app.survol.retirer('trace'); if (gardeTrace && pts.length > 1) { setTimeout(majPastille, 0); return; } oter(app); majPastille(); }
     };
     /* L'heure de départ ou une pause changée : sans bus, on décale les heures sans relire le relief ; avec du bus, tout
        se refait (les correspondances changent avec l'heure). */

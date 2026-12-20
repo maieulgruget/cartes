@@ -54,6 +54,11 @@ GPX porte les points (wpt) en plus de la trace. Le point rouge du tracé porte s
 signale). Tracé gardé sous un autre thème : la pastille « Tracé » propose « Profil », un bandeau posé au-dessus des
 commandes du thème ; le doigt levé, le thème en cours répond pour ce point du tracé (`q.toucher`, sauf
 `q.auTrace === false`).
+« 🎙 Dicter » : on dit (ou on tape) l'itinéraire, « départ gare de Beaulieu, puis le phare du Cap Ferrat, puis par ici,
+arrivée Villefranche ». La phrase se coupe sur « puis », « ensuite », « après », « par », « jusqu'à » et les virgules ; chaque
+nom est cherché dans le géocodage de l'IGN (les lieux avant les adresses), le plus près du point d'avant ; « ici » ou
+« là » attend un toucher de la carte, « retour au départ » ferme la boucle, et une phrase qui commence par « ajoute »
+prolonge le tracé. La voix est reconnue par le navigateur lui-même ; sans elle, le micro du clavier fait l'affaire.
 Les tracés s'enregistrent sous un nom (« Enregistrer ») et se ressortent d'un toucher ; ils restent sur l'appareil
 (`cartes.trace.<clé>.gardes`), le GPX sert à les emporter.
 La même retouche des points (`Socle.editeurPoints`, dans `socle/socle.js`) sert à la route à la voile et au parcours de

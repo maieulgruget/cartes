@@ -516,3 +516,21 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .bus-arrets div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
 .bus-arrets div span:last-child { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .pilote .bus-arrets { max-height: 24vh; overflow: auto; }
+
+/* Dicter l'itinéraire (socle/trace.js) : un encart en haut, qui laisse la carte libre pour les « ici ». */
+.dictee {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  top: calc(env(safe-area-inset-top, 0px) + 10px); width: min(420px, calc(100vw - 20px));
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; font-family: var(--body); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); backdrop-filter: blur(8px);
+}
+.dictee .d-tete { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); }
+.dictee .d-x { background: none; border: 0; color: var(--ink); font-size: 22px; line-height: 1; padding: 0 4px; cursor: pointer; }
+.dictee .d-aide { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
+.dictee textarea {
+  width: 100%; box-sizing: border-box; resize: none; font: 16px var(--body); color: var(--ink);
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+}
+.dictee .puces { margin-top: 8px; }
+.dictee .d-etat { margin: 6px 0 0; font-size: 14px; min-height: 1em; }
+.dictee .d-etat .fort { color: var(--gold); font-weight: 600; }
