@@ -20,6 +20,13 @@ Photo aérienne : la BD ORTHO courante de l'IGN (20 cm), sous la photo à très 
 (Marseille). Fond « Photo 2025 » : la même, avec l'ortho-express 2025 là où elle existe (Côtes-d'Armor, Haute-Savoie,
 La Réunion…). Relevé du 25/11/2026 ; l'Ortho THR 06 de DataSud (WMS) reste à brancher.
 
+Hors de France (« Mes balades », `etranger: true`) : sous le Plan HD et la carte au 1/25 000, chaque pays voisin prend
+sa carte topographique, découpée à sa frontière (`socle/pays.json`) : swisstopo en Suisse et au Liechtenstein, le MTN de
+l'IGN espagnol en Espagne, OpenTopoMap ailleurs (Italie, Royaume-Uni, Belgique, Allemagne…), et OpenTopoMap aussi quand une
+carte nationale ne répond pas. Le contour vient de Natural Earth (1/10 M), sauf le long de la frontière française, recalée
+sur ADMIN EXPRESS de l'IGN, pour que la carte voisine touche le Plan IGN sans blanc ni chevauchement ; la mer reste au fond
+choisi.
+
 `socle/` porte ce qui est commun : Plan IGN HD (fond d'ouverture ; son blanc du large est repeint en mer, son blanc de
 terre reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
 panneau de thème ouvert ou réduit, carte libre par appui long, boussole, liste de fonds (cartes anciennes comprises) ;
