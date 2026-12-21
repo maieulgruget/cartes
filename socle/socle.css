@@ -171,10 +171,27 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .course text.h { font-size: 12.5px; fill: #ffe9a8; }
 
 /* Frise horaire (nuages) : une case par heure, de claire à couverte. */
-/* Panorama du ciel (thème Étoiles). */
-.ciel { margin: 8px 0 6px; }
-.ciel img { display: block; width: 100%; height: auto; border-radius: 8px; }
-.p-bloc .ciel { margin: 2px 0 0; }
+/* Panorama du ciel (thème Étoiles) : il se fait glisser pour tourner le regard, et porte ses commandes. */
+.ciel { position: relative; margin: 8px 0 6px; border-radius: 10px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #05080d; }
+.ciel:active { cursor: grabbing; }
+.ciel:empty { display: none; }
+.ciel img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
+.ciel button { position: absolute; background: rgba(16, 28, 46, 0.72); border: 1px solid var(--line); color: var(--ink); backdrop-filter: blur(4px); font-size: 13px; padding: 6px 11px; border-radius: 999px; line-height: 1.1; }
+.ciel .agr { left: 8px; top: 8px; width: 34px; height: 34px; padding: 0; }
+.ciel .agr::before { content: '⤢'; font-size: 17px; }
+body.cielgrand .ciel .agr::before { content: '×'; font-size: 21px; }
+.ciel .vl { left: 50px; top: 8px; height: 34px; }
+.ciel .g, .ciel .d { top: 50%; margin-top: -24px; width: 34px; height: 48px; padding: 0; font-size: 24px; background: rgba(16, 28, 46, 0.45); border-color: transparent; }
+.ciel .g { left: 4px; } .ciel .d { right: 4px; }
+.p-bloc:has(.ciel) { max-height: none; padding: 0; overflow: hidden; background: none; }
+.p-bloc .ciel { margin: 0; }
+.pilote.plein:has(.p-bloc .ciel) > .p-oeil { top: auto; bottom: auto; right: auto; left: 10px; top: calc(190px + env(safe-area-inset-top)); display: none; }
+body.cielgrand .pilote.plein .p-legende, body.cielgrand .pilote.plein .p-rangs { display: none; }
+body.cielgrand .pilote.plein .p-bas { background: linear-gradient(transparent, rgba(5, 8, 13, 0.9) 12%); }
+body.cielgrand.pleintheme .maplibregl-canvas { opacity: 0.25; }
+/* Ordinateur : le ciel agrandi sort du panneau et s'étale sur la carte. */
+body.bureau > .ciel { position: fixed; z-index: 6; left: 414px; right: 78px; bottom: 14px; margin: 0; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5); border: 1px solid var(--line); }
+body.bureau > .ciel button { font-size: 15px; }
 .frise { display: flex; gap: 2px; margin: 8px 0 2px; }
 .frise > div { flex: 1; min-width: 0; text-align: center; font-size: 10.5px; color: var(--muted); }
 .frise i { display: block; height: 26px; border-radius: 4px; margin: 2px 0; }
