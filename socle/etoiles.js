@@ -108,14 +108,20 @@
       }
       return out;
     }
-    const peindre = app => { const g = memo.g; if (g && app.active === q) app.poser('etoiles-ciel', g, app.peindre(g, k => { const c = memo.cl[k]; return c && !memo.masques.has(c.cle) ? c.rvb : null; })); };
+    // Les couleurs sont ombrées par le relief (lumière du nord-ouest, relief accentué) : cirques et remparts se lisent sous les classes.
+    const peindre = app => { const g = memo.g, o = memo.omb; if (g && app.active === q) app.poser('etoiles-ciel', g, app.peindre(g, k => { const c = memo.cl[k]; if (!c || memo.masques.has(c.cle)) return null; const f = o[k], v = c.rvb; return [Math.min(255, v[0] * f), Math.min(255, v[1] * f), Math.min(255, v[2] * f), v[3]]; })); };
+    function ombrer(g) {
+      const { w, h, z, pas } = g, out = new Float32Array(w * h).fill(1), lx = -0.5, ly = 0.5, lz = 0.7071, ex = 2.2 / (2 * pas);   // lumière à 45° de hauteur, venue du nord-ouest
+      for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const k = j * w + i, dx = (z[k + 1] - z[k - 1]) * ex, dy = (z[k - w] - z[k + w]) * ex; if (dx !== dx || dy !== dy) continue; const n = Math.sqrt(dx * dx + dy * dy + 1); out[k] = 0.5 + 0.85 * Math.max(0, (-dx * lx - dy * ly + lz) / n) / lz * 0.9; }
+      return out;
+    }
     async function carte(app) {
       const b = app.emprise(0.2), cle = b.map(v => v.toFixed(3)).join(), moi = ++tour; if (memo.cle === cle) { peindre(app); return; }
-      app.occupe(true, 'Lecture du relief…'); let g; try { g = await app.grille(b, 280); } finally { app.occupe(false); }
+      app.occupe(true, 'Lecture du relief…'); let g; try { g = await app.grille(b, 400); } finally { app.occupe(false); }
       if (moi !== tour || app.active !== q) return;
       const ca = cache(g), cl = new Array(g.w * g.h);
       for (let j = 0, k = 0; j < g.h; j++) { const lat = app.versGeo(0, g.y1 - (j + 0.5) * (g.y1 - g.y0) / g.h)[1]; for (let i = 0; i < g.w; i++, k++) { if (ca[k] !== ca[k]) continue; const I = lueur(b[0] + (i + 0.5) / g.w * (b[2] - b[0]), lat); if (I == null) continue; const c = classe(I); cl[k] = ca[k] > 0.3 && (c.cle === 'a' || c.cle === 'b') ? ENC : c; } }
-      Object.assign(memo, { g, cl, cle }); peindre(app);
+      Object.assign(memo, { g, cl, cle, omb: ombrer(g) }); peindre(app);
     }
 
     // Hauteur de l'horizon (degrés) dans les 360 directions, vue d'un point : relief proche puis lointain, courbure de la Terre comprise.
@@ -176,7 +182,7 @@
     const toile = document.createElement('canvas'), voile = document.createElement('canvas');   // la Voie lactée se peint au quart, puis s'agrandit : elle reste douce
     function dessiner(app) {
       if (toile.height !== HAUT || toile.width !== LARG) { toile.width = LARG; toile.height = HAUT; voile.width = LARG / 4; voile.height = Math.ceil(HAUT / 4); }
-      HC = Math.min(58, 37 * Math.max(1, HAUT / 530));   // un panorama plus haut regarde plus haut : l'horizon reste en bas
+      HC = e.hc != null ? e.hc : Math.min(58, 37 * Math.max(1, HAUT / 530));   // un panorama plus haut regarde plus haut : l'horizon reste en bas ; en suivant le téléphone, on regarde où il pointe
       const x = toile.getContext('2d'), ll = e.point, t = instant(e.m), d = jours(t), ts = sideral(d, ll.lng), s = app.soleil(t, ll.lat, ll.lng), I = lueur(ll.lng, ll.lat) || 0;
       const lu = lune(d), pl = versCiel(lu.ad, lu.dec, ts, ll.lat); pl.h -= 0.95 * cos(pl.h);   // la Lune est proche : vue du sol, elle paraît un peu plus bas
       const clairLune = pl.h > 0 ? 33 * Math.pow(lu.eclairee, 2.5) * Math.sqrt(sin(pl.h)) : 0, crep = s.hauteur > -18 ? Math.pow(10, (s.hauteur + 18) / 4.2) - 1 : 0, fois = surTete(I) + clairLune + crep, lim = limite(Math.min(fois, 1e6));
@@ -222,7 +228,7 @@
         for (const c of C.constellations) { const p = versCiel(c[1], c[2], ts, ll.lat); if (p.h < 8 || !auDessus(p)) continue; const xy = projeter(p.az, p.h); if (xy) dire(c[0], xy[0], xy[1], c[3] === 1 ? 21 : 19, 'rgba(158,180,226,0.95)'); } }
       /* L'image change, le bloc reste : la copie du plein écran n'est pas refaite à chaque pas, on peut donc la faire glisser. */
       const url = toile.toDataURL('image/jpeg', 0.86), alt = `Le ciel vers ${COTES[Math.round(e.az / 45) % 8]} à ${hm(e.m)}, au-dessus du relief`;
-      if (!cielEl.querySelector('img')) cielEl.innerHTML = `<img alt=""><button class="agr" aria-label="Agrandir ou réduire le ciel" title="Agrandir le ciel"></button><button class="vl">Voie lactée</button><button class="g" aria-label="Tourner le regard vers la gauche">‹</button><button class="d" aria-label="Tourner le regard vers la droite">›</button>`;
+      if (!cielEl.querySelector('img')) cielEl.innerHTML = `<img alt=""><button class="agr" aria-label="Agrandir ou réduire le ciel" title="Agrandir le ciel"></button><button class="vl">Voie lactée</button><button class="g" aria-label="Tourner le regard vers la gauche">‹</button><button class="d" aria-label="Tourner le regard vers la droite">›</button>${suivable ? '<button class="suivre" aria-pressed="false">Suivre le téléphone</button>' : ''}`;
       document.querySelectorAll('.ciel img').forEach(i => { i.src = url; i.alt = alt; i.width = LARG; i.height = HAUT; });
       // Sur la carte, l'éventail montre ce que le panorama regarde.
       const rayon = 15 * Math.pow(2, 9 - app.map.getZoom()), pts = [[ll.lng, ll.lat]]; for (let a = -60; a <= 60; a += 6) pts.push([ll.lng + rayon * sin(e.az + a) / 111.2 / cos(ll.lat), ll.lat + rayon * cos(e.az + a) / 111.2]); pts.push(pts[0]);
@@ -248,7 +254,29 @@
     }
     const tracer = app => { if (!e.point || app.active !== q) return; try { phrase(app, dessiner(app)); } catch (x) { console.error(x); } };
     const demander = app => { if (!prevu) { prevu = true; requestAnimationFrame(() => { prevu = false; tracer(app); }); } };
-    let tourH = 0, cielEl = null, glisse = null, tourG = 0;
+    let tourH = 0, cielEl = null, glisse = null, tourG = 0, capteur = null, dernier = 0;
+    /* « Suivre le téléphone » : le panorama regarde où pointe le dos de l'appareil, d'après sa boussole et son inclinaison.
+       Le mouvement est amorti (un quart de l'écart à chaque mesure) et le ciel redessiné huit fois par seconde au plus.
+       iPhone : la boussole se demande d'un toucher (requestPermission) et se lit dans webkitCompassHeading ; ailleurs,
+       dans l'angle alpha d'une orientation absolue. Tenu à plat, le téléphone ne dit pas où l'on regarde. */
+    const suivable = 'DeviceOrientationEvent' in window && window.matchMedia && matchMedia('(pointer: coarse)').matches;
+    function suivre(app, oui) {
+      const b = () => document.querySelectorAll('.ciel .suivre').forEach(x => x.setAttribute('aria-pressed', String(!!capteur)));
+      if (capteur) { window.removeEventListener('deviceorientationabsolute', capteur); window.removeEventListener('deviceorientation', capteur); capteur = null; e.hc = null; }
+      if (!oui) { b(); if (app.active === q) demander(app); return; }
+      const lancer = () => {
+        capteur = ev => {
+          const cap = ev.webkitCompassHeading != null ? ev.webkitCompassHeading : (ev.absolute && ev.alpha != null ? 360 - ev.alpha : null); if (cap == null || ev.beta == null) return;
+          const haut = Math.max(-5, Math.min(85, ev.beta - 90)), d = mod(cap - e.az + 180, 360) - 180;
+          e.az = mod(e.az + d * 0.25, 360); e.hc = (e.hc == null ? haut : e.hc + (haut - e.hc) * 0.25);
+          const t = Date.now(); if (t - dernier > 120) { dernier = t; demander(app); }
+        };
+        window.addEventListener('deviceorientationabsolute', capteur); window.addEventListener('deviceorientation', capteur); b();
+      };
+      const D = window.DeviceOrientationEvent;
+      if (D && typeof D.requestPermission === 'function') D.requestPermission().then(rep => { if (rep === 'granted') lancer(); else { app.occupe(true, 'Boussole refusée : autorise le mouvement et l\'orientation pour ce site.'); setTimeout(() => app.occupe(false), 3500); } }).catch(() => { });
+      else lancer();
+    }
     /* Le ciel en grand. Téléphone : le panorama prend la place de la carte, entre la phrase et le ruban. Ordinateur : il sort
        du panneau et s'étale sur la carte. Sa hauteur suit la place disponible ; la projection regarde alors plus haut. */
     function agrandir(app, oui) {
@@ -264,7 +292,7 @@
       };
       setTimeout(mesurer, 60);
     }
-    // Tous les lieux dans la partie de la carte que l'interface laisse libre.
+    // Tous les lieux dans la partie de la carte que l'interface laisse libre, à plat (la 3D se demande).
     function cadrer(app) {
       if (app.active !== q || e.cadre || e.grand) return; const pil = document.querySelector('.pilote.plein'); let haut = 150, bas = Math.round(innerHeight * 0.6);
       if (pil) { haut = pil.querySelector('.p-tete').getBoundingClientRect().bottom + 22; bas = innerHeight - pil.querySelector('.p-bas').getBoundingClientRect().top + 26; if (!pil.querySelector('.p-bloc img')) return; }
@@ -278,8 +306,10 @@
     }
     function boutons(app) {
       const c = q._c.querySelector('.lieux'), r = e.rang || opts.lieux.map(l => ({ l, nuages: null }));
-      c.innerHTML = r.slice(0, 4).concat(r.slice(4).filter(x => x.l.nom === e.nom)).map(x => `<button data-n="${app.propre(x.l.nom)}" aria-pressed="${x.l.nom === e.nom}">${app.propre(x.l.nom)}${x.nuages == null ? '' : ` · ${Math.round(x.nuages)} %`}</button>`).join('');
-      c.querySelectorAll('button').forEach(b => { b.onclick = () => { const l = opts.lieux.find(y => y.nom === b.dataset.n); choisirLieu(app, l); }; });
+      // « Relief 3D » en tête de rangée : la carte s'ouvre à plat, plus lisible ; un toucher l'incline sur le relief, un autre la remet à plat.
+      c.innerHTML = `<button class="b3d" aria-pressed="${!!app.relief3d && app.map.getPitch() > 5}">Relief 3D</button>` + r.slice(0, 4).concat(r.slice(4).filter(x => x.l.nom === e.nom)).map(x => `<button data-n="${app.propre(x.l.nom)}" aria-pressed="${x.l.nom === e.nom}">${app.propre(x.l.nom)}${x.nuages == null ? '' : ` · ${Math.round(x.nuages)} %`}</button>`).join('');
+      c.querySelectorAll('button[data-n]').forEach(b => { b.onclick = () => { const l = opts.lieux.find(y => y.nom === b.dataset.n); choisirLieu(app, l); }; });
+      c.querySelector('.b3d').onclick = ev => { const oui = ev.target.getAttribute('aria-pressed') !== 'true'; ev.target.setAttribute('aria-pressed', oui); if (oui && !app.relief3d) app.mettre3d(true); app.map.easeTo({ pitch: oui ? 52 : 0, bearing: oui ? app.map.getBearing() : 0, duration: 800 }); };
     }
     function choisirLieu(app, l) { const p = app.map.project(l.ll), cv = app.map.getCanvas(); if (e.cadre && !e.grand && (p.x < 30 || p.y < 110 || p.x > cv.clientWidth - 30 || p.y > cv.clientHeight * 0.5)) app.map.easeTo({ center: l.ll, offset: app.bureau ? [0, 0] : [0, -cv.clientHeight * 0.16], duration: 700 }); return aller(app, { lng: l.ll[0], lat: l.ll[1] }, l.nom); }
     function marquer(app) {
@@ -324,6 +354,7 @@
           const b = ev.target.closest('button'); if (!b) return;
           if (b.matches('.g, .d')) { e.az = mod(Math.round((e.az + (b.matches('.g') ? -45 : 45)) / 45) * 45, 360); demander(app); }
           else if (b.matches('.agr')) agrandir(app, !e.grand);
+          else if (b.matches('.suivre')) suivre(app, !capteur);
           else if (b.matches('.vl')) {
             const cn = e.prof.noire.filter(p => p.centre > 15).sort((a, b) => Math.abs(a.centre - 48) - Math.abs(b.centre - 48))[0];
             if (cn) { e.m = cn.m; e.az = Math.round(cn.azCentre); } else { const ts = sideral(jours(instant(e.m)), e.point.lng); let mx = null; for (let l = 0; l < 360; l += 5) { const g = galEq(l, 0), p = versCiel(g.ad, g.dec, ts, e.point.lat); if (p.h > 15 && p.h < 65 && (!mx || Math.abs(p.h - 40) < Math.abs(mx.h - 40))) mx = p; } if (mx) e.az = Math.round(mx.az); }
@@ -331,7 +362,7 @@
           }
         };
         // Glisser le ciel tourne le regard : écouté au niveau de la page, pour valoir aussi sur la copie du plein écran.
-        q._bas = ev => { const c2 = ev.target.closest && ev.target.closest('.ciel'); if (c2 && !ev.target.closest('button')) glisse = { x: ev.clientX, az: e.az, w: c2.clientWidth || 360 }; };
+        q._bas = ev => { const c2 = ev.target.closest && ev.target.closest('.ciel'); if (c2 && !ev.target.closest('button')) { if (capteur) suivre(app, false); glisse = { x: ev.clientX, az: e.az, w: c2.clientWidth || 360 }; } };
         q._bouge = ev => { if (glisse) { e.az = mod(glisse.az - (ev.clientX - glisse.x) / glisse.w * FOV * 0.85, 360); demander(app); } };
         q._leve = () => { glisse = null; };
         document.addEventListener('pointerdown', q._bas); window.addEventListener('pointermove', q._bouge); window.addEventListener('pointerup', q._leve); window.addEventListener('pointercancel', q._leve);
@@ -350,10 +381,10 @@
           date: { lire: () => e.nuit, ecrire: v => { e.nuit = v; c.querySelector('.jour').value = v; nuitChoisie(app); } }
         };
       },
-      fermer(app) { tour++; tourP++; tourH++; tourG++; glisse = null; document.body.classList.remove('cielgrand'); if (cielEl && cielEl.parentNode === document.body) cielEl.remove();
+      fermer(app) { tour++; tourP++; tourH++; tourG++; glisse = null; if (capteur) suivre(app, false); document.body.classList.remove('cielgrand'); if (cielEl && cielEl.parentNode === document.body) cielEl.remove();
         document.removeEventListener('pointerdown', q._bas); window.removeEventListener('pointermove', q._bouge); window.removeEventListener('pointerup', q._leve); window.removeEventListener('pointercancel', q._leve); app.occupe(false); app.retirer('etoiles-noms', 'etoiles-lieux', 'etoiles-regard', 'etoiles-ciel'); }
     };
-    q._essai = { e, horizon, lueur: (a, b) => lueur(a, b), lune, planetes, versCiel, sideral, jours };
+    q._essai = { e, horizon, suivre, lueur: (a, b) => lueur(a, b), lune, planetes, versCiel, sideral, jours };
     return q;
   }
   S.etoiles = etoiles;
