@@ -7,7 +7,7 @@ Cartes interactives personnelles, servies par GitHub Pages.
 | Versant du soleil (Les Chapelles, Tarentaise) | `tarentaise/` | pentes par orientation et altitude, ombres à l'heure choisie, heures de soleil, limite du gel, prévisions |
 | En montagne (autour d'Annecy : Aravis, Bornes, Bauges) | `annecy/` | la carte de la Tarentaise transposée : mêmes thèmes, bulletins d'avalanche des Aravis et des Bauges (celui du massif du centre de la vue), stations des Aravis, du Semnoz et des Aillons, col de la Colombière, bus Sibra |
 | Où est la mer (de Bréhat au cap Fréhel) | `marees/` | mer maintenant, durée d'émersion de l'estran, heures de passage en un point, niveau libre |
-| Où est la lumière (La Réunion) | `reunion/` | ombres à l'heure choisie, heures de soleil d'un versant, carte d'ensoleillement, lever et coucher |
+| Où est la lumière (La Réunion) | `reunion/` | ombres à l'heure choisie, heures de soleil d'un versant, carte d'ensoleillement, lever et coucher, où voir les étoiles |
 | Où chercher (Semnoz, champignons) | `semnoz/` | note par champignon, pluie des 14 jours, peuplements |
 | Où chercher (Gréolières, Bar-sur-Loup et Sophia Antipolis, champignons) | `greolieres/` | même carte dans le 06, du Cheiron à Sophia, avec le sanguin et les chênaies |
 | Sous voile (de Cerbère à Menton, et la Corse) | `voile/` | vent, vagues dessinées sur la mer, fonds marins et isobathes, ports et abris par ordre d'importance, balises, route avec allures et profil des fonds, voilier en volume |
@@ -245,6 +245,14 @@ Le thème « Algues vertes » (famille Mer) pose sur chaque site du CEVA un cerc
 
 ### Refuges gardés sur la carte
 Comme le tracé, les refuges peuvent rester sur la carte quand on change de thème : bouton « Garder les refuges sur la carte » dans le thème (activé par défaut, retenu dans ce navigateur). Gardés, ils passent un peu en retrait (légère transparence, sans l'anneau du refuge choisi) mais au-dessus des couches des autres thèmes ; touchés, ils donnent leur nom, leur type, leur altitude et un bouton « Voir sa fiche » qui rouvre le thème sur eux. Une pastille « Refuges », sous celle du tracé, permet de les masquer ou de rouvrir le thème. Le socle offre pour cela `app.surToucher(f)` : ce qu'un thème fermé a laissé sur la carte répond au toucher avant le thème ouvert.
+
+### Étoiles (`socle/etoiles.js`, La Réunion)
+« Où voir les étoiles ? » La carte classe l'île selon le noir du ciel ; les lieux accessibles en voiture sont rangés pour la nuit choisie (noir du ciel et nuages prévus par Open-Meteo sur leurs trois heures les plus dégagées) ; un panorama montre le ciel du point touché au-dessus du vrai relief, à l'heure du ruban, avec Lune, planètes et Voie lactée.
+
+- **Noir du ciel : une estimation, pas une mesure.** `python3 relais/lueur.py reunion` somme l'emprise des bâtiments de la BD TOPO par maille de 500 m, y répartit la population de l'Insee, applique la loi de Walker (1977) et écrit `reunion/lueur.json`. Ne sont pas comptés : extinctions en cœur de nuit, ports, stades, écran du relief. Les seuils des classes et la part retenue au-dessus de la tête (12 %) sont des choix, à recaler sur des mesures au sol (SQM) ou une image satellite (VIIRS, NASA).
+- **Horizon** : 360 directions, relief IGN à 20 m sur 3 km puis à 130 m jusqu'à une trentaine de kilomètres, courbure de la Terre comprise.
+- **Astres** : Lune et planètes calculées dans la page, à moins d'un demi-degré d'Astronomy Engine sur 400 dates. `socle/ciel.json` : étoiles jusqu'à la magnitude 5,6, tirées de d3-celestial (Olaf Frohn, licence BSD-3, `socle/ciel-LICENCE.txt`).
+- **Autre carte** : ajouter une zone dans `relais/lueur.py`, puis `Socle.etoiles({ fuseau, lueur, lieux })`.
 
 ### Ordre des thèmes
 Les thèmes suivent l'ordre de préparation d'une sortie.

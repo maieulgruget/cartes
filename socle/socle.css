@@ -171,6 +171,10 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .course text.h { font-size: 12.5px; fill: #ffe9a8; }
 
 /* Frise horaire (nuages) : une case par heure, de claire à couverte. */
+/* Panorama du ciel (thème Étoiles). */
+.ciel { margin: 8px 0 6px; }
+.ciel img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.p-bloc .ciel { margin: 2px 0 0; }
 .frise { display: flex; gap: 2px; margin: 8px 0 2px; }
 .frise > div { flex: 1; min-width: 0; text-align: center; font-size: 10.5px; color: var(--muted); }
 .frise i { display: block; height: 26px; border-radius: 4px; margin: 2px 0; }
