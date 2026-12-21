@@ -22,6 +22,7 @@
 <script src="../socle/vent.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
+<script src="../socle/phares.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/bus.js"></script>
 </head>
@@ -634,6 +635,8 @@
   app.question(Socle.bus.theme({ url: '../transports/baie.json', reseaux: "Le réseau TUB de Saint-Brieuc et les cars BreizhGo des Côtes-d'Armor" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   app.question(q6);
   // Météo : le temps des trois jours au centre de la carte, puis le vent au sol et en altitude.
+  // Les feux de la côte, la nuit : marees/phares.json, préparé par relais/phares.py (Shom).
+  app.question(Socle.phares({ url: 'phares.json', vue: { center: [-2.72, 48.74], zoom: 9.3 }, eoliennes: 'du parc de la baie de Saint-Brieuc' }));
   famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));

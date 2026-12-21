@@ -171,6 +171,16 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .course text.h { font-size: 12.5px; fill: #ffe9a8; }
 
 /* Frise horaire (nuages) : une case par heure, de claire à couverte. */
+/* Bande d'horizon du thème Phares : les feux visibles, à leur relèvement, clignotant à leur rythme. */
+.horizon { position: relative; height: 54px; margin: 8px 0 6px; border-radius: 10px; overflow: hidden; background: linear-gradient(#070c1a 0 58%, #0d1830 58% 60%, #060a14 60%); border: 1px solid var(--line); }
+.horizon[hidden] { display: none; }
+.horizon b { position: absolute; bottom: 3px; transform: translateX(-50%); font-size: 10.5px; font-weight: 600; color: #8d9ab2; }
+.horizon b:first-child { transform: none; margin-left: 5px; } .horizon b:nth-child(5) { transform: translateX(-100%); margin-left: -5px; }
+.horizon b:nth-child(3) { color: var(--gold); }
+.horizon i { position: absolute; top: 58%; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 9px 2px currentColor; transition: opacity 0.08s; }
+.horizon i.off { opacity: 0.07; box-shadow: none; }
+.liste button i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.p-bloc:has(.horizon) { padding: 0; background: none; border: 0; } .p-bloc .horizon { margin: 0; }
 /* Panorama du ciel (thème Étoiles) : il se fait glisser pour tourner le regard, et porte ses commandes. */
 .ciel { position: relative; margin: 8px 0 6px; border-radius: 10px; overflow: hidden; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; background: #05080d; }
 .ciel:active { cursor: grabbing; }
