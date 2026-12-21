@@ -263,11 +263,18 @@ Comme le tracé, les refuges peuvent rester sur la carte quand on change de thè
 - **Limites** : portée nominale (bonne visibilité), œil à 2 m en mer ou 1,7 m au-dessus du sol, ni marée, ni arbres, ni bâtiments. Pas un document de navigation.
 - **Autre côte** : ajouter une emprise dans `relais/phares.py`, puis `Socle.phares({ url, vue, eoliennes })`.
 
+### Breton (`socle/breton.js`, cartes La baie et Marées)
+« Comment ça se dit en breton ? » La carte passe en breton : fond gris, noms français du fond éteints, remplacés par 14 000 noms bretons (460 communes, villages et hameaux, lieux-dits, côte et relief, eau), chacun à son échelle. Un nom touché donne son nom français et le sens des racines reconnues (kêr : village ; penn : bout, pointe ; traezh : plage…). Une racine choisie allume tous les lieux qui la portent, à toutes les échelles. À la fermeture, le fond et ses noms reviennent.
+
+- **Données** : `marees/noms-bretons.json`, noms d'OpenStreetMap (attribut `name:br`, ODbL), relevés par `relais/noms_bretons.py` dans la tâche « Noms bretons » (le service Overpass refuse certains hébergeurs : le relevé tourne sur GitHub, le 1er du mois ou à la main). Rues, bâtiments publics traduits et lignes de transport écartés.
+- **Racines** : une cinquantaine, reconnues mot par mot, mutations comprises (`RACINES` dans `socle/breton.js`). Environ deux noms sur trois en portent une. Sens courant de la racine, pas étymologie du lieu : la référence est la base KerOfis de l'Office public de la langue bretonne, à demander.
+- **Limite linguistique** : le breton s'est parlé surtout à l'ouest de Plouha ; la baie de Saint-Brieuc est en pays gallo, où les noms bretons sont plus rares et souvent des formes bretonnes de noms français.
+
 ### Ordre des thèmes
 Les thèmes suivent l'ordre de préparation d'une sortie.
 - Tarentaise : Météo (prévisions, vent au sol, vent en altitude), Neige, Soleil, Avalanche, Itinéraire, Refuges, Forêt.
-- La baie : Mer, Vie de la baie, Champignons, Vélo, Météo.
-- Marées : Mer, Traversée, Préparer, Oiseaux, Phares, Météo.
+- La baie : Mer, Vie de la baie, Champignons, Vélo, Breton, Météo.
+- Marées : Mer, Traversée, Préparer, Oiseaux, Phares, Breton, Météo.
 
 Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours en créneaux de trois heures (de 6 h à 21 h : temps, température, pluie, rafales ; option `creneaux`, car en Bretagne un cumul du jour ne dit pas grand-chose) (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
 

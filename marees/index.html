@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/breton.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
@@ -637,6 +638,8 @@
   // Météo : le temps des trois jours au centre de la carte, puis le vent au sol et en altitude.
   // Les feux de la côte, la nuit : marees/phares.json, préparé par relais/phares.py (Shom).
   app.question(Socle.phares({ url: 'phares.json', vue: { center: [-2.72, 48.74], zoom: 9.3 }, eoliennes: 'du parc de la baie de Saint-Brieuc' }));
+  // La carte en breton : noms d'OpenStreetMap (marees/noms-bretons.json, relais/noms_bretons.py), racines expliquées.
+  app.question(Socle.breton({ url: '../marees/noms-bretons.json' }));
   famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
