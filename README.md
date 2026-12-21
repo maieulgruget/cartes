@@ -255,11 +255,19 @@ Comme le tracé, les refuges peuvent rester sur la carte quand on change de thè
 - **Ergonomie** : le panorama se fait glisser pour tourner le regard (flèches aux bords) et porte « Voie lactée » ; « ⤢ » l'agrandit : sur téléphone il prend la place de la carte, sur ordinateur il s'étale sur la carte. L'image est mise à jour sans refaire le bloc, pour que la copie du plein écran reste saisissable.
 - **Autre carte** : ajouter une zone (emprise, population) dans `relais/lueur.py`, puis `Socle.etoiles({ fuseau, lueur, lieux })`.
 
+### Phares (`socle/phares.js`, carte Marées)
+« Quels feux voit-on d'ici ? » La carte passe à la nuit ; phares, feux de port, balises et bouées lumineuses clignotent à leur vrai rythme et montrent leurs secteurs colorés jusqu'à leur portée nominale. On touche la mer ou la côte : la carte liste les feux visibles de là (portée, secteur, rotondité de la Terre, relief de l'IGN à 150 m environ) et les montre sur une bande d'horizon, à leur relèvement. Toucher un feu donne son rythme en clair (« 2 éclats blancs toutes les 10 s ») et son abréviation de carte marine.
+
+- **Données** : `python3 relais/phares.py marees` écrit `marees/phares.json` d'après la base « Balisage » du Shom (WFS, Licence Ouverte) : la couche des feux, secteur par secteur, et le nom du support qui les porte. De Bréhat au cap Fréhel : 108 feux et les 62 éoliennes du parc de la baie (feu d'obstacle rouge la nuit).
+- **Rythme** : la séquence du Shom à la seconde quand elle existe (une trentaine de feux, dont tous les phares) ; sinon une séquence type pour le rythme. Le moment du premier éclat est arbitraire.
+- **Limites** : portée nominale (bonne visibilité), œil à 2 m en mer ou 1,7 m au-dessus du sol, ni marée, ni arbres, ni bâtiments. Pas un document de navigation.
+- **Autre côte** : ajouter une emprise dans `relais/phares.py`, puis `Socle.phares({ url, vue, eoliennes })`.
+
 ### Ordre des thèmes
 Les thèmes suivent l'ordre de préparation d'une sortie.
 - Tarentaise : Météo (prévisions, vent au sol, vent en altitude), Neige, Soleil, Avalanche, Itinéraire, Refuges, Forêt.
 - La baie : Mer, Vie de la baie, Champignons, Vélo, Météo.
-- Marées : Mer, Traversée, Préparer, Oiseaux, Météo.
+- Marées : Mer, Traversée, Préparer, Oiseaux, Phares, Météo.
 
 Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des prévisions sur trois jours en créneaux de trois heures (de 6 h à 21 h : temps, température, pluie, rafales ; option `creneaux`, car en Bretagne un cumul du jour ne dit pas grand-chose) (`socle/previsions.js`, le thème « Quel temps ici ? » de la Tarentaise rendu commun ; l'altitude du 0 °C reste propre à la montagne).
 
