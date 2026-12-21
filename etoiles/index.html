@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Le ciel">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Le ciel de La Réunion — où voir les étoiles</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/soleil.js"></script>
+<script src="../socle/etoiles.js"></script>
+<script src="../socle/vue.js"></script>
+<script src="../reunion/etoiles-theme.js"></script>
+</head>
+<body>
+<script>
+(async function () {
+  const F = 'Indian/Reunion';
+  const app = await Socle.creer({
+    id: 'etoiles', racine: '../', titre: 'Le ciel de La Réunion', sousTitre: 'Où voir les étoiles',
+    chercher: 'Chercher un piton, un point de vue, une ville',
+    photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022', arbres: 'option', geologie: false, fondsExclus: ['etatmajor', 'cassini'],
+    centre: [55.535, -21.125], zoom: 9.6, pitch: 0, bearing: 0, pitch3d: 55,
+    recherche: { centre: [55.53, -21.13], rayonKm: 60 },
+    signets: [
+      { nom: 'Toute l\'île', centre: [55.535, -21.125], zoom: 9.6, pitch: 0, bearing: 0 },
+      { nom: 'La route du volcan', note: 'Nez de Bœuf, Plaine des Sables, Pas de Bellecombe', centre: [55.65, -21.215], zoom: 11.6, pitch: 0, bearing: 0 },
+      { nom: 'Le Maïdo', centre: [55.388, -21.07], zoom: 12.4, pitch: 0, bearing: 0 },
+      { nom: 'Les Makes', note: 'l\'observatoire et la Fenêtre', centre: [55.42, -21.193], zoom: 12.4, pitch: 0, bearing: 0 }
+    ],
+    sources: 'Lumière des villes : radiance nocturne de l\'instrument VIIRS (satellite NOAA-20), publiée par la NASA (GIBS), médiane d\'un an de nuits sans Lune. La clarté du ciel en est déduite par la loi de Walker : c\'est une estimation, sans calage sur des mesures au sol. Relief et horizon : IGN (RGE ALTI). Étoiles : catalogue Hipparcos et tracés de d3-celestial. Lune et planètes calculées dans la page, au demi-degré près. Nuages : prévisions Open-Meteo. Plan et photo : IGN. Carte personnelle, sans lien officiel avec l\'Observatoire des Makes ni avec le Parc national.'
+  });
+  const ciel = Socle.etoiles(window.ETOILES_REUNION);
+  app.question(ciel);
+  app.question(Socle.lumiere.anneau({ fuseau: F, theme: 'Soleil', libelle: 'Quand le soleil se couche-t-il ici ?' }));   // pour arriver avant la nuit : dernier rayon derrière le relief
+  app.question(Socle.vue({ cle: 'etoiles' }));
+  // La carte s'ouvre sur les étoiles, sauf si l'adresse demande un autre thème.
+  if (!new URLSearchParams(location.search).get('theme')) app.choisir(ciel);
+})();
+</script>
+</body>
+</html>

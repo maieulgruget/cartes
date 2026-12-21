@@ -29,6 +29,7 @@
 <script src="../socle/cetaces.js"></script>
 <script src="../socle/bus.js"></script>
 <script src="baleines-theme.js"></script>
+<script src="etoiles-theme.js"></script>
 </head>
 <body>
 <script>
@@ -54,7 +55,7 @@
       { nom: 'Piton de la Fournaise', note: 'depuis le Pas de Bellecombe', centre: [55.7050, -21.2360], zoom: 12.8, pitch: 62, bearing: 110 },
       { nom: 'Cap Méchant', note: 'la côte sauvage du sud', centre: [55.7109, -21.3760], zoom: 14, pitch: 55, bearing: 160 }
     ],
-    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer). Étoiles : catalogue Hipparcos et tracés de d3-celestial ; lumière des villes estimée d\'après le bâti (IGN) et la population (Insee), non mesurée.'
+    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer). Étoiles : catalogue Hipparcos et tracés de d3-celestial ; lumière des villes vue du satellite (VIIRS, NASA), clarté du ciel déduite et non mesurée.'
   });
   // Le fond en direct, sans thème ouvert : la lumière du moment à La Réunion. L'ombrage est éclairé depuis le vrai soleil,
   // les ombres portées par les remparts sont posées, plus légères que dans le thème « Ombres », et un voile monte à la nuit.
@@ -66,23 +67,8 @@
   famille('Lumière', Socle.lumiere.rasante({ fuseau: F, noteRasante: 'Dans les cirques, le soleil bas du matin n\'atteint que les hauts de rempart tournés vers l\'est.' }));
   famille('Lumière', Socle.lumiere.anneau({ fuseau: F }));
   famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
-  // Le ciel de nuit : noirceur estimée (reunion/lueur.json, préparé par relais/lueur.py), panorama au-dessus du vrai relief.
-  // Positions des lieux : points de vue et parkings de la BD TOPO (IGN). Tous se rejoignent par la route.
-  app.question(Socle.etoiles({ fuseau: F, lueur: 'lueur.json',
-    lieux: [
-      { nom: 'Maïdo', ll: [55.38795, -21.07101], note: 'Belvédère au-dessus de Mafate, au bout de la route du Maïdo.' },
-      { nom: 'Pas de Bellecombe', ll: [55.6853, -21.22545], note: 'Face au volcan ; l\'accès peut être fermé en cas d\'éruption.' },
-      { nom: 'Plaine des Sables', ll: [55.64978, -21.23116], note: 'Depuis la table d\'orientation du Pas des Sables, sur la route du volcan.' },
-      { nom: 'Nez de Bœuf', ll: [55.62305, -21.20429], note: 'Belvédère sur la rivière des Remparts, route du volcan.' },
-      { nom: 'Fenêtre des Makes', ll: [55.43296, -21.18515], note: 'Point de vue sur Cilaos, au bout de la route forestière.' },
-      { nom: 'Observatoire des Makes', ll: [55.40957, -21.19911], note: 'L\'observatoire astronomique de l\'île propose des soirées publiques, sur réservation.' },
-      { nom: 'Bélouve', ll: [55.53595, -21.06041], note: 'Point de vue sur Salazie, à côté du gîte.' },
-      { nom: 'Bois Court', ll: [55.53684, -21.19048], note: 'Belvédère au-dessus de Grand Bassin.' },
-      { nom: 'Cap Méchant', ll: [55.71164, -21.3749], note: 'Au bord de la mer, face au sud.' },
-      { nom: 'Puits Arabe', ll: [55.80327, -21.34036], note: 'Au bord de la mer, sur la côte la moins habitée.' }
-    ],
-    note: 'Sous cette latitude, la Croix du Sud et les Nuages de Magellan se voient vers le sud, Orion passe presque au-dessus de la tête.',
-    saison: (mois) => mois === 4 ? 'En avril, les jeunes pétrels de Barau s\'envolent et la lumière les fait tomber : garde ta lampe basse, et appelle la SEOR (02 62 20 46 65) si tu en trouves un au sol.' : '' }));
+  // Le ciel de nuit : réglages dans etoiles-theme.js, partagés avec la carte du ciel (etoiles/).
+  app.question(Socle.etoiles(window.ETOILES_REUNION));
   famille('Drone', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Caméra' }));
   famille('Drone', Socle.drone.vol({ fuseau: F, zones: { url: 'survol-parc.json',   // réglementation du survol des drones en cœur de Parc national, en vigueur au 1er janvier 2023
     aide: 'Zones du Parc national : réglementation du survol des drones en cœur de Parc, en vigueur au 1er janvier 2023 (Parc national de La Réunion, plateforme carto-tec-tec). En rouge, survol interdit à tout aéronef sans équipage sauf autorisation dérogatoire ; en tirets bleus, cœur de Parc où le survol est permis, sauf pendant les manifestations publiques. Les zones d\'aéroport et la réserve marine n\'y figurent pas : à vérifier sur Géoportail (carte des restrictions UAS).' } }));
