@@ -118,9 +118,12 @@
     }
 
     // Hauteur de l'horizon (degrés) dans les 360 directions, vue d'un point : relief proche puis lointain, courbure de la Terre comprise.
-    async function horizon(app, ll) {
+    async function horizon(app, ll, belvedere) {
       const pres = app.grille([ll.lng - 0.03, ll.lat - 0.028, ll.lng + 0.03, ll.lat + 0.028], 300), loin = app.grille([ll.lng - 0.36, ll.lat - 0.25, ll.lng + 0.36, ll.lat + 0.25], 560).catch(() => null);
-      const g1 = await pres, g2 = await loin, k = app.indice(g1, ll.lng, ll.lat), z0 = Math.max(0, g1.z[k] || 0), oeil = z0 + 1.7, hor = new Float32Array(360).fill(-0.5), mer = new Uint8Array(360).fill(1);
+      const g1 = await pres, g2 = await loin, k = app.indice(g1, ll.lng, ll.lat);
+      // Un belvédère est au bord du vide : à 20 m de maille, il tombe parfois dans la falaise. On y prend le plus haut des alentours immédiats.
+      let z0 = Math.max(0, g1.z[k] || 0); if (belvedere) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) z0 = Math.max(z0, g1.z[k + j * g1.w + i] || 0);
+      const oeil = z0 + 1.7, hor = new Float32Array(360).fill(-0.5), mer = new Uint8Array(360).fill(1);
       for (const [g, dep] of [[g1, 2], [g2, 0]]) { if (!g) continue; const kk = app.indice(g, ll.lng, ll.lat), i0 = kk % g.w, j0 = (kk - i0) / g.w, d0 = g === g2 ? 2800 / g.pas : dep;
         for (let a = 0; a < 360; a++) { const dx = sin(a), dy = -cos(a); for (let t = d0; ; t += Math.max(0.7, t * 0.006)) { const x = i0 + dx * t, y = j0 + dy * t; if (x < 0 || y < 0 || x > g.w - 1.01 || y > g.h - 1.01) break; const i = x | 0, j = y | 0, fx = x - i, fy = y - j, n = j * g.w + i, zz = (g.z[n] * (1 - fx) + g.z[n + 1] * fx) * (1 - fy) + (g.z[n + g.w] * (1 - fx) + g.z[n + g.w + 1] * fx) * fy; if (!(zz > 1)) continue; const d = t * g.pas, h = Math.atan2(zz - oeil - d * d * 0.87 / 12742000, d) / RAD; if (h > hor[a]) { hor[a] = h; mer[a] = 0; } } } }
       let som = 0; for (const v of hor) som += Math.max(0, sin(v));
@@ -243,7 +246,7 @@
     let tourH = 0;
     async function aller(app, ll, nom) {
       const moi = ++tourH; e.point = { lng: ll.lng, lat: ll.lat }; e.nom = nom || null; e.hor = null; marquer(app); boutons(app); profil(app);
-      app.occupe(true, 'Lecture des crêtes alentour…'); let h = null; try { h = await horizon(app, e.point); } catch (x) { console.error(x); } app.occupe(false);
+      app.occupe(true, 'Lecture des crêtes alentour…'); let h = null; try { h = await horizon(app, e.point, !!nom); } catch (x) { console.error(x); } app.occupe(false);
       if (moi !== tourH || app.active !== q) return; e.hor = h; tracer(app);
     }
     function boutons(app) {
@@ -313,7 +316,7 @@
       },
       fermer(app) { tour++; tourP++; tourH++; app.occupe(false); app.retirer('etoiles-noms', 'etoiles-lieux', 'etoiles-regard', 'etoiles-ciel'); }
     };
-    q._essai = { e, lueur: (a, b) => lueur(a, b), lune, planetes, versCiel, sideral, jours };
+    q._essai = { e, horizon, lueur: (a, b) => lueur(a, b), lune, planetes, versCiel, sideral, jours };
     return q;
   }
   S.etoiles = etoiles;
