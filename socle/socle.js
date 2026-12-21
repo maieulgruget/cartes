@@ -276,7 +276,10 @@
       return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
     } catch (e) { return brut; }   // le Plan v2 ne répond pas : le blanc reste
   }
-  async function tuilePlan(z, x, y) { return comblerPlan(await tuilePlanHD(z, x, y), z, x, y); }
+  /* Depuis le 21/12/2026, le manque du Plan HD à terre reste blanc sur toutes les cartes : le Plan v2 qui le comblait
+     porte ses propres noms, qui doublaient ceux du socle (« Plédran Plédran »). Remettre COMBLER à true pour le rétablir. */
+  const COMBLER = false;
+  async function tuilePlan(z, x, y) { const brut = await tuilePlanHD(z, x, y); return COMBLER ? comblerPlan(brut, z, x, y) : brut; }
   async function tuilePlanHD(z, x, y) {
     const c = document.createElement('canvas'); c.width = c.height = 256;
     const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);

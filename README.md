@@ -28,7 +28,7 @@ sur ADMIN EXPRESS de l'IGN, pour que la carte voisine touche le Plan IGN sans bl
 choisi.
 
 `socle/` porte ce qui est commun : Plan IGN HD (fond d'ouverture ; son blanc du large est repeint en mer, son blanc de
-terre, là où l'IGN ne l'a pas encore produit, est comblé par le Plan IGN v2), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
+terre, là où l'IGN ne l'a pas encore produit, reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
 panneau de thème ouvert ou réduit, carte libre par appui long, boussole, liste de fonds (cartes anciennes comprises) ;
 relief LiDAR HD lu à la volée (à l'échelle réelle, accentué sur demande), arbres en volume sur la photo aérienne (en 3D rapprochée, le relief
 prend le modèle de surface adouci ; le bouton « Couvert » les retire), arbres dressés un par un, d'office et en discret sur le Plan HD en 3D rapprochée, sauf à La Réunion où ils se demandent (bouton « Arbres » pour les retirer, ou les ajouter sur les autres fonds), bâtiments en volume, thèmes regroupés en
@@ -146,7 +146,7 @@ d'itinéraire piéton de l'IGN (BD TOPO). Thème « Préparer » sur les cartes 
 
 Plan IGN HD, trous en mer (`tuilePlan` du socle) : une plage blanche cernée de bleu aux trois quarts est repeinte en
 mer ; une grande plage indécise près du niveau de la mer est tranchée par une petite grille d'altitudes de l'IGN (sans
-valeur en mer). Le blanc d'un manque du plan à terre (vers Loudéac et Pontivy) est rempli par le Plan IGN v2 de la même tuile ; une tuile tout entière à l'étranger n'est pas comblée. Hors de France (carte « Mes balades ») : de loin, les pays voisins en gris très clair ; vers le 1/50 000 (zoom 13), la carte topographique de chaque pays, demandée seulement pour les tuiles qu'il touche vraiment. Relief : les altitudes aberrantes du bord de mer
+valeur en mer). Le blanc d'un manque du plan à terre (vers Loudéac et Pontivy) reste blanc depuis le 21/12/2026 (`COMBLER = false` dans `socle/socle.js`) : le Plan IGN v2 qui le remplissait doublait les noms du socle. Hors de France (carte « Mes balades ») : de loin, les pays voisins en gris très clair ; vers le 1/50 000 (zoom 13), la carte topographique de chaque pays, demandée seulement pour les tuiles qu'il touche vraiment. Relief : les altitudes aberrantes du bord de mer
 (sous -12 m) sont écartées, elles creusaient des puits noirs en vue 3D.
 
 Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions de travail, à vérifier sur le terrain.
