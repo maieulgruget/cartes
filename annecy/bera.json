@@ -1,56 +1,17 @@
 {
- "maj": "2026-12-20T19:33+00:00",
+ "maj": "2026-12-21T14:59+00:00",
  "massifs": {
   "2": {
    "nom": "Aravis",
-   "redige": "2026-12-20T16:00:00",
-   "valable": "2026-12-21T18:00:00",
+   "redige": "2026-12-21T16:00:00",
+   "valable": "2026-12-22T18:00:00",
    "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
+   "loc1": "<1700",
+   "altitude": 1700,
    "risque2": 3,
-   "loc2": ">1800",
+   "loc2": ">1700",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
-   "pentes": [
-    "N",
-    "NE",
-    "E",
-    "NO"
-   ],
-   "enneigement": {
-    "limiteNord": 1000,
-    "limiteSud": 1000,
-    "niveaux": [
-     {
-      "alti": 1000,
-      "n": 2,
-      "s": 2
-     },
-     {
-      "alti": 1500,
-      "n": 70,
-      "s": 50
-     },
-     {
-      "alti": 2000,
-      "n": 120,
-      "s": 100
-     }
-    ]
-   }
-  },
-  "4": {
-   "nom": "Bauges",
-   "redige": "2026-12-20T16:00:00",
-   "valable": "2026-12-21T18:00:00",
-   "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
-   "risque2": 3,
-   "loc2": ">1800",
-   "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 1700m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
@@ -59,23 +20,63 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1200,
-    "limiteSud": 1200,
+    "limiteNord": 900,
+    "limiteSud": 900,
     "niveaux": [
      {
       "alti": 1000,
-      "n": 0,
-      "s": 0
+      "n": 10,
+      "s": 10
      },
      {
       "alti": 1500,
-      "n": 50,
-      "s": 40
+      "n": 80,
+      "s": 60
      },
      {
       "alti": 2000,
-      "n": 90,
-      "s": 80
+      "n": 130,
+      "s": 110
+     }
+    ]
+   }
+  },
+  "4": {
+   "nom": "Bauges",
+   "redige": "2026-12-21T16:00:00",
+   "valable": "2026-12-22T18:00:00",
+   "risque1": 2,
+   "loc1": "<1700",
+   "altitude": 1700,
+   "risque2": 3,
+   "loc2": ">1700",
+   "risquemaxi": 3,
+   "commentaire": "Au-dessus de 1700m indice de risque marqué, plus bas indice limité.",
+   "pentes": [
+    "N",
+    "NE",
+    "E",
+    "SE",
+    "NO"
+   ],
+   "enneigement": {
+    "limiteNord": 900,
+    "limiteSud": 900,
+    "niveaux": [
+     {
+      "alti": 1000,
+      "n": 10,
+      "s": 10
+     },
+     {
+      "alti": 1500,
+      "n": 65,
+      "s": 55
+     },
+     {
+      "alti": 2000,
+      "n": 110,
+      "s": 100
      }
     ]
    }
