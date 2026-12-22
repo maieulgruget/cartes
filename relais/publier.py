@@ -10,7 +10,7 @@ cartes ouvertes relisent pour proposer de recharger (socle.js, « Mise à jour �
 import glob, hashlib, json, re
 
 PAGES = ['index.html'] + sorted(glob.glob('*/index.html'))
-CODE = PAGES + sorted(glob.glob('socle/*.js') + glob.glob('socle/*.css') + glob.glob('*/*.js'))
+CODE = PAGES + sorted(glob.glob('socle/*.js') + glob.glob('socle/*.css') + glob.glob('*/*.js') + glob.glob('*/*.css'))
 # <script src="…"> et <link … href="…"> du site, avec ou sans ancienne marque ; jamais une adresse extérieure.
 LIEN = re.compile(r'((?:src|href)=")((?!https?:|//|data:)[^"?]+\.(?:js|css))(?:\?[^"]*)?(")')
 
