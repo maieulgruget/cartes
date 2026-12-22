@@ -156,6 +156,8 @@
     }
   });
   map.touchZoomRotate.enableRotation();
+  // Après un déplacement animé, MapLibre 5.24 garde figée l'altitude du centre, nulle si le relief n'était pas arrivé (bouton 3D) : on la libère.
+  map.on('moveend', () => { if (map._elevationFreeze && !map.isMoving()) { map._elevationFreeze = false; map.triggerRepaint(); } });
 
   // ---------- noms de lieux et fronts laissés derrière ----------
   const poses = [];

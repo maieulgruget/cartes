@@ -18,6 +18,7 @@ button { background: var(--panel); border: 1px solid var(--line); border-radius:
 button[aria-pressed="true"] { background: var(--gold); color: #10192a; border-color: var(--gold); font-weight: 600; }
 select, input[type="text"], input[type="date"] { background: #16233a; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 16px; max-width: 100%; }
 input[type="range"] { width: 100%; accent-color: var(--gold); height: 30px; }
+input:placeholder-shown { text-overflow: ellipsis; }
 
 .cartes { position: fixed; left: var(--g); top: var(--h); z-index: 3; width: 36px; height: 46px; padding: 0 0 3px; border-radius: 12px;
   font-size: 24px; line-height: 1; color: var(--muted); }
@@ -498,6 +499,8 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 /* « Calque » : bord droit, à mi-hauteur, juste au-dessus de la pastille du tracé (elle est à 42 %) : dessous, le profil
    du tracé ou les commandes d'un thème chargé le recouvriraient. */
 .pilote > .p-oeil { position: absolute; right: var(--d); box-shadow: var(--ombre); top: calc(42% - 44px); display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; }
+/* Vol du drone, téléphone debout : la barre de hauteur se pose à droite du point, donc à mi-écran. Le bouton descend au-dessus des actions. */
+body.pilotage:not(.bureau):not(.couche) .pilote:not(.plein) > .p-oeil { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); }
 .p-oeil svg { color: var(--gold); } .p-oeil .barre { display: none; }
 .p-oeil[aria-pressed="false"] .barre { display: inline; }
 .plein .p-legende { align-self: stretch; max-width: none; padding: 0 0 2px 4px; gap: 5px 4px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); }
@@ -650,6 +653,8 @@ body.couche .plein .p-rang > * { flex: none; }
 body.couche .plein .p-rang::before, body.couche .plein .p-rang::after { content: ''; margin: auto; }
 body.couche .plein .p-etat { -webkit-line-clamp: 1; }
 body.couche .enseigne b { font-size: 28px; }
+/* Le message d'attente se tient au milieu de la carte restée libre, à droite de la colonne. */
+body.couche:not(.libre) .attente, body.couche.pleintheme .attente { left: calc((100vw + var(--col) + var(--g)) / 2); }
 body.couche .pilote > .p-oeil { top: auto; bottom: var(--b); }
 body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pilote.plein:has(.p-bloc .ciel) .p-legende { display: none; }
 

@@ -681,6 +681,10 @@
     const dessinGris = style.layers.filter(l => l.type !== 'symbol' && l.type !== 'background' && !(l.layout && l.layout.visibility === 'none')).map(l => l.id);
     if (fondInitial !== 'gris') for (const l of style.layers) if (dessinGris.includes(l.id)) l.layout = Object.assign({}, l.layout, { visibility: 'none' });
     let grisAllume = fondInitial === 'gris';
+    /* Contour des noms : le style de l'IGN va jusqu'à 5 px, à moitié transparent, pour un fond gris clair. C'est plus que ce
+       que ces polices portent : autour de chaque lettre apparaît une boîte, et un ruban gris le long des lignes de bateau.
+       Sur la photo ou le relief, un contour blanc fin et opaque se lit mieux. Les numéros de route gardent le leur (un cartouche). */
+    for (const l of style.layers) { const p = l.paint; if (l.type !== 'symbol' || !p || !(p['text-halo-width'] >= 1.5) || /numéro de route/.test(l.id)) continue; l.paint = { ...p, 'text-halo-width': Math.min(p['text-halo-width'], 1.7), 'text-halo-color': '#ffffff', 'text-halo-blur': 0.3 }; if (/liaison maritime/.test(l.id)) l.paint['text-color'] = '#5b6b78'; }
     // Les étiquettes passent toutes au-dessus : les analyses se glissent entre les surfaces et les noms.
     style.layers = [...style.layers.filter(l => l.type !== 'symbol'), ...style.layers.filter(l => l.type === 'symbol')];
     const premierTexte = style.layers.findIndex(l => l.type === 'symbol');
@@ -766,6 +770,11 @@
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');
     map.touchZoomRotate.enableRotation(); map.touchPitch.enable();
+    /* MapLibre 5.24 tient le centre de la vue au niveau du sol, sauf après un déplacement animé sur le relief : l'altitude
+       lue en chemin reste alors figée jusqu'au prochain glissement du doigt. Si le relief du lieu n'était pas encore arrivé,
+       elle vaut zéro, et la caméra passe sous la montagne (carte noire, au décollage du drone par exemple). On la libère à
+       chaque arrêt. Réglage interne à la bibliothèque : à relire en changeant de version. */
+    map.on('moveend', () => { if (map._elevationFreeze && !map.isMoving()) { map._elevationFreeze = false; map.triggerRepaint(); } });
     await new Promise(res => map.once('load', res));
     const exag0 = cfg.exageration || 1;
     const surPhoto = () => fond === 'ortho' || fond === 'recent';

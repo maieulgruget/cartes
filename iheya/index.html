@@ -121,6 +121,8 @@
     center: [127.966, 27.042], zoom: 12.1, bearing: 41, pitch: 62, maxPitch: 75,
     attributionControl: { compact: true }
   });
+  // Après un déplacement animé, MapLibre 5.24 garde figée l'altitude du centre, nulle si le relief n'était pas arrivé : on la libère.
+  map.on('moveend', () => { if (map._elevationFreeze && !map.isMoving()) { map._elevationFreeze = false; map.triggerRepaint(); } });
 
   // ---------- fonds ----------
   const NOMS = ['noms-routes', 'noms-eau', 'noms-lieux-poi', 'noms-sommets', 'noms-places'];
