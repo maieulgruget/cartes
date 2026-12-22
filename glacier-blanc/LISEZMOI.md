@@ -12,6 +12,11 @@ les cartes anciennes et la photo de fond, lues sur la Géoplateforme de l'IGN (s
 - `relief/` : tuiles d'altitude (LiDAR HD et RGE ALTI de l'IGN).
 - `../relais/glacier_blanc.py` refait `donnees/`, et `relief/` avec `--relief`.
 
+La glace est peinte dans la page (`peinture`, dans `carte.js`), dans l'esprit de la neige de la carte de la Tarentaise : blanche au
+soleil, bleutée à l'ombre d'après le relief lissé, bord fondu, bombé et ombre portée tirés du contour de l'année ; le Noir est en
+pierres et retrouve la neige vers 2 900 m. C'est un habillage : il ne dit rien de l'épaisseur. Sur « À l'époque », la peinture
+s'efface et laisse voir la vraie glace de la photo, avec le contour seul.
+
 Adresse d'une vue : `?an=1952` ouvre sur une année, `&fond=epoque` sur la photo ou la carte de l'époque.
 
 ## Sources
