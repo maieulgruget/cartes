@@ -1,4 +1,4 @@
-"""Glacier Blanc : refait glacier-blanc/donnees/ (front, contours, langue animée) et, avec « --relief », glacier-blanc/relief/.
+"""Glacier Blanc et Glacier Noir : refait glacier-blanc/donnees/ (fronts, contours, langues animées) et, avec « --relief », glacier-blanc/relief/.
    Demande numpy, scipy, shapely ; Pillow pour le relief. Les sources et les limites sont dans glacier-blanc/LISEZMOI.md."""
 import csv,json,math,os,sys,urllib.request,concurrent.futures as cf
 import numpy as np
@@ -33,65 +33,105 @@ AXE=[(219,337),(330,335),(430,360),(520,405),(590,470),(630,545),(642,620),(644,
 HAUT=[(1390,465),(1330,473),(1270,488),(1200,505),(1140,525),(1095,555),(1040,585),(960,608),(920,630),(890,650),(840,675),(790,690),(740,705),(722,745),(715,785),(690,762),(650,715),(600,705),(560,690),(545,725),(540,775),(560,815),(600,830),(650,835),(640,862),(600,870),(535,860),(522,900),(510,940),(520,990),(522,1040),(505,1090),(460,1135),(420,1170),(415,1215),(450,1250),(500,1265),(545,1285),(600,1275),(650,1240),(690,1195),(735,1145),(762,1105),(740,1062),(722,1030),(760,1015),(815,1008),(832,1055),(860,1050),(880,1010),(910,980),(950,950),(965,930),(990,945),(1050,950),(1095,925),(1085,905),(1040,890),(1035,870),(1080,830),(1110,800),(1150,790),(1200,775),(1210,755),(1260,725),(1320,705),(1360,690),(1392,662)]
 from shapely.geometry import Polygon,LineString,Point
 from scipy.interpolate import splprep,splev
+
+# ---------- Glacier Noir : pixels des images IGN au zoom 16, origine 6.366 E, 44.9235 N ----------
+# E = rive gauche (nord, sous la grande moraine), W = rive droite (sud, au pied des rochers).
+NOIR={}
+NOIR[1815]=dict(E=[(1010,250),(1100,205),(1200,160),(1300,118),(1400,80),(1500,45),(1600,28),(1700,25),(1800,28),(1900,40),(2000,60),(2080,90),(2160,140),(2230,210),(2290,290),(2315,367)],
+ W=[(1040,500),(1100,480),(1170,440),(1250,390),(1320,345),(1400,300),(1460,265),(1530,232),(1640,228),(1700,245),(1760,300),(1800,335),(1880,325),(1960,322),(2010,345),(2060,365),(2130,385),(2200,410),(2260,420),(2300,400),(2315,367)])
+NOIR[1855]=dict(E=[(1010,250),(1100,205),(1200,160),(1300,118),(1400,80),(1500,45),(1600,28),(1700,25),(1800,28),(1900,40),(2000,60),(2060,95),(2110,150),(2141,230)],
+ W=[(1040,498),(1100,478),(1170,438),(1250,389),(1320,344),(1400,299),(1460,264),(1530,232),(1640,228),(1700,245),(1760,300),(1800,333),(1880,323),(1960,318),(2030,328),(2090,318),(2130,280),(2141,230)])
+NOIR[1880]=dict(E=[(1010,250),(1100,206),(1200,162),(1300,120),(1400,83),(1500,50),(1600,34),(1700,30),(1800,34),(1900,47),(1980,72),(2040,110),(2076,157)],
+ W=[(1040,496),(1100,476),(1170,436),(1250,388),(1320,343),(1400,298),(1460,263),(1530,232),(1640,228),(1720,250),(1800,290),(1880,285),(1960,262),(2030,215),(2076,157)])
+NOIR[1930]=dict(E=[(1010,258),(1130,208),(1250,150),(1350,110),(1450,82),(1550,72),(1640,85),(1662,110),(1668,140)],
+ W=[(1040,497),(1110,472),(1200,425),(1290,372),(1370,320),(1450,280),(1510,248),(1600,218),(1652,190),(1668,140)])
+NOIR[1952]=dict(E=[(1010,262),(1100,220),(1200,175),(1300,130),(1400,100),(1500,82),(1580,88),(1625,110),(1636,139)],
+ W=[(1040,497),(1110,470),(1180,420),(1250,375),(1320,345),(1400,322),(1450,290),(1490,262),(1540,235),(1590,210),(1625,175),(1636,139)])
+NOIR[1981]=dict(E=[(1010,275),(1100,235),(1200,195),(1300,160),(1350,165),(1400,162),(1450,158),(1500,165),(1535,185)],
+ W=[(1040,495),(1110,470),(1200,400),(1300,350),(1390,312),(1440,280),(1480,255),(1520,225),(1535,185)])
+NOIR[2003]=dict(E=[(1010,285),(1100,248),(1200,215),(1300,195),(1380,182),(1440,185),(1480,200),(1490,222)],
+ W=[(1040,495),(1120,468),(1200,415),(1290,360),(1380,315),(1440,275),(1475,250),(1490,222)])
+NOIR[2009]=dict(E=[(1010,290),(1100,255),(1150,245),(1200,235),(1260,218),(1300,205),(1370,200),(1415,212),(1432,238)],
+ W=[(1040,495),(1110,467),(1190,405),(1240,375),(1300,350),(1390,305),(1420,275),(1432,238)])
+NOIR[2015]=dict(E=[(1010,292),(1100,258),(1200,238),(1280,215),(1330,205),(1375,225),(1390,262)],
+ W=[(1040,495),(1130,440),(1230,395),(1300,350),(1365,315),(1388,295),(1390,262)])
+NOIR[2018]=dict(E=[(1010,295),(1100,262),(1200,240),(1280,222),(1320,235),(1345,268)],
+ W=[(1040,495),(1130,440),(1230,392),(1300,345),(1335,310),(1345,268)])
+NOIR[2022]=dict(E=[(1010,300),(1100,262),(1180,240),(1230,228),(1290,218),(1300,250),(1292,290),(1298,325)],
+ W=[(1040,495),(1130,445),(1220,405),(1288,398),(1296,360),(1298,325)])
+NOIR[2025]=dict(E=[(1010,300),(1100,265),(1180,245),(1240,232),(1278,245),(1284,290),(1283,338)],
+ W=[(1040,495),(1130,450),(1200,415),(1255,385),(1278,365),(1283,338)])
+AXE_NOIR=[(1025,375),(1100,360),(1180,342),(1250,325),(1300,300),(1345,275),(1390,258),(1432,238),(1490,215),(1535,188),(1590,160),(1636,142),(1700,135),(1800,145),(1900,150),(2000,155),(2076,165),(2141,205),(2200,245),(2260,300),(2315,367),(2345,410)]
+# haut du Glacier Noir et son bras sud (photo de l'été 2022, zoom 15, origine 6.345 E, 44.9255 N) ; limite floue sous les pierres
+HAUT_NOIR=[(994,190),(950,222),(900,243),(850,257),(800,262),(750,255),(700,240),(650,232),(590,232),(520,255),(480,270),(445,295),(470,330),(490,370),(540,385),(600,380),(700,388),(770,395),(800,405),(868,405),(860,440),(850,500),(835,560),(815,620),(800,680),(760,705),(700,735),(640,770),(570,810),(520,830),(480,865),(455,900),(420,930),(400,960),(385,1000),(375,1030),(390,1080),(440,1085),(485,1090),(510,1135),(560,1110),(630,1090),(632,1040),(625,1000),(650,985),(680,940),(730,900),(780,875),(800,850),(860,830),(900,790),(940,765),(935,730),(940,690),(960,640),(985,600),(1000,560),(1000,500),(1000,450),(1000,400),(1000,350),(1009,314)]
+
 def gp(lon,lat,z): n=256*2**z; return ((lon+180)/360*n,(1-math.asinh(math.tan(math.radians(lat)))/math.pi)/2*n)
 def ll(X,Y,z): n=256*2**z; return (X/n*360-180, math.degrees(math.atan(math.sinh(math.pi*(1-2*Y/n)))))
-O16=gp(6.390,44.950,16); O15=gp(6.335,44.962,15)
-M=40075016.686*math.cos(math.radians(44.935))/(256*2**16)   # m par pixel
-haut=[((x+O15[0])*2-O16[0],(y+O15[1])*2-O16[1]) for x,y in HAUT]
-tck,u=splprep(np.array(AXE,float).T,s=60,k=3); f=np.array(splev(np.linspace(0,1,8000),tck)).T
-cum=np.r_[0,np.cumsum(np.hypot(*np.diff(f,axis=0).T))]*M
-PAS=8; S=np.arange(0,cum[-1],PAS); C=np.c_[np.interp(S,cum,f[:,0]),np.interp(S,cum,f[:,1])]
-t=np.gradient(C,axis=0); t/=np.hypot(*t.T)[:,None]; N=np.c_[t[:,1],-t[:,0]]  # vers la rive E (gauche en descendant)
-axe=LineString(C)
-polys={a:Polygon(d['E']+d['W'][::-1][1:]).buffer(0) for a,d in T.items()}
-front={a:axe.project(Point(d['E'][-1]))*M for a,d in T.items()}
+from shapely.geometry import Polygon,LineString,Point
+from scipy.interpolate import splprep,splev
+PAS=8
+class Glacier:
+    """Axe lissé, largeurs de glace de part et d'autre, contours fermés. o16, o15 : origines des tracés (langue, haut)."""
+    def __init__(g,T,axe,haut,o16,o15,arrondi):
+        g.T=T; g.o=gp(*o16,16); o=gp(*o15,15); g.M=40075016.686*math.cos(math.radians(44.935))/(256*2**16)
+        g.haut=[((x+o[0])*2-g.o[0],(y+o[1])*2-g.o[1]) for x,y in haut]
+        tck,u=splprep(np.array(axe,float).T,s=arrondi,k=3); f=np.array(splev(np.linspace(0,1,8000),tck)).T
+        cum=np.r_[0,np.cumsum(np.hypot(*np.diff(f,axis=0).T))]*g.M; S=np.arange(0,cum[-1],PAS)
+        g.C=np.c_[np.interp(S,cum,f[:,0]),np.interp(S,cum,f[:,1])]; t=np.gradient(g.C,axis=0); t/=np.hypot(*t.T)[:,None]; g.N=np.c_[t[:,1],-t[:,0]]
+        l=LineString(g.C); g.polys={a:Polygon(d['E']+d['W'][::-1][1:]).buffer(0) for a,d in T.items()}
+        g.front={a:l.project(Point(d['E'][-1]))*g.M for a,d in T.items()}
+    def LL(g,p): lo,la=ll(p[0]+g.o[0],p[1]+g.o[1],16); return [round(float(lo),6),round(float(la),6)]
+    def largeurs(g,a):
+        out=[]; n=int(g.front[a]/PAS)+1
+        for sens in (1,-1):
+            v=[]
+            for c,nn in list(zip(g.C,g.N))[:n]:
+                p=Point(c); P=g.polys[a]
+                if not P.contains(p): v.append(np.nan); continue
+                L=LineString([c,c+sens*nn*700]).intersection(P); L=min(getattr(L,'geoms',[L]),key=lambda h:h.distance(p)); v.append(max(np.hypot(*(np.array(q)-c)) for q in L.coords))
+            v=np.array(v,float); i=np.arange(n); ok=~np.isnan(v); v=np.interp(i,i[ok],v[ok])
+            k=np.array([1,2,3,2,1.]); k/=k.sum(); v=np.convolve(np.pad(v,2,mode='edge'),k,'valid')
+            v*=np.sqrt(np.clip((g.front[a]-i*PAS)/30,0,1)); out.append(v)   # le front se referme sur ses 30 derniers mètres
+        return out
+    def json(g,ref,cale={}):
+        K={}
+        for a in sorted(g.T):
+            e,w=g.largeurs(a); K[a]=dict(s=round(cale.get(a,g.front[a]),1),e=[round(float(x)*g.M,1) for x in e],w=[round(float(x)*g.M,1) for x in w])
+        return dict(pas=PAS,ref=round(ref,1),axe=[g.LL(c) for c in g.C],normale=[[round(float(x),4),round(float(-y),4)] for x,y in g.N],contours=K,haut=[g.LL(p) for p in g.haut])
+    def controle(g):
+        for a in sorted(g.T):
+            e,w=g.largeurs(a); n=len(e); P=Polygon(np.r_[g.C[:n]+g.N[:n]*e[:,None],(g.C[:n]-g.N[:n]*w[:,None])[::-1]]).buffer(0); Q=g.polys[a]
+            print('  ',a,'s=%.0f m, langue %.0f ha, forme animée à %.1f %% du contour'%(g.front[a],Q.area*g.M**2/1e4,100*P.symmetric_difference(Q).area/Q.area))
 
-# ---------- données de la carte ----------
+BLANC=Glacier(T,AXE,HAUT,(6.390,44.950),(6.335,44.962),60); LENOIR=Glacier(NOIR,AXE_NOIR,HAUT_NOIR,(6.366,44.9235),(6.345,44.9255),150)
 D=ICI+'/donnees'; os.makedirs(D,exist_ok=True)
-serie=[(1815,1670),(1853,1240),(1876,1122),(1880,1040),(1889,701),(1890,746),(1891,765),(1892,785),(1893,805),(1894,825),(1897,837),(1901,797),(1904,730),(1908,690),(1921,680),(1923,660),(1924,645),(1925,655),(1926,625),(1927,605),(1928,625),(1929,620),(1930,585),(1932,560),(1933,510),(1935,510),(1938,515),(1945,490),(1947,445),(1949,325),(1950,334),(1951,334),(1952,325),(1953,302),(1954,294),(1955,274),(1956,250),(1958,226),(1959,202),(1960,186),(1961,172),(1962,154),(1963,134),(1965,96),(1966,90),(1971,72),(1972,72),(1975,83),(1978,70),(1980,90),(1981,100),(1982,100),(1984,112),(1985,110),(1986,116),(1987,110)]
-ref=front[1952]-325
-lu={a:round(front[a]-ref) for a in (2003,2009,2013,2015,2018,2022,2025)}
+
+# Glacier Blanc : Letréguilly et Reynaud 1989, tableau I (distance au profil bas), calé sur la photo de 1952
+SERIE=[(1815,1670),(1853,1240),(1876,1122),(1880,1040),(1889,701),(1890,746),(1891,765),(1892,785),(1893,805),(1894,825),(1897,837),(1901,797),(1904,730),(1908,690),(1921,680),(1923,660),(1924,645),(1925,655),(1926,625),(1927,605),(1928,625),(1929,620),(1930,585),(1932,560),(1933,510),(1935,510),(1938,515),(1945,490),(1947,445),(1949,325),(1950,334),(1951,334),(1952,325),(1953,302),(1954,294),(1955,274),(1956,250),(1958,226),(1959,202),(1960,186),(1961,172),(1962,154),(1963,134),(1965,96),(1966,90),(1971,72),(1972,72),(1975,83),(1978,70),(1980,90),(1981,100),(1982,100),(1984,112),(1985,110),(1986,116),(1987,110)]
+ref=BLANC.front[1952]-325
 with open(f'{D}/front.csv','w',newline='') as f:
     w=csv.writer(f,delimiter=';'); w.writerow(['annee','position_m','recul_depuis_1815_m','source'])
-    for a,v in serie: w.writerow([a,v,1670-v,'Letreguilly et Reynaud 1989'])
-    for a,v in lu.items(): w.writerow([a,v,1670-v,'lu sur photo IGN'])
-# largeurs de part et d'autre de l'axe
-def larg(poly,sens):
-    out=[]
-    for c,n in zip(C,N):
-        p=Point(c)
-        if not poly.contains(p): out.append(None); continue
-        L=LineString([c,c+sens*n*700]); g=L.intersection(poly); g=min(getattr(g,'geoms',[g]),key=lambda h:h.distance(p)); out.append(max(np.hypot(*(np.array(q)-c)) for q in g.coords))
-    return out
-K={}
-for a in sorted(T):
-    e=larg(polys[a],1); w=larg(polys[a],-1); n=int(front[a]/PAS)+1
-    def fin(v):
-        v=np.array([np.nan if x is None else x for x in v[:n]],float); 
-        i=np.arange(n); ok=~np.isnan(v); v=np.interp(i,i[ok],v[ok]) if ok.any() else v
-        # adoucir les sauts des surplombs, finir a zero au front
-        k=np.array([1,2,3,2,1.]);k/=k.sum(); q=np.pad(v,2,mode='edge'); v=np.convolve(q,k,'valid'); return v
-    e=fin(e);w=fin(w); d=(front[a]-np.arange(n)*PAS); k=np.sqrt(np.clip(d/30,0,1)); e=e*k; w=w*k   # le front se referme sur ses 30 derniers metres
-    if a==1981: s=ref+100
-    elif a==1930: s=ref+585
-    else: s=front[a]
-    K[a]=dict(s=round(s,1),e=[round(float(x)*M,1) for x in e],w=[round(float(x)*M,1) for x in w])
-def LL(p): lo,la=ll(p[0]+O16[0],p[1]+O16[1],16); return [round(float(lo),6),round(float(la),6)]
-J=dict(pas=PAS,ref=round(ref,1),axe=[LL(c) for c in C],normale=[[round(float(x),4),round(float(-y),4)] for x,y in N],contours=K,haut=[LL(p) for p in haut])
-json.dump(J,open(f'{D}/langue.json','w'),separators=(',',':'))
-S0={1815:'reconstitution (moraines, relief lidar, carte d\'état-major)',1930:'carte IGN au 1/50 000 éditée vers 1950'}
-D8={1952:'août 1952',1981:'été 1981',2003:'été 2003',2009:'août 2009',2013:'août 2013',2015:'juillet 2015',2018:'août 2018',2022:'été 2022',2025:'juillet 2025'}
+    for a,v in SERIE: w.writerow([a,v,1670-v,'Letreguilly et Reynaud 1989'])
+    for a in (2003,2009,2013,2015,2018,2022,2025): v=round(BLANC.front[a]-ref); w.writerow([a,v,1670-v,'lu sur photo IGN'])
+# Glacier Noir : fronts datés de Le Roy et Deline 2009 (tableau 1), puis cartes et photos
+SRC={1815:'refuge Cezanne, front commun (cahier du Parc 2005)',1820:'moraine, Le Roy et Deline 2009',1855:'Le Roy et Deline 2009',1880:'moraine, Le Roy et Deline 2009',1930:'carte IGN au 1/50 000',1952:'photo IGN, Le Roy et Deline 2009'}
+# 1896 et 1904 : lus sur la reconstitution du Parc (livret « Glaciers », octobre 2026, p. 32), calée sur les contours (écart moyen 62 m)
+SRC[1896]=SRC[1904]='lu sur la carte du Parc 2026, a 60 m pres'
+surl=lambda *p: LineString(LENOIR.C).project(Point(*p))*LENOIR.M
+AUTRES=[(1820,surl(2245,249)),(1896,surl(1889,150)),(1904,surl(1710,136))]; s0=LENOIR.front[1815]
+with open(f'{D}/front_noir.csv','w',newline='') as f:
+    w=csv.writer(f,delimiter=';'); w.writerow(['annee','position_m','recul_depuis_1815_m','source'])
+    for a,s in sorted(AUTRES+list(LENOIR.front.items())): w.writerow([a,round(s),round(s0-s),SRC.get(a,'lu sur photo IGN')])
+json.dump(dict(blanc=BLANC.json(ref,{1981:ref+100,1930:ref+585}),noir=LENOIR.json(0)),open(f'{D}/langue.json','w'),separators=(',',':'))
+Q={1952:'août 1952',1981:'été 1981',2003:'été 2003',2009:'août 2009',2013:'août 2013',2015:'juillet 2015',2018:'août 2018',2022:'été 2022',2025:'juillet 2025'}
+O={1815:"reconstitution (moraines, relief lidar, carte d'état-major)",1855:'front publié, bords reconstitués',1880:'front publié, bords reconstitués',1930:'carte IGN au 1/50 000 éditée vers 1950'}
 fs=[]
-for a in sorted(T):
-    # contour fermé : langue + haut du glacier
-    ring=T[a]['E'][1:]+T[a]['W'][::-1][1:-1]
-    r=[LL(p) for p in ring]+[LL(p) for p in haut[::-1][1:-1]]; r.append(r[0])
-    fs.append(dict(type='Feature',properties=dict(annee=a,date=D8.get(a),source=S0.get(a,'photo aérienne IGN'),trace='à la main, maquette',precision='indicative'),geometry=dict(type='Polygon',coordinates=[r])))
+for nom,g in (('Glacier Blanc',BLANC),('Glacier Noir',LENOIR)):
+    print(nom); g.controle()
+    for a in sorted(g.T):
+        ring=g.T[a]['E'][1:]+g.T[a]['W'][::-1][1:-1]; r=[g.LL(p) for p in ring]+[g.LL(p) for p in g.haut[::-1][1:-1]]; r.append(r[0])
+        fs.append(dict(type='Feature',properties=dict(glacier=nom,annee=a,date=Q.get(a),source=O.get(a,'photo aérienne IGN'),trace='à la main, maquette',precision='indicative'),geometry=dict(type='Polygon',coordinates=[r])))
 json.dump(dict(type='FeatureCollection',features=fs),open(f'{D}/contours.geojson','w'),ensure_ascii=False,separators=(',',':'))
-print(lu); 
-from shapely.geometry import shape
-for f in fs: print(f['properties']['annee'],shape(f['geometry']).is_valid)
-A={a:polys[a].area*M*M/1e4 for a in polys}; print('perte langue 1952-2025 ha',A[1952]-A[2025],'1815-2025',A[1815]-A[2025])
 
 # ---------- relief ----------
 if '--relief' not in sys.argv: sys.exit()
