@@ -1,0 +1,16 @@
+name: Vérifications
+# À chaque demande de fusion : les scripts se lisent, les fichiers appelés existent, chaque carte est sur la page d'accueil.
+# Une coche verte ici ne dit pas que la carte est belle, seulement qu'elle s'ouvre avec toutes ses pièces.
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: node relais/verifier.mjs

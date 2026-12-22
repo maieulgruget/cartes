@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Bulletin d'avalanche", "Vigilance", "Randos", "Horaires des bus"]
+    workflows: ["Bulletin d'avalanche", "Vigilance", "Randos", "Horaires des bus", "Oiseaux de la Réserve", "Noms bretons"]
     types: [completed]
   workflow_dispatch:
 permissions:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploiement.outputs.page_url }}
+      url: ${{ steps.deploiement.outputs.page_url || steps.second.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
@@ -31,8 +31,19 @@ jobs:
           GOOGLE_MAPS_CLE: ${{ secrets.GOOGLE_MAPS_CLE }}
         run: |
           python3 -c "import json, os; json.dump({'googleMaps': os.environ.get('GOOGLE_MAPS_CLE') or None}, open('socle/cles.json', 'w'))"
+      - name: Marquer la version du code
+        run: python3 relais/publier.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: . }
+      # GitHub ne retrouve pas toujours l'archive qu'il vient de recevoir (« No artifacts named github-pages ») : le site
+      # restait alors sur la version d'avant, vigilance comprise, jusqu'à la publication suivante. Un second essai suffit.
       - id: deploiement
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - name: Laisser le temps à l'archive d'arriver
+        if: steps.deploiement.outcome == 'failure'
+        run: sleep 45
+      - id: second
+        if: steps.deploiement.outcome == 'failure'
         uses: actions/deploy-pages@v4

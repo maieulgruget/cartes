@@ -1,0 +1,34 @@
+/* Vérifie que le site tient debout, sans l'ouvrir : node relais/verifier.mjs (aussi lancé à chaque demande de fusion).
+   - chaque script se lit, y compris ceux écrits dans les pages ;
+   - chaque fichier appelé par une page (scripts, styles, icônes, aperçus) existe ;
+   - chaque JSON et GeoJSON se lit ;
+   - chaque carte du dépôt est sur la page d'accueil, avec son aperçu, et chaque lien de l'accueil mène à une carte. */
+import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { join, dirname, extname } from 'node:path';
+import { Script } from 'node:vm';
+
+const erreurs = [], dire = (f, m) => erreurs.push(`${f} : ${m}`);
+const fichiers = []; (function lister(d) { for (const n of readdirSync(d)) { if (n === '.git' || n === 'node_modules') continue; const p = join(d, n); if (statSync(p).isDirectory()) lister(p); else fichiers.push(p); } })('.');
+const lire = f => readFileSync(f, 'utf8');
+const script = (f, code, ligne) => { try { new Script(code, { filename: f, lineOffset: ligne }); } catch (e) { dire(f, `${e.message} (${(e.stack || '').split('\n')[0]})`); } };
+
+for (const f of fichiers) {
+  const ext = extname(f);
+  if (ext === '.js' && !f.includes('/lib/')) script(f, lire(f), 0);
+  if (['.json', '.geojson', '.webmanifest'].includes(ext)) { try { JSON.parse(lire(f)); } catch (e) { dire(f, e.message); } }
+  if (ext !== '.html') continue;
+  const h = lire(f);
+  for (const m of h.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) script(f, m[1], h.slice(0, m.index).split('\n').length - 1);
+  const balises = h.replace(/<script(?![^>]*\bsrc=)[^>]*>[\s\S]*?<\/script>/g, '');
+  for (const m of balises.matchAll(/<(?:script|link|img|a)\b[^>]*?\b(?:src|href)="([^"#?]+)/g)) {
+    if (/^(https?:|\/\/|data:|mailto:|tel:)/.test(m[1])) continue;
+    const c = join(dirname(f), decodeURIComponent(m[1])); if (!existsSync(c)) dire(f, `fichier absent : ${m[1]}`);
+  }
+}
+const accueil = lire('index.html'), liens = [...accueil.matchAll(/<a class="carte" href="([^"\/]+)\/"><img src="([^"]+)"/g)].map(m => m[1]);
+const cartes = readdirSync('.').filter(d => existsSync(join(d, 'index.html')) && statSync(d).isDirectory());
+for (const c of cartes) if (!liens.includes(c)) dire('index.html', `la carte ${c}/ n'y figure pas`);
+for (const l of liens) if (!cartes.includes(l)) dire('index.html', `${l}/ n'est pas une carte`);
+
+if (erreurs.length) { console.error(erreurs.join('\n')); process.exit(1); }
+console.log(`${cartes.length} cartes, ${fichiers.length} fichiers : rien à signaler.`);
