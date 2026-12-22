@@ -151,6 +151,18 @@ valeur en mer). Le blanc d'un manque du plan à terre (vers Loudéac et Pontivy)
 
 Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions de travail, à vérifier sur le terrain.
 
+### Comment c'est fait (refonte du 22/12/2026)
+
+- **L'atelier des tuiles** (`socle/socle.js`) : décoder une tuile, repeindre la mer, redessiner une paroi, convertir des altitudes prend de 5 à 60 ms. Ce travail se fait dans un fil à part (Web Worker), qui charge le même fichier `socle.js` ; la page ne fait que poser l'image. Une tuile sortie de l'écran avant d'être prête est abandonnée. `?atelier=0` dans l'adresse refait tout dans la page, pour comparer ou chercher un défaut. Un module peut y ajouter ses tuiles (`Socle.module`) : `socle/plongee-tuiles.js`.
+- **Pas de fondu sur les tuiles en image** : en 3D, la carte garde une image de chaque morceau de terrain ; une tuile saisie au début de son fondu y restait transparente, d'où des carrés noirs jusqu'au prochain mouvement.
+- **Météo** : une même demande n'est faite qu'une fois en dix minutes (`app.meteo`) ; le vent discret lit seize points et interpole les flèches.
+- **Interface** : trois dispositions, posées par le socle sur `body` : téléphone debout (rien), téléphone couché (`couche` : tout à gauche, la carte à droite), ordinateur (`bureau`). `--sous-titre` donne le bas du bloc titre, qui grandit avec la vigilance. Pas de `backdrop-filter` : recalculé à chaque image sur une carte qui bouge.
+- **Frises** : un curseur de thème devient une frise en plein écran ; il dit ses graduations par `range.graduer = v => '14 h'`, ou par `range.reperes = () => [{ v, texte }]` quand elles ne sont pas régulières.
+- **Champignons** : `socle/champignons.js` est commun aux trois cartes (Annecy, Gréolières, La baie), qui ne portent plus que leurs espèces, leurs forêts et leur altitude. Forêts au format compact (`relais/foret_compacte.py`), lues après l'ouverture.
+- **Page d'accueil** : la seule liste des cartes ; le menu de chaque carte la relit. Ajouter une carte : une ligne `a.carte` dans `index.html` et son aperçu (540 × 360) dans `apercus/`.
+- **Version** : à la publication, `relais/publier.py` marque les scripts (`?v=…`) et écrit `socle/version.json`. « Nouvelle version » ne paraît que si le code a changé, plus à chaque bulletin.
+- **Vérifications** : `node relais/verifier.mjs` (aussi à chaque demande de fusion) contrôle que les scripts se lisent, que les fichiers appelés existent et que chaque carte est sur l'accueil.
+
 ### Fonds par activité
 
 Quatre fonds ne sont proposés que sur les cartes qui les demandent (`fondsEnPlus` dans la configuration de la carte) : `pentes` (pentes de plus de 30° de l'IGN sur la carte au 1/25 000 — Tarentaise), `littoral` (carte littorale Shom-IGN — Voile, Saint-Brieuc), `infrarouge` (BD ORTHO en infrarouge — champignons) et `photo1950` (photos aériennes 1950-1965 — Saint-Brieuc, La Réunion). Les cartes de plongée ne prennent pas la carte littorale : leur propre dessin des fonds recouvre la mer.
@@ -164,7 +176,7 @@ Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bi
 Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
 
 - **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN (il n'y a pas de calcul vélo dans la Géoplateforme : le tracé peut prendre un sentier ou des marches). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent de l'heure en cours comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
-- **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.geojson` (BD Forêt, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
+- **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.json` (BD Forêt au format compact de `relais/foret_compacte.py`, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
 ### Maison de la Baie – Hillion (`maison-baie/`)

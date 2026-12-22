@@ -1,7 +1,11 @@
-/* Socle commun des cartes : nuit douce, panneaux bleu nuit et or, une question à la fois. */
+/* Socle commun des cartes : nuit douce, panneaux bleu nuit et or, une question à la fois.
+   Pas de flou d'arrière-plan (backdrop-filter) sur les panneaux : posé sur une carte qui bouge, il se recalcule à chaque
+   image, une fois par bouton. Des panneaux presque opaques se lisent aussi bien et laissent la carte fluide. */
 :root {
-  --bg: #0e1622; --panel: rgba(14, 24, 40, 0.88); --ink: #e8ecf2; --muted: #9aa8bb;
-  --gold: #b8963e; --line: rgba(184, 150, 62, 0.35);
+  --bg: #0e1622; --panel: rgba(14, 23, 38, 0.93); --plein: #101c2e; --creux: rgba(255, 255, 255, 0.06); --ink: #e8ecf2; --muted: #a3b0c2;
+  --gold: #c2a04a; --line: rgba(194, 160, 74, 0.28); --trait: rgba(255, 255, 255, 0.1); --voile-or: rgba(194, 160, 74, 0.16);
+  --ombre: 0 2px 12px rgba(4, 9, 18, 0.35);
+  --g: max(10px, env(safe-area-inset-left)); --d: max(10px, env(safe-area-inset-right)); --h: calc(10px + env(safe-area-inset-top)); --b: calc(10px + env(safe-area-inset-bottom));   /* marges, encoche comprise (téléphone couché) */
   --display: "Source Serif 4", Georgia, serif;
   --body: "Source Sans 3", "Liberation Sans", Arial, sans-serif;
   color-scheme: dark;
@@ -15,49 +19,67 @@ button[aria-pressed="true"] { background: var(--gold); color: #10192a; border-co
 select, input[type="text"], input[type="date"] { background: #16233a; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 16px; max-width: 100%; }
 input[type="range"] { width: 100%; accent-color: var(--gold); height: 30px; }
 
-.cartes { position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 3; width: 34px; height: 46px; padding: 0 0 3px; border-radius: 12px;
-  font-size: 24px; line-height: 1; color: var(--muted); backdrop-filter: blur(6px); }
-.titre { position: fixed; left: 50px; top: calc(10px + env(safe-area-inset-top)); z-index: 3; max-width: calc(100% - 170px);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; backdrop-filter: blur(6px); text-align: left; }
+.cartes { position: fixed; left: var(--g); top: var(--h); z-index: 3; width: 36px; height: 46px; padding: 0 0 3px; border-radius: 12px;
+  font-size: 24px; line-height: 1; color: var(--muted); }
+.titre { position: fixed; left: calc(var(--g) + 42px); top: var(--h); z-index: 3; max-width: calc(100% - 130px - var(--g)); box-shadow: var(--ombre);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 7px 12px; text-align: left; }
 .titre b { font-family: var(--display); font-size: 17px; font-weight: 600; display: block; line-height: 1.15; }
 .titre span { color: var(--muted); font-size: 12px; }
-.outils { position: fixed; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 3; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
-.outils button { min-width: 52px; font-size: 13px; backdrop-filter: blur(6px); }
-/* Boussole : la pointe rouge montre le nord et tourne avec la carte. */
-.outils button.boussole { min-width: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; position: relative; display: flex; align-items: center; justify-content: center; }
+/* Les outils : trois ou quatre groupes, chacun d'un seul tenant. Un outil allumé se marque en or, sans aplat. */
+.outils { position: fixed; right: var(--d); top: var(--h); z-index: 3; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.outils .groupe { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; overflow: hidden; box-shadow: var(--ombre); }
+.outils .groupe:not(:has(button:not([hidden]))) { display: none; }
+.outils button { position: relative; width: 44px; height: 42px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 13.5px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.outils .groupe button:not([hidden]) ~ button:not([hidden])::before { content: ''; position: absolute; top: 0; left: 11px; right: 11px; height: 1px; background: var(--trait); }
+.outils button[aria-pressed="true"] { background: var(--voile-or); color: var(--gold); }
 .outils button.boussole svg { transition: transform .12s linear; }
-.outils button.rond { font-weight: 600; font-size: 13.5px; }
-.outils button.rond { min-width: 0; width: 44px; height: 44px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+.outils button.boussole span { display: none; }
 .menu .rech .go { display: flex; align-items: center; padding: 8px 12px; }
-.outils button.boussole span { position: absolute; top: 1px; left: 0; right: 0; text-align: center; font-size: 8.5px; color: var(--muted); line-height: 1; display: none; }
-.outils button.boussole.tournee { border-color: var(--gold); }
-/* Liste des fonds de carte */
-.listefonds { position: fixed; right: 10px; top: calc(52px + env(safe-area-inset-top)); z-index: 6; width: min(250px, calc(100% - 20px)); max-height: 70vh; overflow-y: auto;
-  background: #101c2e; border: 1px solid var(--line); border-radius: 14px; padding: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+/* Fonds de carte : des vignettes du lieu affiché, puis les interrupteurs de ce que la carte montre du moment. */
+.listefonds { position: fixed; right: calc(var(--d) + 52px); top: var(--h); z-index: 6; width: min(312px, calc(100% - 72px - var(--g))); max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--plein); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.4); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .listefonds[hidden] { display: none; }
-.listefonds button { display: block; width: 100%; text-align: left; border-radius: 9px; border: 0; background: rgba(255,255,255,0.05); margin: 3px 0; padding: 8px 11px; font-size: 14px; }
-.listefonds button small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 400; }
-.listefonds button[aria-pressed="true"] { background: var(--gold); color: #10192a; }
-.listefonds button[aria-pressed="true"] small { color: #3a3524; }
-.listefonds p { margin: 8px 4px 2px; font-size: 11.5px; color: var(--gold); }
+.listefonds p { margin: 10px 0 6px; font-size: 12.5px; color: var(--gold); font-weight: 600; }
+.listefonds p:first-child { margin-top: 0; }
+.listefonds p.note { color: var(--muted); font-weight: 400; margin: 8px 0 0; line-height: 1.35; }
+.vfs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.listefonds .vf { border: 0; background: none; padding: 0; border-radius: 10px; font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--ink); }
+.listefonds .vf i { display: block; aspect-ratio: 4 / 3; border-radius: 10px; margin-bottom: 4px; background: #24344e center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--trait); }
+.listefonds .vf i.uni { background: linear-gradient(135deg, #eceeef 0 52%, #d9dddf 52% 60%, #f7f8f8 60%); }
+.listefonds .vf[aria-pressed="true"] { background: none; color: var(--gold); font-weight: 600; }
+.listefonds .vf[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--plein), 0 0 0 4px var(--gold); }
+.inter { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 0; border-top: 1px solid var(--trait); padding: 8px 0; font-size: 14px; }
+.listefonds p + .inter { border-top: 0; padding-top: 2px; }
+.inter small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+.inter::after { content: ''; flex: none; width: 40px; height: 24px; border-radius: 999px; background: radial-gradient(circle at 12px 50%, #fff 0 8px, transparent 8.6px), rgba(255, 255, 255, 0.2); transition: background-color .15s; }
+.inter[aria-checked="true"]::after { background: radial-gradient(circle at 28px 50%, #fff 0 8px, transparent 8.6px), var(--gold); }
 /* Carte libre : tout est rangé sauf le bouton des fonds et le repère. */
-body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici) { display: none; }   /* carte libre et plein écran d'un thème : le fond et « Ma position » restent */
-body.libre .outils button.fond, body.libre .outils button.ici { opacity: 0.85; }
-.repere { position: fixed; left: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 3; width: 40px; height: 40px; padding: 0; border-radius: 50%; font-size: 17px; color: var(--muted); opacity: 0.8; backdrop-filter: blur(6px); }
+body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici), body.libre .outils .groupe:not(:has(.fond, .ici)) { display: none; }   /* carte libre et plein écran d'un thème : le fond et « Ma position » restent */
+body.libre .outils .groupe button::before { display: none; }
+.repere { position: fixed; left: var(--g); bottom: var(--b); z-index: 3; padding: 10px 17px 10px 14px; font-size: 15px; font-weight: 600; box-shadow: var(--ombre); }
+.repere span { color: var(--gold); margin-right: 5px; }
 .repere[hidden] { display: none; }
 .outils button[hidden] { display: none; }
+/* L'enseigne : le nom de la carte écrit à même la carte, le temps de l'ouverture. */
+.enseigne { position: fixed; left: calc(var(--g) + 4px); right: 20px; bottom: calc(var(--b) + 58px); z-index: 2; pointer-events: none; transition: opacity .6s, transform .6s; color: #fff; text-shadow: 0 0 3px #0b1424, 0 1px 10px rgba(8, 14, 26, .9), 0 0 26px rgba(8, 14, 26, .75); }
+.enseigne[hidden], body:not(.libre) .enseigne, body.pleintheme .enseigne, body.ecran .enseigne { display: none; }
+.enseigne.part { opacity: 0; transform: translateY(6px); }
+.enseigne b { display: block; font-family: var(--display); font-weight: 600; font-size: clamp(26px, 8vw, 40px); line-height: 1.08; text-wrap: balance; }
+.enseigne span { display: block; font-size: 16px; margin-top: 3px; }
 
 .bas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; padding: 0 0 calc(8px + env(safe-area-inset-bottom)); pointer-events: none; }
-.reponse { pointer-events: auto; margin: 0 10px 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px;
-  backdrop-filter: blur(8px); font-size: 14px; line-height: 1.4; max-height: 42vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.reponse { pointer-events: auto; margin: 0 var(--d) 8px var(--g); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px;
+  box-shadow: var(--ombre); font-size: 14px; line-height: 1.4; max-height: 46vh; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .reponse[hidden] { display: none; }
-.reponse h2 { font-family: var(--display); font-size: 17px; font-weight: 600; margin: 0 0 4px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.reponse h2 { align-items: center; }
-.reponse h2 > span { flex: 1; }
-.reponse h2 button.x { border: 0; background: none; color: var(--muted); padding: 0 2px; font-size: 22px; line-height: 1; }
-.reponse h2 button.oeil { font-family: var(--body); font-size: 12px; padding: 4px 10px; font-weight: 400; }
+/* En-tête du panneau : la question sur toute la largeur, avec « réduire » et « fermer » ; les actions sur la ligne du dessous. */
+.reponse h2 { font-family: var(--display); font-size: 18px; line-height: 1.2; font-weight: 600; margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 6px; }
+.reponse h2 > span { flex: 1 1 calc(100% - 84px); min-width: 0; text-wrap: balance; }
+.reponse h2 button { font-family: var(--body); font-size: 12.5px; line-height: 1.2; padding: 6px 11px; font-weight: 400; min-height: 30px; order: 2; }
+.reponse h2 button.pli, .reponse h2 button.x { order: 0; border: 0; background: none; color: var(--muted); width: 34px; height: 34px; padding: 0; line-height: 1; }
+.reponse h2 button.x { font-size: 24px; margin-right: -6px; }
+.reponse h2 button.info { order: 3; }
 /* « Calque » et « Légende » : des interrupteurs discrets, cerclés d'or quand ils sont actifs, sans aplat. */
-.reponse h2 button.oeil[aria-pressed="true"], .reponse h2 button.leg[aria-pressed="true"] { background: var(--panel); color: var(--gold); border-color: var(--gold); font-weight: 400; }
+.reponse h2 button.oeil[aria-pressed="true"], .reponse h2 button.leg[aria-pressed="true"] { background: none; color: var(--gold); border-color: var(--gold); }
 .reponse h2 button.oeil[aria-pressed="false"] { color: var(--muted); text-decoration: line-through; }
 .reponse p { margin: 4px 0; }
 .reponse .fort { color: var(--gold); font-weight: 600; }
@@ -71,15 +93,17 @@ body.libre .outils button.fond, body.libre .outils button.ici { opacity: 0.85; }
 .jours { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 6px 0; }
 .jours div { background: rgba(255,255,255,0.05); border-radius: 8px; padding: 6px; font-size: 12px; text-align: center; }
 .jours b { display: block; font-size: 13px; color: var(--gold); }
-.questions { pointer-events: auto; display: flex; gap: 7px; overflow-x: auto; padding: 0 10px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.questions, .sousthemes { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 34px), rgba(0, 0, 0, 0.12)); mask-image: linear-gradient(90deg, #000 calc(100% - 34px), rgba(0, 0, 0, 0.12)); }
+.questions { pointer-events: auto; display: flex; gap: 7px; overflow-x: auto; padding: 0 34px 2px var(--g); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .questions::-webkit-scrollbar { display: none; }
-.questions button { white-space: nowrap; font-size: 14px; padding: 9px 14px; backdrop-filter: blur(6px); flex: none; }
+.questions button { white-space: nowrap; font-size: 14px; padding: 9px 14px; flex: none; }
 
 .menu { position: fixed; inset: 0; z-index: 5; background: rgba(6, 10, 18, 0.55); display: flex; align-items: flex-start; }
 .menu[hidden] { display: none; }
-.menu > div { margin: calc(10px + env(safe-area-inset-top)) 10px 0; width: min(380px, calc(100% - 20px)); max-height: 80vh; overflow-y: auto;
+.menu > div { margin: var(--h) 10px 0 var(--g); width: min(400px, calc(100% - 20px)); max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
   background: #101c2e; border: 1px solid var(--line); border-radius: 14px; padding: 14px; font-size: 14px; }
-.menu h3 { font-family: var(--display); font-size: 15px; margin: 12px 0 6px; color: var(--gold); font-weight: 600; }
+.menu a { color: var(--gold); }
+.menu h3 { font-family: var(--display); font-size: 16px; margin: 16px 0 6px; color: var(--gold); font-weight: 600; }
 .menu h3:first-child { margin-top: 0; }
 .menu ul { list-style: none; margin: 0; padding: 0; }
 .menu li button { width: 100%; text-align: left; border-radius: 8px; border: 0; background: rgba(255,255,255,0.05); margin: 3px 0; padding: 9px 11px; }
@@ -87,7 +111,7 @@ body.libre .outils button.fond, body.libre .outils button.ici { opacity: 0.85; }
 .menu .rech { display: flex; gap: 6px; }
 .menu .rech input { flex: 1; min-width: 0; }
 .menu .sources { color: var(--muted); font-size: 12px; line-height: 1.45; }
-.attente { position: fixed; left: 50%; top: calc(64px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 4; background: var(--panel);
+.attente { position: fixed; left: 50%; top: var(--sous-titre, 64px); transform: translateX(-50%); z-index: 4; background: var(--panel);
   border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 12px; color: var(--muted); }
 .attente[hidden] { display: none; }
 .maplibregl-ctrl-attrib { font-size: 10px; background: rgba(14,24,40,.6) !important; color: var(--muted); }
@@ -103,15 +127,21 @@ body.libre .outils button.fond, body.libre .outils button.ici { opacity: 0.85; }
 .reponse.replie.aveclegende .corps > .legende { display: flex; margin: 6px 0 0; }
 .reponse.replie h2 { margin: 0; }
 .reponse.replie { padding: 8px 12px; }
-.reponse h2 button.pli { border: 0; background: none; padding: 0 4px; font-size: 15px; color: var(--muted); font-family: var(--body); }
+.reponse.replie h2 { flex-wrap: nowrap; }
+.reponse.replie h2 > span { flex: 1 1 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; }
+.reponse.replie h2 button.oeil, .reponse.replie h2 button.info { display: none; }
+.reponse.replie h2 button.leg, .reponse.replie h2 button.grand { order: 0; }
+.reponse.replie h2 button.grand { font-size: 0; width: 34px; height: 30px; padding: 0; }
+.reponse.replie h2 button.grand::before { content: '⤢'; font-size: 16px; }
+.reponse h2 button.pli { font-size: 16px; }
 .reponse h2 button.pli::before { content: '▾'; }
 .reponse.replie h2 button.pli::before { content: '▴'; }
-.reponse h2 button.leg { display: none; font-family: var(--body); font-size: 12px; padding: 4px 10px; font-weight: 400; }
+.reponse h2 button.leg { display: none; }
 .reponse.replie:not(.sanslegende) h2 button.leg { display: inline-block; }
 
 /* Légende interactive : un toucher masque ou rétablit un niveau sur la carte. */
 .legende.active { gap: 5px 6px; }
-.legende.active span { cursor: pointer; border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px 3px 7px; color: var(--ink); user-select: none; -webkit-user-select: none; }
+.legende.active span { cursor: pointer; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px 5px 8px; color: var(--ink); user-select: none; -webkit-user-select: none; }
 .legende.active span.off { opacity: 0.4; text-decoration: line-through; border-style: dashed; }
 
 /* Fiche d'itinéraire : invisible à l'écran, seule visible à l'impression. */
@@ -159,10 +189,11 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .jours .picto { font-size: 20px; line-height: 1.1; display: block; }
 
 /* Sous-thèmes d'une famille : une rangée fine au-dessus des thèmes, visible quand la famille est ouverte. */
-.sousthemes { pointer-events: auto; display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 7px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.sousthemes { pointer-events: auto; display: flex; gap: 6px; overflow-x: auto; padding: 0 34px 7px var(--g); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .sousthemes[hidden] { display: none; }
 .sousthemes::-webkit-scrollbar { display: none; }
-.sousthemes button { white-space: nowrap; font-size: 13px; padding: 6px 12px; flex: none; backdrop-filter: blur(6px); }
+.sousthemes button { white-space: nowrap; font-size: 13.5px; padding: 7px 13px; flex: none; }
+.sousthemes button[aria-pressed="true"] { background: #2b2c24; color: var(--gold); border-color: var(--gold); }   /* la famille porte l'aplat d'or, le sous-thème un simple cerne : on voit lequel contient l'autre */
 
 /* Course du soleil : une vignette toujours de face, posée sur le point touché. */
 .course { width: 240px; height: 240px; pointer-events: none; }
@@ -186,7 +217,7 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .ciel:active { cursor: grabbing; }
 .ciel:empty { display: none; }
 .ciel img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-user-drag: none; }
-.ciel button { position: absolute; background: rgba(16, 28, 46, 0.72); border: 1px solid var(--line); color: var(--ink); backdrop-filter: blur(4px); font-size: 13px; padding: 6px 11px; border-radius: 999px; line-height: 1.1; }
+.ciel button { position: absolute; background: rgba(16, 28, 46, 0.72); border: 1px solid var(--line); color: var(--ink); font-size: 13px; padding: 6px 11px; border-radius: 999px; line-height: 1.1; }
 .ciel .agr { left: 8px; top: 8px; width: 34px; height: 34px; padding: 0; }
 .ciel .agr::before { content: '⤢'; font-size: 17px; }
 body.cielgrand .ciel .agr::before { content: '×'; font-size: 21px; }
@@ -197,7 +228,7 @@ body.cielgrand .ciel .agr::before { content: '×'; font-size: 21px; }
 .ciel .g { left: 4px; } .ciel .d { right: 4px; }
 .p-bloc:has(.ciel) { max-height: none; padding: 0; overflow: hidden; background: none; }
 .p-bloc .ciel { margin: 0; }
-.pilote.plein:has(.p-bloc .ciel) > .p-oeil { top: auto; bottom: auto; right: auto; left: 10px; top: calc(190px + env(safe-area-inset-top)); display: none; }
+.pilote.plein:has(.p-bloc .ciel) > .p-oeil { display: none; }
 body.cielgrand .pilote.plein .p-legende, body.cielgrand .pilote.plein .p-rangs { display: none; }
 body.cielgrand .pilote.plein .p-bas { background: linear-gradient(transparent, rgba(5, 8, 13, 0.9) 12%); }
 body.cielgrand.pleintheme .maplibregl-canvas { opacity: 0.25; }
@@ -222,12 +253,12 @@ body.bureau > .ciel button { font-size: 15px; }
 .jours div[aria-pressed="true"] { outline: 1px solid var(--gold); }
 
 /* Bouton « Nouvelle version » : discret, en haut au milieu, tant qu'une mise à jour attend. */
-.maj { position: fixed; left: 50%; transform: translateX(-50%); top: calc(64px + env(safe-area-inset-top)); z-index: 7; font-size: 13px; padding: 6px 12px;
+.maj { position: fixed; left: 50%; transform: translateX(-50%); top: var(--sous-titre, 64px); z-index: 7; font-size: 13px; padding: 6px 12px;
   background: var(--gold); color: #10192a; border-color: var(--gold); font-weight: 600; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
 
 /* Barre du survol : pause, allure, halte suivante, arrêt. */
-.barrevol { position: fixed; left: 10px; top: calc(66px + env(safe-area-inset-top)); z-index: 6; display: flex; gap: 6px; align-items: center; max-width: calc(100% - 84px); flex-wrap: wrap;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; backdrop-filter: blur(8px); }
+.barrevol { position: fixed; left: 10px; top: var(--sous-titre, 66px); z-index: 6; display: flex; gap: 6px; align-items: center; max-width: calc(100% - 84px); flex-wrap: wrap;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 6px 8px; }
 .barrevol button { padding: 6px 11px; font-size: 13px; min-width: 38px; background: rgba(255,255,255,0.06); }
 .barrevol .ou { font-size: 12px; color: var(--muted); white-space: nowrap; padding: 0 2px; }
 body.libre .barrevol { opacity: 0.9; }
@@ -240,18 +271,20 @@ body.libre .barrevol { opacity: 0.9; }
 .menu details.pli summary { color: var(--muted); font-size: 13px; cursor: pointer; padding: 4px 0; }
 .menu .puces { display: flex; flex-wrap: wrap; gap: 6px; }
 .menu .miennes + .rech { margin-top: 6px; }
+.menu details.pli summary small { opacity: 0.7; margin-left: 3px; }
+.menu .autres { margin-top: 4px; } .menu .autres details.pli { margin: 2px 0 0; } .menu .autres summary { font-size: 14px; padding: 6px 0; }
 
 .titre span i { font-style: normal; }
 /* Vigilance météo : une ligne sous le sous-titre, seulement en jaune, orange ou rouge. */
 .titre .vigi { display: block; font-style: normal; font-size: 12px; color: var(--ink); margin-top: 2px; }
 .titre .vigi i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
 body.ecran .titre .vigi { font-size: clamp(13px, 1.15vw, 26px); }
-.vigipastille { display: none; position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 4; align-items: center; gap: 6px; padding: 6px 11px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px); max-width: calc(100% - 90px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vigipastille { display: none; position: fixed; left: 10px; top: var(--h); z-index: 4; align-items: center; gap: 6px; padding: 6px 11px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); max-width: calc(100% - 90px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vigipastille i { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; }
 body.libre .vigipastille { display: flex; }
 body.pleintheme .vigipastille, body.ecran .vigipastille { display: none; }
 /* Le signe de pluie du fond en direct, en carte seule : une goutte et quelques mots, sous la pastille de vigilance s'il y en a une. */
-.pluiepastille { display: none; position: fixed; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 4; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line, rgba(255,255,255,0.14)); color: var(--ink); pointer-events: none; }
+.pluiepastille { display: none; position: fixed; left: 10px; top: var(--h); z-index: 4; align-items: center; gap: 6px; padding: 5px 10px; font-size: 12.5px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line, rgba(255,255,255,0.14)); color: var(--ink); pointer-events: none; }
 body.libre .pluiepastille:not([hidden]) { display: flex; }
 body.libre:has(.vigipastille:not(:empty)) .pluiepastille { top: calc(48px + env(safe-area-inset-top)); }
 body.pleintheme .pluiepastille, body.ecran .pluiepastille, body:has(.pastilletrace:not([hidden])) .pluiepastille { display: none !important; }
@@ -266,9 +299,10 @@ body.pleintheme .pluiepastille, body.ecran .pluiepastille, body:has(.pastilletra
 /* ---------- Ordinateur ----------
    La classe « bureau » est posée par le socle dès que la fenêtre dépasse 900 × 560 points. Les thèmes et la réponse
    forment une colonne à gauche, sous le titre, de la largeur d'un téléphone ; la carte prend tout le reste. */
-body.bureau .titre { width: 350px; max-width: none; }
-body.bureau .bas { left: 10px; right: auto; top: calc(68px + env(safe-area-inset-top)); bottom: 10px; width: 390px; padding: 0;
+body.bureau .titre { width: 348px; max-width: none; }
+body.bureau .bas { left: 10px; right: auto; top: var(--sous-titre, 68px); bottom: 10px; width: 390px; padding: 0;
   display: flex; flex-direction: column; gap: 8px; }
+body.bureau .questions, body.bureau .sousthemes { -webkit-mask-image: none; mask-image: none; }
 body.bureau .questions { order: 1; flex: none; flex-wrap: wrap; overflow: visible; padding: 0; gap: 6px; }
 body.bureau .sousthemes { order: 2; flex: none; flex-wrap: wrap; overflow: visible; padding: 0; }
 body.bureau .reponse { order: 3; flex: 0 1 auto; min-height: 0; margin: 0; max-height: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -276,10 +310,10 @@ body.bureau .questions button { font-size: 13.5px; padding: 7px 13px; }
 body.bureau .outils button.ecran { display: flex; }
 /* Barre de recherche d'ordinateur : en haut, à gauche de la colonne d'outils ; rangée avec le reste en carte seule et en grand écran. */
 .rechbureau { display: none; }
-body.bureau .rechbureau { display: block; position: fixed; right: 66px; top: calc(10px + env(safe-area-inset-top)); z-index: 5; width: 330px; }
+body.bureau .rechbureau { display: block; position: fixed; right: 66px; top: var(--h); z-index: 5; width: 330px; }
 body.bureau.libre .rechbureau, body.bureau.ecran .rechbureau, body.bureau.pleintheme .rechbureau { display: none; }
 .rechbureau .rech { position: relative; }
-.rechbureau .rech input { width: 100%; height: 44px; padding: 7px 40px 7px 14px; border-radius: 999px; background: var(--panel); backdrop-filter: blur(6px); font-size: 14.5px; }
+.rechbureau .rech input { width: 100%; height: 44px; padding: 7px 40px 7px 14px; border-radius: 999px; background: var(--panel); font-size: 14.5px; }
 .rechbureau .rech input:focus { outline: none; border-color: var(--gold); }
 .rechbureau .rech svg { position: absolute; right: 13px; top: 12px; color: var(--muted); pointer-events: none; }
 .rechbureau .res { list-style: none; margin: 6px 0 0; padding: 6px; background: #101c2e; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.4); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -291,7 +325,7 @@ body.bureau.libre .rechbureau, body.bureau.ecran .rechbureau, body.bureau.pleint
 .rechbureau .res .sources { padding: 6px 8px; color: var(--muted); font-size: 13px; }
 @media print { .rechbureau { display: none !important; } }
 body.bureau .menu > div { width: 390px; max-height: calc(100vh - 20px); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-body.bureau .barrevol { left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top)); max-width: none; flex-wrap: nowrap; }
+body.bureau .barrevol { left: 50%; transform: translateX(-50%); top: var(--h); max-width: none; flex-wrap: nowrap; }
 body.bureau .attente, body.bureau .maj { left: calc(50% + 200px); }
 body.bureau.libre .attente, body.bureau.libre .maj { left: 50%; }
 body.bureau .bulle .maplibregl-popup-content { font-size: 14px; }
@@ -327,9 +361,11 @@ body.ecran .reponse .corps > .legende[hidden] { display: none; }
 body.ecran .legende i { width: 0.8em; height: 0.8em; }
 body.ecran .legende.active span { border: 0; padding: 0; color: var(--muted); }
 body.ecran .legende.active span.off { display: none; }
+/* En plein écran d'un thème, l'attente s'écrit au milieu de la carte, pas sur la phrase du thème. */
+body.pleintheme .attente { top: 44%; }
 body.ecran .attente { left: auto; right: 2vw; top: calc(2vw + env(safe-area-inset-top)); transform: none; }
 .barreecran { position: fixed; right: 2vw; bottom: calc(2vw + env(safe-area-inset-bottom)); z-index: 6; display: flex; gap: 8px; opacity: 0; pointer-events: none; transition: opacity .35s; }
-.barreecran button { font-size: 14px; padding: 9px 15px; backdrop-filter: blur(6px); }
+.barreecran button { font-size: 14px; padding: 9px 15px; }
 body.ecranactif .barreecran { opacity: 1; pointer-events: auto; }
 @media print { .barreecran { display: none !important; } }
 /* La carte seule range aussi la colonne et le bouton du grand écran. */
@@ -342,9 +378,9 @@ body.pilotage .repere, body.pilotage .outils, body.pilotage .listefonds, body.pi
 .pilote > * { pointer-events: auto; }
 .p-geste { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 .p-geste[hidden], .p-ancre[hidden], .p-visee[hidden], .p-etat[hidden] { display: none; }
-.p-tete { position: absolute; left: 10px; right: 10px; top: calc(10px + env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+.p-tete { position: absolute; left: 10px; right: 10px; top: var(--h); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
 .p-haut { display: flex; gap: 6px; justify-content: center; pointer-events: auto; }
-.p-etat { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; text-align: center; max-width: 100%; backdrop-filter: blur(6px); }
+.p-etat { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; text-align: center; max-width: 100%; }
 .p-etat .fort { color: var(--gold); font-weight: 600; }
 /* L'ancre est un point sans taille posé sur le drone ; tout se place autour de lui. */
 .p-ancre { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; }
@@ -356,7 +392,7 @@ body.pilotage .repere, body.pilotage .outils, body.pilotage .listefonds, body.pi
   touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
 .p-poignee span { font-size: 11px; font-weight: 700; color: #10192a; pointer-events: none; }
 .p-poignee.tenu { transform-origin: center; box-shadow: 0 0 0 6px rgba(184,150,62,.35); }
-.p-barre { left: 92px; top: -85px; width: 44px; height: 170px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(6px);
+.p-barre { left: 92px; top: -85px; width: 44px; height: 170px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line);
   touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none; }
 .p-barre.tenu { border-color: var(--gold); }
 .reponse .exports[hidden], .reponse .nplan[hidden], .reponse .pose[hidden] { display: none; }
@@ -365,7 +401,7 @@ body.pilotage .repere, body.pilotage .outils, body.pilotage .listefonds, body.pi
 .p-barre i { position: absolute; left: 4px; right: 4px; height: 30px; border-radius: 15px; background: var(--gold); box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
 .p-barre span { position: absolute; left: 50px; white-space: nowrap; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; font-size: 15px; font-weight: 600; color: var(--gold); pointer-events: none; }
 .p-actions { position: absolute; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-.p-actions button { font-size: 14px; padding: 10px 14px; backdrop-filter: blur(6px); }
+.p-actions button { font-size: 14px; padding: 10px 14px; }
 .p-visee { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(280px, calc(100% - 20px)); background: #101c2e; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
 .p-visee .ligne { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .p-visee label { color: var(--muted); font-size: 12px; }
@@ -380,7 +416,7 @@ body.pilotage .repere, body.pilotage .outils, body.pilotage .listefonds, body.pi
 
 /* ---------- Plein écran d'un thème : nom du thème, phrase et légende en haut ; réglages en bas ---------- */
 body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
-.reponse h2 button.grand { font-family: var(--body); font-size: 12.5px; padding: 4px 10px; font-weight: 600; color: #10192a; background: var(--gold); border-color: var(--gold); white-space: nowrap; }
+.reponse h2 button.grand { font-weight: 600; color: #10192a; background: var(--gold); border-color: var(--gold); white-space: nowrap; }
 .reponse.replie h2 button.grand { display: inline-block; }
 /* ☰ + nom du thème : rend le panneau complet (même signe que le bouton qui ramène l'interface en carte libre). */
 .p-theme { align-self: flex-start; pointer-events: auto; background: var(--gold); color: #10192a; border-color: var(--gold); font-weight: 600; font-size: 14px; padding: 8px 14px 8px 11px; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
@@ -389,12 +425,19 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .p-entete { display: flex; gap: 6px; align-items: center; max-width: 100%; overflow-x: auto; scrollbar-width: none; pointer-events: auto; padding-bottom: 2px; }
 .p-entete::-webkit-scrollbar { display: none; }
 .p-entete > * { flex: none; white-space: nowrap; }
-.p-voisin, .p-oeil { font-size: 13px; padding: 7px 11px; backdrop-filter: blur(6px); }
+.p-voisin, .p-oeil { font-size: 13px; padding: 7px 11px; }
 .p-oeil[aria-pressed="false"] { opacity: 0.75; }
 .legende .unite { color: var(--muted); border: 0 !important; background: none !important; padding-left: 0 !important; padding-right: 0 !important; }
 .pilote:not(.plein) .p-tete { align-items: flex-start; }
-.plein .p-tete { right: 60px; align-items: flex-start; }
-.plein .p-etat { border-radius: 12px; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+/* En haut, d'un seul tenant : le thème et ses voisins, la phrase, la légende. En bas, d'un seul tenant aussi : la valeur,
+   la frise, les boutons. Deux surfaces au lieu d'une dizaine de pastilles : la carte se lit mieux autour. */
+.plein .p-tete { left: var(--g); right: calc(var(--d) + 52px); align-items: stretch; gap: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 7px; box-shadow: var(--ombre); max-width: 560px; }
+.plein .p-entete { padding: 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), rgba(0, 0, 0, 0.1)); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), rgba(0, 0, 0, 0.1)); }
+.plein .p-entete::after { content: ''; flex: none; width: 10px; }
+.plein .p-voisin { background: var(--creux); border-color: transparent; }
+.plein .p-theme { box-shadow: none; }
+.plein .p-etat { background: none; border: 0; padding: 0 6px 1px; font-size: 14px; line-height: 1.35; }
+.plein .p-etat { border-radius: 0; text-align: left; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .p-etat small { color: var(--muted); font-size: 12px; }
 .plein .p-etat[hidden], .p-legende[hidden], .p-bloc[hidden] { display: none; }
 /* La légende tient sur une ligne, qui défile du doigt. */
@@ -402,10 +445,20 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .p-legende::-webkit-scrollbar { display: none; }
 .p-legende > * { flex: none; white-space: nowrap; }
 .pilote:not(.plein) .p-legende { max-width: calc(100vw - 20px); }
-.p-legende > span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px 3px 7px; color: var(--ink); backdrop-filter: blur(6px); }
-.p-bas { position: absolute; left: 0; right: 0; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+.p-legende > span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px 3px 7px; color: var(--ink); }
+.p-bas { position: absolute; left: 0; right: 0; bottom: var(--b); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+.plein .p-bas { left: var(--g); right: var(--d); max-width: 620px; margin: 0 auto; gap: 9px; padding: 10px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--ombre); pointer-events: auto !important; }
+.plein .p-bas.vide { display: none; }
+.plein .p-bloc { width: auto; max-width: none; align-self: stretch; margin: 0 10px; background: none; border: 0; border-radius: 8px; padding: 0; max-height: 26vh; }
+.plein .p-ferme { position: absolute; right: -4px; top: -13px; margin: 0; }
+.plein .p-ferme.rouvre { position: static; align-self: center; margin: 0; }
+.plein .p-ruban { background: var(--creux); border: 0; height: 52px; }
+.plein .p-lecture { margin-bottom: -2px; }
+.plein .p-rang button, .plein .p-rang .p-date { background: var(--creux); border-color: transparent; }
+.plein .p-rang button[aria-pressed="true"] { background: var(--gold); }
+.plein .p-rang button:disabled { opacity: 0.4; }
 .p-bas > * { pointer-events: auto; }
-.p-bloc { width: calc(100% - 20px); max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 6px; backdrop-filter: blur(6px); max-height: 24vh; overflow: auto; font-size: 13px; }
+.p-bloc { width: calc(100% - 20px); max-width: 560px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 6px; max-height: 24vh; overflow: auto; font-size: 13px; }
 .p-bloc .frise { margin: 4px 0 0; }
 /* La croix qui ferme le bloc : posée sur son coin haut droit. */
 .p-ferme { align-self: flex-end; margin: 0 max(4px, calc((100% - 560px) / 2 - 6px)) -19px 0; z-index: 1; width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 19px; line-height: 1; background: #101c2e; border: 1px solid var(--gold); color: var(--ink); box-shadow: 0 2px 8px rgba(0,0,0,.35); }
@@ -416,16 +469,20 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .bulle .maplibregl-popup-content::after { content: '×'; position: absolute; top: 2px; right: 8px; font-size: 16px; line-height: 1.2; color: var(--muted); }
 .p-bloc svg { max-width: 100%; height: auto; display: block; }
 .p-lecture { background: var(--gold); color: #10192a; font-weight: 700; font-size: 19px; border-radius: 999px; padding: 3px 14px; font-variant-numeric: tabular-nums; }
-.p-ruban { position: relative; width: 100%; height: 62px; overflow: hidden; background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); backdrop-filter: blur(6px);
+.p-ruban { position: relative; width: 100%; height: 62px; overflow: hidden; background: var(--panel); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
   touch-action: none; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
 .p-ruban > i { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--gold); pointer-events: none; }
 .p-bande { position: absolute; left: 50%; top: 0; bottom: 0; pointer-events: none; will-change: transform; }
-.p-bande span { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(255,255,255,.45); padding: 34px 0 0 5px; font-size: 12.5px; color: var(--ink); white-space: nowrap; }
+.p-bande span { position: absolute; top: 0; bottom: 0; border-left: 1px solid rgba(255,255,255,.4); padding: 27px 0 0 5px; font-size: 12.5px; color: var(--ink); white-space: nowrap; }
 .p-bande span.fin { top: 0; bottom: 60%; border-left-color: rgba(255,255,255,.22); }
 .p-plages i { position: absolute; top: 0; height: 100%; background: rgba(233, 196, 106, 0.22); }
 .p-plages { position: absolute; inset: 0; }
 .p-rangs { display: flex; flex-direction: column; gap: 6px; width: 100%; }
-.p-rangs[hidden], .p-lecture[hidden] { display: none; }
+/* Plein écran : les rangées courtes (« Maintenant », « Animer », la date) partagent une ligne ; une longue garde la sienne et défile. */
+.p-lignes { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 0; width: 100%; padding: 0 7px; }
+.p-lignes .p-rangs { display: contents; } .p-lignes .p-rang { max-width: 100%; padding: 0 3px; }
+.p-lignes:not(:has(button, input)) { display: none; }
+.p-rangs[hidden], .p-lignes .p-rangs[hidden], .p-lecture[hidden] { display: none; }
 .p-rang { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; padding: 0 10px; margin: 0; }
 /* Une rangée recopiée du panneau tient sur une ligne et défile du doigt (une dizaine d'espèces, de massifs…). */
 .p-rangs .p-rang { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -434,19 +491,21 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .p-rangs .p-rang::before, .p-rangs .p-rang::after { content: ''; margin: auto; }
 .p-bloc > * + * { margin-top: 6px; }
 .p-rang:empty { display: none; }
-.p-rang button { font-size: 14px; padding: 9px 14px; backdrop-filter: blur(6px); }
+.p-rang button { font-size: 14px; padding: 9px 14px; }
 .p-rang button[hidden] { display: none; }
 .p-rang .p-date { font-size: 15px; padding: 7px 9px; }
 .p-oeil[aria-pressed="true"] { background: var(--panel); color: var(--ink); border-color: var(--gold); font-weight: 400; }
 /* « Calque » : bord droit, à mi-hauteur, juste au-dessus de la pastille du tracé (elle est à 42 %) : dessous, le profil
    du tracé ou les commandes d'un thème chargé le recouvriraient. */
-.pilote > .p-oeil { position: absolute; right: 10px; top: calc(42% - 44px); display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; }
+.pilote > .p-oeil { position: absolute; right: var(--d); box-shadow: var(--ombre); top: calc(42% - 44px); display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; }
 .p-oeil svg { color: var(--gold); } .p-oeil .barre { display: none; }
 .p-oeil[aria-pressed="false"] .barre { display: inline; }
-/* La légende du plein écran passe sous le bouton des fonds : elle va jusqu'au bord droit. */
-.plein .p-legende { align-self: stretch; max-width: none; margin-right: -50px; }
+.plein .p-legende { align-self: stretch; max-width: none; padding: 0 0 2px 4px; gap: 5px 4px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); }
+.plein .p-legende::after { content: ''; flex: none; width: 14px; }
+.plein .p-legende > span { background: none; border-color: transparent; padding: 4px 7px 4px 3px; }
+.plein .p-legende.active > span { background: var(--creux); padding: 5px 9px 5px 7px; }
 /* Profil du tracé gardé, en bandeau au-dessus des commandes du thème (pastille « Tracé », « Profil »). */
-.bandeautrace { position: fixed; z-index: 39; left: 10px; right: 10px; bottom: 10px; max-width: 560px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 2px; backdrop-filter: blur(6px); color: var(--ink); }
+.bandeautrace { position: fixed; z-index: 39; left: 10px; right: 10px; bottom: 10px; max-width: 560px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px 10px 2px; color: var(--ink); }
 .bandeautrace[hidden] { display: none; }
 .bandeautrace .tete { display: flex; align-items: center; gap: 8px; min-height: 26px; }
 .bandeautrace .etat { margin: 0; flex: 1; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -457,15 +516,15 @@ body.ecran .bandeautrace { display: none; }
 
 /* Pastille du tracé gardé sur la carte, hors du thème qui le dessine : sous le titre sur téléphone, sous le bouton des
    fonds quand l'interface est rangée, en haut à gauche des outils sur ordinateur. */
-.pastilletrace { position: fixed; left: 10px; top: calc(64px + env(safe-area-inset-top)); z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.pastilletrace { position: fixed; left: 10px; top: var(--sous-titre, 64px); z-index: 4; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .pastilletrace[hidden] { display: none; }
-.pastilletrace .p { display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; border-color: var(--gold); backdrop-filter: blur(6px); }
+.pastilletrace .p { display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; border-color: var(--gold); }
 .pastilletrace .p svg { color: var(--gold); }
 .pastilletrace .choix { display: flex; flex-direction: column; gap: 4px; background: #101c2e; border: 1px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
 .pastilletrace .choix[hidden] { display: none; }
 .pastilletrace .choix button { border: 0; border-radius: 9px; background: rgba(255,255,255,0.06); text-align: left; padding: 9px 12px; font-size: 14px; white-space: nowrap; }
 body.libre .pastilletrace { left: auto; right: 10px; top: 42%; z-index: 40; align-items: flex-end; }   /* à mi-hauteur : le haut et le bas servent au plein écran */
-body.bureau .pastilletrace { left: auto; right: 406px; top: calc(10px + env(safe-area-inset-top)); align-items: flex-end; }
+body.bureau .pastilletrace { left: auto; right: 406px; top: var(--h); align-items: flex-end; }
 body.bureau .pastilletrace .p { height: 44px; }
 body.bureau.libre .pastilletrace { right: 10px; top: 42%; }
 body.ecran .pastilletrace { display: none; }
@@ -490,7 +549,7 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .puces.gardes button small { color: var(--muted); font-size: 11.5px; margin-left: 5px; }
 
 /* Fenêtre « Comprendre » : lisible, phrases courtes, schéma en tête. */
-.reponse h2 button.info { width: 26px; height: 26px; padding: 0; border-radius: 50%; font-family: var(--body); font-size: 13px; font-weight: 600; color: var(--gold); border-color: var(--gold); flex: none; }
+.reponse h2 button.info { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 600; color: var(--gold); border-color: var(--gold); flex: none; }
 .reponse h2 button.info[hidden] { display: none; }
 .menu .points { list-style: none; margin: 6px 0 0; padding: 0; }
 .menu .points li { position: relative; padding: 0 0 0 16px; margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--ink); }
@@ -506,14 +565,14 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .heures small { color: var(--muted); }
 
 /* « ? » de l'en-tête du plein écran : ouvre la fenêtre « Comprendre », qui passe devant le plein écran. */
-.p-info { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-weight: 600; color: var(--gold); border-color: var(--gold); backdrop-filter: blur(6px); pointer-events: auto; }
+.p-info { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-weight: 600; color: var(--gold); border-color: var(--gold); pointer-events: auto; }
 .menu:has(.comprendre) { z-index: 60; }
 
 /* « Voir la rue ici », au pied des bulles. */
 .bulle .rue { margin: 6px 0 0; }
 .bulle .rue button { font-size: 12.5px; padding: 4px 10px; }
 /* Fenêtre de la photo de rue : la visionneuse Panoramax posée sur la carte. */
-.fenetre-rue { position: fixed; inset: 0; z-index: 30; background: rgba(8, 14, 24, 0.55); display: flex; align-items: center; justify-content: center; padding: calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom)); }
+.fenetre-rue { position: fixed; inset: 0; z-index: 30; background: rgba(8, 14, 24, 0.55); display: flex; align-items: center; justify-content: center; padding: var(--h) 10px calc(10px + env(safe-area-inset-bottom)); }
 .fenetre-rue .fr-boite { width: min(960px, 100%); height: min(720px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,0.4); }
 .fenetre-rue .fr-tete { display: flex; align-items: center; gap: 12px; padding: 8px 10px 8px 14px; font-size: 13px; }
 .fenetre-rue .fr-tete b { flex: 1; font-weight: 600; }
@@ -523,8 +582,6 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .bulle .rue a { color: var(--gold); }
 
 
-/* Bâtiments en volume : allumé, le bouton prend l'or des choix actifs. */
-.outils button.bati[aria-pressed="true"] { background: var(--gold); color: #10192a; }
 
 /* Itinéraire : feuille de route (points avec leur heure, étapes à pied ou en bus). */
 .etapes { margin: 6px 0 2px; font-size: 13px; }
@@ -555,7 +612,7 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
   position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
   top: calc(env(safe-area-inset-top, 0px) + 10px); width: min(420px, calc(100vw - 20px));
   background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
-  padding: 10px 12px; font-family: var(--body); box-shadow: 0 6px 24px rgba(0, 0, 0, .35); backdrop-filter: blur(8px);
+  padding: 10px 12px; font-family: var(--body); box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
 }
 .dictee .d-tete { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); }
 .dictee .d-x { background: none; border: 0; color: var(--ink); font-size: 22px; line-height: 1; padding: 0 4px; cursor: pointer; }
@@ -567,3 +624,39 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .dictee .puces { margin-top: 8px; }
 .dictee .d-etat { margin: 6px 0 0; font-size: 14px; min-height: 1em; }
 .dictee .d-etat .fort { color: var(--gold); font-weight: 600; }
+
+/* ---------- Téléphone couché ----------
+   La classe « couche » est posée par le socle (fenêtre large et basse). La hauteur manque, la largeur non : panneau, titre
+   et réglages se rangent dans une colonne à gauche, la carte garde toute la moitié droite, les outils passent sur deux rangs. */
+body.couche { --col: min(400px, 47vw); }
+body.couche .titre { max-width: calc(var(--col) - 42px); padding: 5px 12px; }
+body.couche .cartes { height: 40px; }
+body.couche .reponse h2 { flex-wrap: nowrap; font-size: 16px; } body.couche .reponse h2 > span { flex: 1 1 0; } body.couche .reponse h2 button { order: 0; } body.couche .reponse h2 button.info { order: 0; }
+body.couche .bas { right: auto; width: calc(var(--col) + var(--g)); }
+body.couche .reponse { margin-right: 0; max-height: calc(100dvh - var(--sous-titre, 60px) - 104px); }
+body.couche .bas:not(:has(.sousthemes:not([hidden]))) .reponse { max-height: calc(100dvh - var(--sous-titre, 60px) - 64px); }
+body.couche .bas:not(:has(.reponse:not([hidden]))) { width: auto; right: calc(var(--d) + 100px); }
+body.couche .outils { display: grid; grid-auto-flow: column; direction: rtl; grid-template-rows: auto auto; align-items: start; justify-items: end; }
+body.couche .outils .groupe { direction: ltr; }
+body.couche .plein .p-tete { right: auto; width: var(--col); max-width: none; }
+body.couche .plein .p-bas { right: auto; width: var(--col); margin: 0; padding: 8px 0; gap: 7px; }
+body.couche .plein .p-bloc { max-height: 30dvh; }
+body.couche .plein .p-ruban { height: 44px; }
+body.couche .plein .p-bande span { padding-top: 21px; }
+body.couche .plein .p-lecture { font-size: 16px; padding: 1px 12px; }
+body.couche .plein .p-rang button { padding: 7px 12px; font-size: 13.5px; }
+body.couche .plein .p-rang { flex: 0 1 auto; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; align-self: stretch; }
+body.couche .plein .p-rang > * { flex: none; }
+body.couche .plein .p-rang::before, body.couche .plein .p-rang::after { content: ''; margin: auto; }
+body.couche .plein .p-etat { -webkit-line-clamp: 1; }
+body.couche .enseigne b { font-size: 28px; }
+body.couche .pilote > .p-oeil { top: auto; bottom: var(--b); }
+body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pilote.plein:has(.p-bloc .ciel) .p-legende { display: none; }
+
+/* Écrans étroits ou courts : les outils se resserrent pour ne pas passer sous le panneau. */
+@media (max-height: 700px) { .outils { gap: 6px; } .outils button { height: 38px; } body:not(.bureau):not(.couche) .bas:has(.reponse:not(.replie):not([hidden])) .reponse { max-height: 44dvh; } }
+/* Sur téléphone, un panneau ouvert prend la place des groupes d'outils qu'il recouvrirait : restent le fond et l'instant. */
+@media (max-width: 599px) { body:not(.bureau):not(.libre):has(.reponse:not([hidden]):not(.replie)) .outils .groupe:nth-child(n+3) { display: none; } }
+/* Tablette debout : le panneau garde la largeur d'une lecture, la carte respire à côté. */
+@media (min-width: 600px) { body:not(.bureau):not(.couche) .reponse { max-width: 540px; } }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }

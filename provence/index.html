@@ -14,6 +14,9 @@
 <link rel="icon" href="icone-180.png">
 <title>Sortir en Provence</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
@@ -104,14 +107,21 @@ a { color: var(--orfonce); }
 .depart { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--or); border: 3px solid #fff; box-shadow: 0 0 0 2px var(--encre); }
 .maplibregl-ctrl-attrib { font-size: 10px; }
 
-/* Ordinateur : la liste à gauche, la carte à droite. */
-@media (min-width: 900px) {
-  body { display: grid; grid-template-columns: 27rem 1fr; grid-template-rows: auto auto auto 1fr; }
+/* Ordinateur, et téléphone couché : la liste à gauche, la carte à droite. */
+@media (min-width: 900px), (min-width: 560px) and (max-height: 560px) {
+  body { display: grid; grid-template-columns: min(27rem, 52vw) 1fr; grid-template-rows: auto auto auto 1fr; }
   #tete { grid-column: 1; grid-row: 1; } #jours { grid-column: 1; grid-row: 2; } #onglets { grid-column: 1; grid-row: 3; border-top: 0; border-bottom: 2px solid var(--trait); }
   #feuille { grid-column: 1; grid-row: 4; }
   #carte { grid-column: 2; grid-row: 1 / 5; border: 0; border-left: 2px solid var(--trait); min-height: 0; }
   #onglets button { border-top: 0; border-bottom: 4px solid transparent; margin: 0 0 -2px; }
   #onglets button[aria-pressed="true"] { border-bottom-color: var(--or); }
+}
+/* Téléphone couché : la hauteur manque, les rubriques perdent leur dessin et le bandeau s'amincit pour laisser la liste. */
+@media (min-width: 560px) and (max-height: 560px) {
+  #tete { padding: .2rem .8rem .2rem max(.8rem, env(safe-area-inset-left)); } #tete button { min-height: 2.1rem; }
+  #jours { padding: .35rem .8rem .35rem max(.8rem, env(safe-area-inset-left)); } #jours button { min-height: 2.4rem; padding: .1rem .7rem; }
+  #onglets { padding-bottom: 0; } #onglets button { min-height: 2.3rem; padding: .2rem .1rem; } #onglets button svg { display: none; }
+  #feuille { padding-left: max(.8rem, env(safe-area-inset-left)); }
 }
 </style>
 </head>

@@ -6,7 +6,11 @@
    - Analyses : grille d'altitudes de la vue courante, pentes et expositions, soleil, ombres portées. */
 (function () {
   'use strict';
-  const SOCLE_ICI = document.currentScript ? document.currentScript.src : location.href;   // pour lire les fichiers du socle (vigilance.json)
+  /* Ce fichier tourne deux fois : dans la page, et dans un « atelier », un fil à part (Web Worker) qui prépare les tuiles
+     du relief, du Plan et des photos. Dans l'atelier il n'y a ni page ni document : tout ce qui suit la section « L'atelier
+     des tuiles » n'y est pas exécuté. */
+  const ATELIER = typeof document === 'undefined';
+  const SOCLE_ICI = ATELIER ? self.location.href : document.currentScript ? document.currentScript.src : location.href;   // pour lire les fichiers du socle (vigilance.json)
   const GEOPF = 'https://data.geopf.fr';
   const MNT = 'IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
   const MNS = 'IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';
@@ -49,6 +53,24 @@
     }
     return out;
   }
+  // Une toile de dessin, dans la page comme dans l'atelier ; et son contenu, rendu tel quel à la carte ou encodé.
+  const toile = (l, h) => { if (ATELIER) return new OffscreenCanvas(l, h || l); const c = document.createElement('canvas'); c.width = l; c.height = h || l; return c; };
+  /* Une tuile retouchée est rendue en points bruts (ImageData), sans repasser par un JPEG ou un PNG : ni attente, ni perte.
+     (Les images toutes faites, transferToImageBitmap, arrivaient parfois vides sur la carte en venant de l'atelier.) */
+  const rendre = c => c.getContext('2d').getImageData(0, 0, c.width, c.height);
+  const encoder = async (c, type, q) => (await (c.convertToBlob ? c.convertToBlob({ type, quality: q }) : new Promise(res => c.toBlob(res, type, q)))).arrayBuffer();
+  // Une tuile du réseau : ses octets, ou null si elle n'existe pas. Un service débordé (429, 5xx) a droit à un second essai.
+  async function octets(url, signal) {
+    for (let essai = 0; ; essai++) {
+      let r = null; try { r = await fetch(url, { signal }); } catch (e) { if (signal && signal.aborted) throw e; }
+      if (r && r.ok) return r.arrayBuffer();
+      if (essai || (r && r.status !== 429 && r.status < 500)) return null;
+      await new Promise(res => setTimeout(res, 700));
+    }
+  }
+  // Somme cumulée d'une grille 256 × 256, et compte des points marqués dans un carré : [marqués, total].
+  const somme = src => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
+  const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
   const absent = v => !(v > -500 && v < 9000);   // valeurs « sans donnée » de l'IGN (-9999, -99999 et leurs interpolations)
 
   /* Grille d'altitudes sur une emprise géographique. bornes = [ouest, sud, est, nord]. largeur en pixels.
@@ -122,7 +144,7 @@
 
   // Dessine une grille : couleur(k) renvoie [r, v, b, a] (0-255) ou rien. Renvoie une image prête à poser sur la carte.
   function peindre(g, couleur) {
-    const c = document.createElement('canvas'); c.width = g.w; c.height = g.h;
+    const c = toile(g.w, g.h);
     const ctx = c.getContext('2d'), im = ctx.createImageData(g.w, g.h), d = im.data;
     for (let k = 0, n = g.w * g.h; k < n; k++) { const q = couleur(k); if (q) { d[4 * k] = q[0]; d[4 * k + 1] = q[1]; d[4 * k + 2] = q[2]; d[4 * k + 3] = q[3]; } }
     ctx.putImageData(im, 0, 0);
@@ -135,7 +157,7 @@
     const zz = Math.min(z, 14), f = 1 << (z - zz);
     const r = await fetch(TERRARIUM.replace('{z}', zz).replace('{x}', Math.floor(x / f)).replace('{y}', Math.floor(y / f)));
     const bmp = await createImageBitmap(await r.blob());
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const c = toile(256);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bmp, (x % f) * 256 / f, (y % f) * 256 / f, 256 / f, 256 / f, 0, 0, 256, 256);
@@ -149,7 +171,7 @@
     // une tuile plate, faite une fois, évite deux requêtes par tuile.
     const lim = await bornesAlti(z, x, y);
     if (lim && lim.max < -3) {
-      if (!tuilePlate) { const c0 = document.createElement('canvas'); c0.width = c0.height = 256; const g = c0.getContext('2d'); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, 256, 256); tuilePlate = new Promise(res => c0.toBlob(res, 'image/png')).then(b => b.arrayBuffer()); }
+      if (!tuilePlate) { const c0 = toile(256); const g = c0.getContext('2d'); g.fillStyle = 'rgb(128,0,0)'; g.fillRect(0, 0, 256, 256); tuilePlate = encoder(c0, 'image/png'); }
       return (await tuilePlate).slice(0);
     }
     let alt = null;
@@ -174,7 +196,7 @@
         for (let k = 0; k < 65536; k++) if (!absent(alt[k])) alt[k] += h[k];
       } catch (e) { /* on garde le sol nu */ }
     }
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const c = toile(256);
     const ctx = c.getContext('2d'), im = ctx.createImageData(256, 256), d = im.data;
     let manque = !alt;
     if (alt) for (let k = 0; k < 65536; k++) if (absent(alt[k])) { manque = true; break; }
@@ -189,8 +211,7 @@
       d[4 * k + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
-    const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-    return blob.arrayBuffer();
+    return encoder(c, 'image/png');
   }
   /* Plan IGN HD seul. Il ne couvre pas tout : à terre (centre de la Bretagne) il laisse du blanc, comblé plus bas par le Plan IGN v2 ;
      en mer il ne dessine le bleu que près des côtes et laisse le large en blanc. Ce blanc-là est repeint en bleu, mais
@@ -204,7 +225,7 @@
     if (!cacheMer.has(cle)) {
       cacheMer.set(cle, (async () => {
         const r = await fetch(TERRARIUM.replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) throw new Error('relief mondial ' + r.status);
-        const bmp = await createImageBitmap(await r.blob()), c = document.createElement('canvas'); c.width = c.height = 256;
+        const bmp = await createImageBitmap(await r.blob()), c = toile(256);
         const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(bmp, 0, 0);
         const d = ctx.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
         for (let k = 0; k < 65536; k++) a[k] = d[4 * k] * 256 + d[4 * k + 1] + d[4 * k + 2] / 256 - 32768;
@@ -250,21 +271,19 @@
   async function comblerPlan(brut, z, x, y) {
     if (!brut) return brut;
     try {
-      const c = document.createElement('canvas'); c.width = c.height = 256;
+      const c = toile(256);
       const ctx = c.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(await createImageBitmap(new Blob([brut])), 0, 0);
       const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
       let blancs = 0; for (let k = 0; k < 65536; k += 7) if (d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243) blancs++;
       if (blancs < 220) return brut;   // moins de 2 % de blanc : rien à combler
       const blanc = new Uint8Array(65536); for (let k = 0; k < 65536; k++) blanc[k] = d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243 ? 1 : 0;
-      const somme = (src) => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
-      const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
       const Ib = somme(blanc), coeur = new Uint8Array(65536); let nc = 0;
       for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const q = compte(Ib, i, j, 2); if (q[0] >= q[1]) { coeur[j * 256 + i] = 1; nc++; } }
       if (nc < 1500) return brut;   // des taches blanches du dessin, pas un manque
       if ((await etrangerDe(z, x, y)).part > 0.97) return brut;   // tuile à l'étranger : son blanc est couvert par la carte du pays, rien à demander
       const r = await fetch(wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2', 'image/png').replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (!r.ok) return brut;
-      const c2 = document.createElement('canvas'); c2.width = c2.height = 256;
+      const c2 = toile(256);
       const ctx2 = c2.getContext('2d', { willReadFrequently: true }); ctx2.drawImage(await createImageBitmap(await r.blob()), 0, 0);
       const v2 = ctx2.getImageData(0, 0, 256, 256).data, Ic = somme(coeur);
       for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) {
@@ -272,48 +291,45 @@
         if (v2[4 * k + 3] < 128) continue;
         d[4 * k] = v2[4 * k]; d[4 * k + 1] = v2[4 * k + 1]; d[4 * k + 2] = v2[4 * k + 2];
       }
-      ctx.putImageData(im, 0, 0);
-      return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
+      return im;
     } catch (e) { return brut; }   // le Plan v2 ne répond pas : le blanc reste
   }
   /* Depuis le 21/12/2026, le manque du Plan HD à terre reste blanc sur toutes les cartes : le Plan v2 qui le comblait
      porte ses propres noms, qui doublaient ceux du socle (« Plédran Plédran »). Remettre COMBLER à true pour le rétablir. */
   const COMBLER = false;
-  async function tuilePlan(z, x, y) { const brut = await tuilePlanHD(z, x, y); return COMBLER ? comblerPlan(brut, z, x, y) : brut; }
-  async function tuilePlanHD(z, x, y) {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+  async function tuilePlan(z, x, y, signal) { const brut = await tuilePlanHD(z, x, y, signal); return COMBLER ? comblerPlan(brut, z, x, y) : brut; }
+  async function tuilePlanHD(z, x, y, signal) {
+    const c = toile(256);
     const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, 256, 256);
-    let brut = null;
-    try { const r = await fetch(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z}/${x}/${y}.jpeg`); if (r.ok) brut = await r.arrayBuffer(); } catch (e) { /* tuile absente : blanc */ }
+    let brut = await octets(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z}/${x}/${y}.jpeg`, signal), agrandie = false;   // tuile absente : blanc
     /* Le Plan HD a des trous (tuiles jamais produites, au sud de Saint-Brieuc par exemple) : on agrandit le morceau de la
        tuile parente, jusqu'à quatre niveaux au-dessus, plutôt que de laisser un carré blanc. Plus flou, mais à sa place. */
     for (let k = 1; !brut && k <= 4 && z - k >= 6; k++) {
+      const parente = await octets(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z - k}/${x >> k}/${y >> k}.jpeg`, signal); if (!parente) continue;
       try {
-        const r = await fetch(`${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/${z - k}/${x >> k}/${y >> k}.jpeg`); if (!r.ok) continue;
-        const im = await createImageBitmap(await r.blob()), n = 1 << k, t = 256 / n;
+        const im = await createImageBitmap(new Blob([parente])), n = 1 << k, t = 256 / n;
         ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, (x % n) * t, (y % n) * t, t, t, 0, 0, 256, 256);
-        brut = await (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
+        brut = parente; agrandie = true;
       } catch (e) { /* on essaie plus haut */ }
     }
+    const tel = () => agrandie ? rendre(c) : brut;   // la tuile sans retouche : ses octets d'origine, ou l'agrandissement de sa parente
     // Loin de la mer (tout est au-dessus de 4 m), il n'y a rien à repeindre : la tuile part sans être décodée.
     const lim = await bornesAlti(z, x, y);
-    if (brut && lim && lim.min > 4) return brut;
-    if (brut) { try { ctx.drawImage(await createImageBitmap(new Blob([brut], { type: 'image/jpeg' })), 0, 0); } catch (e) { return brut; } }
+    if (brut && lim && lim.min > 4) return tel();
+    if (brut && !agrandie) { try { ctx.drawImage(await createImageBitmap(new Blob([brut], { type: 'image/jpeg' })), 0, 0); } catch (e) { return brut; } }
     const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
     // Le plan a deux bleus de mer (un clair par endroits près des côtes) : le clair est ramené au bleu courant, sinon la mer
     // se lit en rectangles. Une tuile sans blanc ni bleu clair (moins de 1 %) est rendue telle quelle.
     const clair = k => { const r = d[4 * k], g = d[4 * k + 1], b = d[4 * k + 2]; return r > 48 && r < 104 && g > 137 && g < 178 && b > 160 && b < 208 && b - r > 80; };   // du bleu clair du plan (76, 158, 188) à ses mélanges avec le bleu courant
     let blancs = 0, clairs = 0; for (let k = 0; k < 65536; k += 7) { if (d[4 * k] > 243 && d[4 * k + 1] > 243 && d[4 * k + 2] > 243) blancs++; else if (clair(k)) clairs++; }
-    if (blancs < 20 && clairs < 90 && brut) return brut;
+    if (blancs < 20 && clairs < 90 && brut) return tel();
     let m = await masqueMer(z, x, y);
     // Un module (les fonds marins) peut donner un trait de côte bien plus fin que le relief mondial : 1 mer, 0 terre, 2 inconnu.
     if (planMer.fin && !(lim && lim.max < -20)) { try { const f = await planMer.fin(z, x, y); if (f) { const g = new Uint8Array(65536); for (let k = 0; k < 65536; k++) g[k] = f[k] === 2 ? (m ? m[k] : 0) : f[k]; m = g; } } catch (e) { /* on garde le masque grossier */ } }
-    if (!m) { if (!brut) return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer(); m = new Uint8Array(65536); }   // pas de mer connue ici : restent les trous cernés de bleu, plus bas
+    if (!m) { if (!brut) return rendre(c); m = new Uint8Array(65536); }   // pas de mer connue ici : restent les trous cernés de bleu, plus bas
     /* Seules les grandes plages blanches sont repeintes : un nom écrit en blanc sur la mer doit rester lisible. Un point
        est au cœur d'une plage si tout son voisinage (5 × 5) est blanc ; la plage est ensuite élargie de cinq
        points, pour reprendre sa lisière pâle jusqu'au bleu du plan. */
-    const somme = (src) => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
-    const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
     const blanc = new Uint8Array(65536); for (let k = 0; k < 65536; k++) blanc[k] = d[4 * k] > 236 && d[4 * k + 1] > 236 && d[4 * k + 2] > 236 ? 1 : 0;
     const Ib = somme(blanc), coeur = new Uint8Array(65536);
     for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const q = compte(Ib, i, j, 2); coeur[j * 256 + i] = q[0] >= q[1] ? 1 : 0; }
@@ -363,9 +379,8 @@
         }
       }
     }
-    if (!change && brut) return brut;
-    ctx.putImageData(im, 0, 0);
-    return (await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9))).arrayBuffer();
+    if (!change && brut) return tel();
+    return im;
   }
   /* Photos posées par-dessus la photo courante : une prise de vue plus récente (ortho-express) ou plus fine (très haute
      résolution), qui ne couvrent qu'une partie du pays. Hors de leur emprise, leurs tuiles manquent, ou sont blanches
@@ -373,28 +388,28 @@
      Seules les grandes plages blanches sont percées (cœur : tout un voisinage de 5 × 5 blanc ; puis leur lisière claire) :
      un toit blanc, un névé restent en place. */
   let tuileVide = null;
-  const vide = () => tuileVide || (tuileVide = (async () => { const c = document.createElement('canvas'); c.width = c.height = 256; return (await new Promise(res => c.toBlob(res, 'image/png'))).arrayBuffer(); })());
-  async function tuileSur(couche, z, x, y) {
-    let brut = null;
-    try { const r = await fetch(wmts(couche, 'image/jpeg').replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (r.ok) brut = await r.arrayBuffer(); } catch (e) { brut = null; }
-    if (!brut) return (await vide()).slice(0);
-    const c = document.createElement('canvas'); c.width = c.height = 256;
+  const vide = async () => {
+    if (!tuileVide) { const c = toile(256); c.getContext('2d'); tuileVide = encoder(c, 'image/png'); }   // une toile de l'atelier ne s'encode qu'une fois son contexte créé
+    return (await tuileVide).slice(0);
+  };
+  // Hors de l'emprise de cette photo : null. Sinon ses octets, ou une image percée là où elle est blanche.
+  async function tuileSur(couche, z, x, y, signal) {
+    const brut = await octets(wmts(couche, 'image/jpeg').replace('{z}', z).replace('{x}', x).replace('{y}', y), signal);
+    if (!brut) return null;
+    const c = toile(256);
     const ctx = c.getContext('2d', { willReadFrequently: true });
     try { ctx.drawImage(await createImageBitmap(new Blob([brut], { type: 'image/jpeg' })), 0, 0); } catch (e) { return brut; }
     const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
     let blancs = 0; for (let k = 0; k < 65536; k += 5) if (d[4 * k] > 250 && d[4 * k + 1] > 250 && d[4 * k + 2] > 250) blancs++;
     if (blancs < 40) return brut;
     const blanc = new Uint8Array(65536); for (let k = 0; k < 65536; k++) blanc[k] = d[4 * k] > 250 && d[4 * k + 1] > 250 && d[4 * k + 2] > 250 ? 1 : 0;
-    const somme = src => { const I = new Int32Array(257 * 257); for (let j = 0; j < 256; j++) { let l = 0; for (let i = 0; i < 256; i++) { l += src[j * 256 + i]; I[(j + 1) * 257 + i + 1] = I[j * 257 + i + 1] + l; } } return I; };
-    const compte = (I, i, j, r) => { const a = Math.max(0, i - r), b = Math.min(255, i + r), e = Math.max(0, j - r), f = Math.min(255, j + r); return [I[(f + 1) * 257 + b + 1] - I[e * 257 + b + 1] - I[(f + 1) * 257 + a] + I[e * 257 + a], (b - a + 1) * (f - e + 1)]; };
     const Ib = somme(blanc), coeur = new Uint8Array(65536); let coeurs = 0;
     for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const q = compte(Ib, i, j, 2); if (q[0] >= q[1]) { coeur[j * 256 + i] = 1; coeurs++; } }
     if (!coeurs) return brut;
-    if (coeurs > 65000) return (await vide()).slice(0);
+    if (coeurs > 65000) return null;
     const Ic = somme(coeur);
     for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i++) { const k = j * 256 + i; if (d[4 * k] > 205 && d[4 * k + 1] > 205 && d[4 * k + 2] > 205 && compte(Ic, i, j, 4)[0]) d[4 * k + 3] = 0; }
-    ctx.putImageData(im, 0, 0);
-    return (await new Promise(res => c.toBlob(res, 'image/png'))).arrayBuffer();
+    return im;
   }
   /* ---------- Remparts : la photo redessinée là où le drapé l'étire ----------
      La photo aérienne est prise à la verticale. Drapée sur le relief, un de ses points couvre une bande de paroi
@@ -411,9 +426,8 @@
   function altiRelief(z, x, y) {
     const cle = 'ignalti://' + z + '/' + x + '/' + y;
     if (!cacheAltiPhoto.has(cle)) {
-      if (!cacheTuiles.has(cle)) { cacheTuiles.set(cle, tuileRelief(z, x, y, false)); if (cacheTuiles.size > 400) cacheTuiles.delete(cacheTuiles.keys().next().value); }
-      cacheAltiPhoto.set(cle, cacheTuiles.get(cle).then(async buf => {
-        const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d', { willReadFrequently: true });
+      cacheAltiPhoto.set(cle, relief(z, x, y, false).then(async buf => {
+        const c = toile(256); const ctx = c.getContext('2d', { willReadFrequently: true });
         ctx.drawImage(await createImageBitmap(new Blob([buf], { type: 'image/png' })), 0, 0);
         const d = ctx.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
         for (let k = 0; k < 65536; k++) a[k] = d[4 * k] * 256 + d[4 * k + 1] + d[4 * k + 2] / 256 - 32768;
@@ -453,8 +467,8 @@
       const e = Math.sqrt(1 + gx * gx + gy * gy); etir[k] = e; nx[k] = -gx / e; ny[k] = -gy / e; if (e > max) max = e;
     }
     if (max < REMP0) return brut;   // pas de paroi dans la tuile : la photo passe telle quelle
-    const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d', { willReadFrequently: true });
-    try { ctx.drawImage(await createImageBitmap(new Blob([brut])), 0, 0, 256, 256); } catch (e) { return brut; }
+    const c = toile(256); const ctx = c.getContext('2d', { willReadFrequently: true });
+    try { if (brut instanceof ArrayBuffer) ctx.drawImage(await createImageBitmap(new Blob([brut])), 0, 0, 256, 256); else ctx.putImageData(brut, 0, 0); } catch (e) { return brut; }
     const im = ctx.getImageData(0, 0, 256, 256), d = im.data;
     // Teinte moyenne alentour (rayon de 10 points), par images intégrales : elle ne porte plus les traînées.
     const I = [0, 1, 2].map(() => new Float64Array(257 * 257));
@@ -473,15 +487,10 @@
       const v = lum * (0.72 + 0.42 * banc + 0.14 * (grain - 0.5));
       d[4 * k] = d[4 * k] * (1 - m) + Math.min(255, r * v) * m; d[4 * k + 1] = d[4 * k + 1] * (1 - m) + Math.min(255, g * v) * m; d[4 * k + 2] = d[4 * k + 2] * (1 - m) + Math.min(255, b * v) * m;
     }
-    ctx.putImageData(im, 0, 0);
-    // Rendue telle quelle à la carte, sans repasser par un PNG : l'encodage, sur le fil principal, coûtait plus que tout le calcul.
-    return createImageBitmap(c);
+    return im;
   }
-  async function tuilePhoto(couche, z, x, y) {
-    let brut = null;
-    try { const r = await fetch(wmts(couche, 'image/jpeg').replace('{z}', z).replace('{x}', x).replace('{y}', y)); if (r.ok) brut = await r.arrayBuffer(); } catch (e) { brut = null; }
-    if (!brut) return (await vide()).slice(0);
-    return remparts(brut, z, x, y);
+  async function tuilePhoto(couche, z, x, y, signal) {
+    return remparts(await octets(wmts(couche, 'image/jpeg').replace('{z}', z).replace('{x}', x).replace('{y}', y), signal), z, x, y);
   }
   /* Hors de France (cfg.etranger) : la carte topographique de chaque pays, découpée à sa frontière, par-dessus le Plan
      IGN HD (blanc hors de France) et la carte au 1/25 000. La Suisse et le Liechtenstein prennent la carte nationale de
@@ -509,7 +518,7 @@
   const ETRANGER_PRES = 13;   // vers le 1/50 000 : de plus loin, les pays voisins restent d'un gris très léger
   async function etrangerDe(z, x, y) {
     const pays = await lirePays(), n = 1 << z, t0 = [x / n, y / n, (x + 1) / n, (y + 1) / n], parSource = new Map();
-    const v = document.createElement('canvas'); v.width = v.height = 32; const vx = v.getContext('2d', { willReadFrequently: true });
+    const v = toile(32); const vx = v.getContext('2d', { willReadFrequently: true });
     const chemin = (ctx, polys, taille) => { ctx.beginPath(); for (const q of polys) for (const ring of q.r) ring.forEach((pt, i) => { const px = (pt[0] * n - x) * taille, py = (pt[1] * n - y) * taille; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); };
     let tout = 0;
     for (const p of pays) {
@@ -527,12 +536,12 @@
   }
   async function tuileEtranger(z, x, y) {
     const { parSource, chemin } = await etrangerDe(z, x, y);
-    if (!parSource.size) return (await vide()).slice(0);
-    const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d');
+    if (!parSource.size) return null;
+    const c = toile(256); const ctx = c.getContext('2d', { willReadFrequently: true });
     const dessiner = (im, polys) => { ctx.save(); chemin(ctx, polys, 256); ctx.clip('evenodd'); if (im) ctx.drawImage(im, 0, 0, 256, 256); else ctx.fillRect(0, 0, 256, 256); ctx.restore(); };
     /* De loin, les pays voisins sont un aplat gris très clair : la France se lit seule, et aucune carte étrangère n'est
        demandée pour rien. Leurs cartes topographiques arrivent en zoomant, vers le 1/50 000. */
-    if (z < ETRANGER_PRES) { ctx.fillStyle = '#eef0f1'; for (const polys of parSource.values()) dessiner(null, polys); return createImageBitmap(c); }
+    if (z < ETRANGER_PRES) { ctx.fillStyle = '#eef0f1'; for (const polys of parSource.values()) dessiner(null, polys); return rendre(c); }
     const url = u => u.replace('{z}', z).replace('{x}', x).replace('{y}', y);
     const sources = [...parSource.keys()], images = await Promise.all(sources.map(src => image(url(src))));
     let secours = null;
@@ -541,47 +550,117 @@
       if (!im && sources[k] !== OPENTOPO) im = secours || (secours = await image(url(OPENTOPO)));
       if (im) dessiner(im, parSource.get(sources[k]));
     }
-    return createImageBitmap(c);
+    return rendre(c);
   }
-  function brancherRelief() {
-    if (brancherRelief.fait) return; brancherRelief.fait = true;
-    maplibregl.addProtocol('ignsur', async (params) => {
-      const [couche, z, x, y] = params.url.replace('ignsur://', '').split('/');
-      return { data: await tuileSur(couche, +z, +x, +y) };
-    });
-    // Les mêmes photos, avec les remparts redessinés (vue 3D) : « ignphoto » pour la photo courante, « ignsur3d » pour les autres.
-    maplibregl.addProtocol('ignphoto', async (params) => {
-      const [couche, z, x, y] = params.url.replace('ignphoto://', '').split('/');
-      return { data: await tuilePhoto(couche, +z, +x, +y) };
-    });
-    maplibregl.addProtocol('ignsur3d', async (params) => {
-      const [couche, z, x, y] = params.url.replace('ignsur3d://', '').split('/');
-      return { data: await remparts(await tuileSur(couche, +z, +x, +y), +z, +x, +y) };
-    });
-    maplibregl.addProtocol('ignetranger', async (params) => {
-      const [z, x, y] = params.url.replace('ignetranger://', '').split('/').map(Number);
-      return { data: await tuileEtranger(z, x, y) };
-    });
-    maplibregl.addProtocol('ignplan', async (params) => {
-      const [z, x, y] = params.url.replace('ignplan://', '').split('/').map(Number);
-      return { data: await tuilePlan(z, x, y) };
-    });
-    const relief = (nom, surface) => maplibregl.addProtocol(nom, async (params) => {
-      const cle = params.url;
-      if (!cacheTuiles.has(cle)) {
-        const [z, x, y] = cle.replace(nom + '://', '').split('/').map(Number);
-        cacheTuiles.set(cle, tuileRelief(z, x, y, surface));
-        if (cacheTuiles.size > 400) cacheTuiles.delete(cacheTuiles.keys().next().value);
-      }
-      const data = await cacheTuiles.get(cle);
-      return { data: data.slice(0) };
-    });
-    relief('ignalti', false); relief('ignsurf', true);
+  // Une tuile de relief, gardée en mémoire : le relief 3D, l'ombrage et les remparts demandent souvent la même.
+  function relief(z, x, y, surface) {
+    const cle = (surface ? 'ignsurf://' : 'ignalti://') + z + '/' + x + '/' + y;
+    if (!cacheTuiles.has(cle)) { cacheTuiles.set(cle, tuileRelief(z, x, y, surface)); if (cacheTuiles.size > 400) cacheTuiles.delete(cacheTuiles.keys().next().value); }
+    return cacheTuiles.get(cle);
+  }
+
+  // ---------- L'atelier des tuiles ----------
+  /* Préparer une tuile (décoder, repeindre la mer, redessiner une paroi, convertir des altitudes) occupe le processeur de
+     5 à 60 millisecondes. Sur le fil de la page, une centaine de tuiles figeait la carte par à-coups à l'ouverture et à
+     chaque déplacement. Ce travail se fait maintenant à côté : la page demande une tuile à l'atelier et reçoit une image
+     prête. Une tuile sortie de l'écran avant d'être servie est abandonnée, et sa requête avec elle.
+     Si le navigateur n'a pas ce qu'il faut (Web Worker, OffscreenCanvas : Safari avant 16.4), ou si l'atelier s'arrête,
+     tout se fait dans la page, comme avant. ?atelier=0 dans l'adresse force ce mode, pour comparer. */
+  const TRAVAUX = {
+    ignplan: ([z, x, y], signal) => tuilePlan(+z, +x, +y, signal),
+    ignphoto: ([couche, z, x, y], signal) => tuilePhoto(couche, +z, +x, +y, signal),              // la photo courante, remparts redessinés (vue 3D)
+    ignsur: ([couche, z, x, y], signal) => tuileSur(couche, +z, +x, +y, signal),                  // une photo partielle, posée sur la courante
+    ignsur3d: async ([couche, z, x, y], signal) => remparts(await tuileSur(couche, +z, +x, +y, signal), +z, +x, +y),
+    ignetranger: ([z, x, y]) => tuileEtranger(+z, +x, +y),
+    ignalti: async ([z, x, y]) => (await relief(+z, +x, +y, false)).slice(0),
+    ignsurf: async ([z, x, y]) => (await relief(+z, +x, +y, true)).slice(0)
+  };
+  const travailler = async (genre, args, signal) => {
+    const r = await TRAVAUX[genre](args, signal);
+    if (signal && signal.aborted) throw new DOMException('Tuile abandonnée', 'AbortError');
+    return r || vide();
+  };
+
+  if (ATELIER) {
+    const arrets = new Map(), questions = new Map(); let nq = 0;
+    self.onmessage = async e => {
+      const m = e.data;
+      if (m.arret) { const a = arrets.get(m.arret); if (a) a.abort(); return; }
+      // Un module de carte (la plongée) apporte ses propres tuiles : son fichier est lu ici, avec ses données.
+      if (m.module) { importScripts(m.url); Object.assign(TRAVAUX, self.ATELIERS[m.module](m.donnees, { toile, encoder }).travaux); return; }
+      if (m.reponse) { const f = questions.get(m.reponse); questions.delete(m.reponse); if (f) f(m.masque); return; }
+      // Le trait de côte fin d'un module (fonds marins) vit dans la page : l'atelier le lui demande, tuile par tuile.
+      if (m.fin && !planMer.fin) planMer.fin = (z, x, y) => new Promise(res => { const q = ++nq; questions.set(q, res); self.postMessage({ question: q, z, x, y }); });
+      const a = new AbortController(); arrets.set(m.id, a);
+      try { const r = await travailler(m.genre, m.args, a.signal), im = r instanceof ImageData; self.postMessage({ id: m.id, r: im ? r.data.buffer : r, l: im ? r.width : 0 }, [im ? r.data.buffer : r]); }
+      catch (err) { self.postMessage({ id: m.id, erreur: String(err && err.message || err), abandon: a.signal.aborted }); }
+      arrets.delete(m.id);
+    };
+    return;   // dans l'atelier, le reste du fichier (la page) n'a pas lieu d'être
+  }
+
+  const atelier = (() => {
+    let possible = false; try { possible = !!window.Worker && !!new OffscreenCanvas(1, 1).getContext('2d'); } catch (e) { possible = false; }
+    if (!possible || new URLSearchParams(location.search).get('atelier') === '0') return null;
+    const attente = new Map(), groupes = {}; let fils = [], num = 0;
+    // L'atelier s'arrête (fichier illisible, mémoire) : ce qui était en cours est refait dans la page, la suite aussi.
+    const abandonner = () => { fils.forEach(f => f.terminate()); fils = []; for (const t of attente.values()) t.refaire(); attente.clear(); };
+    const recu = f => e => {
+      const m = e.data;
+      if (m.question) { Promise.resolve(planMer.fin ? planMer.fin(m.z, m.x, m.y) : null).catch(() => null).then(masque => f.postMessage({ reponse: m.question, masque })); return; }
+      const t = attente.get(m.id); if (!t) return; attente.delete(m.id);
+      if (m.erreur != null) t.rater(m.abandon ? new DOMException('Tuile abandonnée', 'AbortError') : new Error(m.erreur)); else t.finir(m.l ? new ImageData(new Uint8ClampedArray(m.r), m.l) : m.r);
+    };
+    try {
+      for (let i = 0; i < ((navigator.hardwareConcurrency || 2) >= 4 ? 2 : 1); i++) { const f = new Worker(SOCLE_ICI); f.onmessage = recu(f); f.onerror = e => { e.preventDefault(); abandonner(); }; fils.push(f); }
+    } catch (e) { return null; }
+    return {
+      get ouvert() { return fils.length > 0; },
+      module(message, genres, groupe) { for (const g of genres) groupes[g] = groupe; fils.forEach(f => f.postMessage(message)); },
+      demander: (genre, args, signal) => new Promise((finir, rater) => {
+        const id = ++num, [z, x, y] = args.slice(-3).map(Number);
+        // Une tuile et la parente dont elle sort (la photo et son relief, le fond vu de près) vont au même fil : il l'a déjà en mémoire.
+        const k = genre === 'ignphoto' || genre === 'ignsur3d' ? Math.max(1, z - 14) : genre in groupes ? Math.max(0, z - groupes[genre]) : 0, f = fils[((x >> k) + (y >> k)) % fils.length];
+        attente.set(id, { finir, rater, refaire: () => travailler(genre, args, signal).then(finir, rater) });
+        if (signal) signal.addEventListener('abort', () => { if (attente.has(id)) f.postMessage({ arret: id }); }, { once: true });
+        f.postMessage({ id, genre, args, fin: !!planMer.fin });
+      })
+    };
+  })();
+
+  const brancher = genre => maplibregl.addProtocol(genre, async (params, arret) => {
+    const args = params.url.slice(genre.length + 3).split('/'), signal = arret && arret.signal;
+    const r = await (atelier && atelier.ouvert ? atelier.demander(genre, args, signal) : travailler(genre, args, signal));
+    return { data: r instanceof ImageData ? await createImageBitmap(r) : r };
+  });
+  function brancherRelief() { if (brancherRelief.fait) return; brancherRelief.fait = true; Object.keys(TRAVAUX).forEach(brancher); }
+  // Charge à la demande un fichier du dossier socle/ (une seule fois), avec la même marque de version que ce fichier-ci.
+  const adresse = nom => { const u = new URL(nom, SOCLE_ICI); u.search = new URL(SOCLE_ICI).search; return u.href; };
+  const charges = new Map();
+  function charger(nom) {
+    const url = /^https:/.test(nom) ? nom : adresse(nom);
+    if (!charges.has(url)) charges.set(url, new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = url; sc.onload = res; sc.onerror = () => { charges.delete(url); sc.remove(); rej(new Error('fichier illisible : ' + nom)); }; document.head.append(sc); }));
+    return charges.get(url);
+  }
+  // Ajoute à l'atelier les tuiles d'un module (self.ATELIERS[nom], voir socle/plongee-tuiles.js) ; la page en garde un exemplaire.
+  async function module(nom, fichier, donnees) {
+    await charger(fichier);
+    const m = window.ATELIERS[nom](donnees, { toile, encoder }); Object.assign(TRAVAUX, m.travaux);
+    if (atelier) atelier.module({ module: nom, url: adresse(fichier), donnees }, Object.keys(m.travaux), m.groupe);
+    Object.keys(m.travaux).forEach(brancher);
+    return m;
   }
 
   // ---------- Météo (Open-Meteo, sans clé) ----------
+  /* La même demande n'est faite qu'une fois en dix minutes (rouvrir un thème, revenir au même endroit) : le service
+     est gratuit mais ses appels sont comptés. Le texte est gardé, et relu pour chaque appel : un thème qui retouche
+     sa réponse ne change pas celle des autres. */
+  const memoMeteo = new Map();
   async function meteo(url) {
-    try { const r = await fetch(url); const j = await r.json(); return (!r.ok || j.error) ? null : j; } catch (e) { return null; }
+    const m = memoMeteo.get(url), neuf = !m || Date.now() - m.t > 6e5;
+    if (neuf) { memoMeteo.set(url, { t: Date.now(), p: fetch(url).then(async r => r.ok ? r.text() : null).catch(() => null) }); if (memoMeteo.size > 60) memoMeteo.delete(memoMeteo.keys().next().value); }
+    const t = await (neuf ? memoMeteo.get(url) : m).p; if (t == null) { memoMeteo.delete(url); return null; }   // un échec ne se garde pas
+    try { const j = JSON.parse(t); return j.error ? null : j; } catch (e) { return null; }
   }
 
   // ---------- Petits outils d'interface ----------
@@ -662,6 +741,9 @@
       { id: 'carte1950', type: 'raster', source: 'carte1950', layout: { visibility: 'none' } },
       { id: 'estompe', type: 'hillshade', source: 'estompe', paint: { 'hillshade-exaggeration': 0.4, 'hillshade-shadow-color': '#2b3545', 'hillshade-highlight-color': '#ffffff', 'hillshade-accent-color': '#55617a' } },
       { id: 'analyses', type: 'background', paint: { 'background-opacity': 0 } });   // repère : les analyses se glissent sous les étiquettes
+    /* Pas de fondu à l'arrivée des tuiles. En 3D, la carte garde une image de chaque morceau de terrain : une tuile saisie
+       au tout début de son fondu y restait transparente, et laissait un carré noir jusqu'au prochain mouvement. */
+    for (const l of style.layers) if (l.type === 'raster') l.paint = Object.assign({}, l.paint, { 'raster-fade-duration': 0 });
     /* Noms en double. Le fond porte les noms de l'eau sous deux formes : posés en un point, et couchés le long d'une ligne.
        Pour une même classe de nom (une passe, une anse), les deux existent souvent à la fois : on lisait deux fois
        « Passe de l'Ouest », l'un net, l'autre couché sur la mer. Les classes déjà servies par un calque ponctuel sont
@@ -755,7 +837,10 @@
       bDirect = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'En ce moment : afficher ou masquer ce que la carte montre du moment (neige, lumière, pluie, vent, mer)', title: 'En ce moment' }, '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.1 2"/></svg>'),
       bEcran = el('button', { class: 'rond ecran', 'aria-label': 'Affichage grand écran : la carte, son titre et la réponse du thème, rien d\'autre', title: 'Grand écran (touche F)' }, PICTO.ecran);
     if (batiments) bBati.setAttribute('aria-pressed', 'true');
-    outils.append(bFond, bDirect, b3d, bArbres, bSem, bBati, bSurvol, bNord, bIci, bMaison, bRetour, bEcran); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
+    /* Trois groupes, du plus général au plus personnel : ce que la carte montre (fond, moment), ses volumes, se situer.
+       Un groupe dont tous les boutons sont cachés disparaît (feuille de style). */
+    const groupe = (...b) => { const g = el('div', { class: 'groupe' }); g.append(...b); return g; };
+    outils.append(groupe(bFond, bDirect), groupe(b3d, bArbres, bSem, bBati, bSurvol), groupe(bNord, bIci, bMaison, bRetour), groupe(bEcran)); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
     const bas = el('div', { class: 'bas' }), reponse = el('div', { class: 'reponse', hidden: '' }), rang = el('div', { class: 'questions' }),
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
@@ -764,8 +849,10 @@
     const bCartes = el('button', { class: 'cartes', 'aria-label': 'Revenir à toutes les cartes', title: 'Toutes les cartes' }, '‹');
     bCartes.onclick = () => { location.href = cfg.racine; };
     // Repère de la carte libre : le seul bouton qui reste, avec celui des fonds, quand tout le reste est rangé.
-    const bRepere = el('button', { class: 'repere', 'aria-label': 'Faire revenir les boutons et le panneau', hidden: '' }, '☰');
-    document.body.append(bCartes, bTitre, outils, bas, attente, menu, bRepere);
+    const bRepere = el('button', { class: 'repere', 'aria-label': 'Ouvrir les thèmes et les boutons de la carte', hidden: '' }, '<span aria-hidden="true">☰</span> Thèmes');
+    // L'enseigne : le nom de la carte, écrit à même la carte à l'ouverture sur téléphone (où le titre est rangé), puis effacé.
+    const enseigne = el('div', { class: 'enseigne', hidden: '' }, `<b>${propre(cfg.titre)}</b><span>${propre(cfg.sousTitre || '')}</span>`);
+    document.body.append(bCartes, bTitre, outils, bas, attente, menu, bRepere, enseigne);
 
     /* Ordinateur (et tablette couchée) : dès que la fenêtre est assez grande, les thèmes et la réponse quittent le bas
        de l'écran pour une colonne à gauche, de la largeur d'un téléphone : chaque panneau s'y lit comme il a été dessiné.
@@ -773,13 +860,16 @@
        n'arrive pas sous la colonne. La marge tombe quand la colonne est rangée (carte seule, grand écran). */
     const mqBureau = window.matchMedia('(min-width: 900px) and (min-height: 560px)');
     const bureau = () => mqBureau.matches;
+    const mqCouche = window.matchMedia('(min-width: 560px) and (max-height: 559px)');   // téléphone tenu couché : large et bas
     const COLONNE = 410;
     function caler(anime) {
-      document.body.classList.toggle('bureau', bureau());
-      const cl = document.body.classList, g = bureau() && !cl.contains('libre') && !cl.contains('ecran') ? COLONNE : 0;
+      const cl = document.body.classList; cl.toggle('bureau', bureau()); cl.toggle('couche', !bureau() && mqCouche.matches);
+      const panneau = !cl.contains('libre') && !cl.contains('ecran'), g = bureau() && panneau ? COLONNE : cl.contains('couche') && app.active && (panneau || cl.contains('pleintheme')) ? Math.round(Math.min(400, innerWidth * 0.47)) : 0;
       if (((map.getPadding() || {}).left || 0) !== g) map.easeTo({ padding: { left: g, top: 0, right: 0, bottom: 0 }, duration: anime ? 350 : 0 });
     }
-    mqBureau.addEventListener('change', () => caler(true));
+    mqBureau.addEventListener('change', () => caler(true)); mqCouche.addEventListener('change', () => caler(true));
+    // Le bas du titre change (vigilance, état du moment, deux lignes) : ce qui se range dessous le suit.
+    new ResizeObserver(() => { if (bTitre.offsetHeight) document.body.style.setProperty('--sous-titre', bTitre.offsetTop + bTitre.offsetHeight + 8 + 'px'); }).observe(bTitre);
     const clePanneau = () => bureau() ? 'cartes.panneau.bureau' : 'cartes.panneau';   // sur ordinateur, le panneau s'ouvre en grand tant qu'on ne l'a pas réduit
     const params = new URLSearchParams(location.search);   // lien partagé : ?theme=…&fond=…, et ?ecran pour l'affichage grand écran
     let themeVoulu = params.get('theme');
@@ -843,21 +933,28 @@
       let actif = true; try { actif = localStorage.getItem(cleDirect(cle)) !== 'non'; } catch (e) { /* pas de mémoire : allumé */ }
       const d = { cle, nom, note, actif, fn }; directs.push(d); bDirect.hidden = false; majDirect(); return () => d.actif;
     }
+    /* Une vignette par fond : la vraie tuile du lieu affiché. On choisit à l'œil, comme on feuillette des cartes, plutôt
+       qu'en lisant une liste ; les tuiles (une par fond, une dizaine de Ko) ne sont demandées qu'à l'ouverture. */
+    function vignette(f) {
+      const id = FONDS[f].calques[0]; if (!id) return '';   // le gris est dessiné dans la page : une pastille unie
+      const src = style.sources[id === 'geol1m' ? 'geologie' : id], c = map.getCenter(), z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 18, 14, Math.round(map.getZoom()) + 1)), n = 1 << z;
+      const x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(c.lat * RAD)) / Math.PI) / 2 * n);
+      const u = id === 'plan' ? `${GEOPF}/tms/1.0.0/IGNF_PLAN-IGN-HD/{z}/{x}/{y}.jpeg` : src.tiles[0];
+      return u.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+    }
     function ouvrirFonds() {
-      const ligne = f => `<button data-f="${f}" aria-pressed="${f === fond}">${FONDS[f].nom}<small>${FONDS[f].note}</small></button>`;
-      const anciens = fonds.filter(f => FONDS[f].ancien);
-      /* Un seul réglage des bâtiments, en bas : en volume ou non. Leur style suit le fond (réaliste sur la photo, par usage
-         sur le gris, aux couleurs du plan sur le Plan HD) ; d'office ils sont en volume sur le gris et la photo. */
-      const GROUPES = [['reperer', 'Se repérer'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain']];
-      listeFonds.innerHTML = (directs.length ? '<p>En ce moment</p>' + directs.map(d => `<button data-d="${d.cle}" aria-pressed="${d.actif}">${d.nom}<small>${d.actif ? d.note : 'éteint'}</small></button>`).join('') : '') + GROUPES.map(([g, t]) => { const l = fonds.filter(f => FONDS[f].groupe === g); return l.length ? `<p>${t}</p>` + l.map(ligne).join('') : ''; }).join('')
-        + (anciens.length ? '<p>Cartes anciennes</p>' + anciens.map(ligne).join('') : '');
+      const carre = f => { const v = vignette(f); return `<button class="vf" data-f="${f}" aria-pressed="${f === fond}" title="${propre(FONDS[f].note)}"><i${v ? ` style="background-image:url('${propre(v)}')"` : ' class="uni"'}></i>${FONDS[f].nom}</button>`; };
+      const GROUPES = [['reperer', 'Fond de carte'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain'], ['ancien', 'Cartes anciennes']];
+      listeFonds.innerHTML = GROUPES.map(([g, t]) => { const l = fonds.filter(f => g === 'ancien' ? FONDS[f].ancien : FONDS[f].groupe === g); return l.length ? `<p>${t}</p><div class="vfs">${l.map(carre).join('')}</div>` : ''; }).join('')
+        + `<p class="note">${propre(FONDS[fond].nom)} : ${propre(FONDS[fond].note)}.</p>`
+        + (directs.length ? '<p>En ce moment</p>' + directs.map(d => `<button class="inter" role="switch" data-d="${d.cle}" aria-checked="${d.actif}"><span>${d.nom}<small>${d.note}</small></span></button>`).join('') : '');
       listeFonds.hidden = false;
     }
     listeFonds.onclick = e => {
       const bd = e.target.closest('button[data-d]');
       if (bd) {   // la liste reste ouverte : on voit le réglage changer, et la carte derrière
         e.stopPropagation(); const d = directs.find(x => x.cle === bd.dataset.d); if (!d) return;
-        basculerDirect(d, !d.actif); majDirect(); ouvrirFonds(); return;
+        basculerDirect(d, !d.actif); majDirect(); bd.setAttribute('aria-checked', String(d.actif)); return;
       }
       const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
     bBati.onclick = e => {
@@ -873,7 +970,7 @@
        fonds : les arbres dressés un par un d'après le LiDAR (socle/arbres.js, chargé à la demande), éteints au départ,
        qui suivent la carte. Arbres dressés, le relief revient au sol nu : ils remplacent le couvert en volume. */
     let coucheArbres = null;
-    const chargerArbres = () => window.Socle.arbres ? Promise.resolve() : new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = cfg.racine + 'socle/arbres.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc); });
+    const chargerArbres = () => window.Socle.arbres ? Promise.resolve() : charger('arbres.js');
     const semantique = () => !!(app._arbres && app._arbres.actif);
     const majArbres = () => { bArbres.hidden = !surPhoto(); bArbres.setAttribute('aria-pressed', arbres && !semantique()); bSem.setAttribute('aria-pressed', semantique()); };
     bArbres.onclick = () => mettreArbres(!arbres);
@@ -892,7 +989,7 @@
     bSurvol.onclick = async () => {
       if (volEnCours) { volEnCours.arreter(); return; }
       const t = traceVol(); if (!t) return;
-      if (!window.Socle.survol) { try { await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = cfg.racine + 'socle/survol.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc); }); } catch (e) { app.occupe(true, 'Le survol ne se charge pas pour l\'instant'); setTimeout(() => app.occupe(false), 2500); return; } }
+      if (!window.Socle.survol) { try { await charger('survol.js'); } catch (e) { app.occupe(true, 'Le survol ne se charge pas pour l\'instant'); setTimeout(() => app.occupe(false), 2500); return; } }
       bSurvol.setAttribute('aria-pressed', 'true');
       volEnCours = window.Socle.survol.lancer(app, t.pts, { suivre: t.suivre, fin(alafin) { volEnCours = null; bSurvol.setAttribute('aria-pressed', 'false'); survol.maj(); if (t.fin) t.fin(alafin); } });
     };
@@ -1043,7 +1140,9 @@
         if (range) {
           const min = +range.min || 0, max = range.max === '' ? 100 : +range.max, pas = +range.step || 1, k = Math.max(0.4, Math.min(60, 900 / Math.max(1e-9, max - min)));
           const g = pas * Math.max(1, Math.ceil(50 / (k * pas))), grads = []; for (let v = Math.ceil(min / g) * g; v <= max + 1e-9 && grads.length < 400; v += g) grads.push({ v });
-          o.ruban = { min, max, pas, echelle: k, graduations: grads, lire: () => +range.value, ecrire: v => { range.value = v; range.dispatchEvent(new Event('input', { bubbles: true })); range.dispatchEvent(new Event('change', { bubbles: true })); } };
+          // Un thème dit ce que vaut chaque graduation (l'altitude, le mois) en posant une fonction sur son curseur : range.graduer = v => '1 800 m' ;
+          // ou il donne lui-même ses repères, quand ils ne tombent pas régulièrement (les heures rondes) : range.reperes = () => [{ v, texte }].
+          o.ruban = { min, max, pas, echelle: k, graduations: grads, ecrit: range.graduer ? v => range.graduer(v) : null, reperes: range.reperes ? () => range.reperes() : null, lire: () => +range.value, ecrire: v => { range.value = v; range.dispatchEvent(new Event('input', { bubbles: true })); range.dispatchEvent(new Event('change', { bubbles: true })); } };
           // Où se lit la valeur : ce que le thème désigne, sinon la valeur en gras de la ligne du curseur ou de celle du dessus.
           lectureDe = () => {
             const ligne = range.closest('.ligne'), avant = (ligne || range).previousElementSibling;
@@ -1055,7 +1154,7 @@
         }
         const bts = o.boutons || null, blocs = [].concat(o.bloc || []);
         racine.innerHTML = `<div class="p-tete"><div class="p-entete"></div><p class="p-etat"></p><div class="p-legende legende"></div></div>
-          <div class="p-bas"><button class="p-ferme" hidden aria-label="Fermer ce bloc pour rendre la place à la carte" title="Fermer">×</button><div class="p-bloc"></div>${o.ruban ? '<div class="p-lecture"></div><div class="p-ruban"><div class="p-bande"></div><i></i></div>' : ''}<div class="p-rangs"></div><div class="p-rang p-fixe">${o.date ? '<input type="date" class="p-date" aria-label="Jour">' : ''}${(bts || []).map((x, i) => `<button data-b="${i}"></button>`).join('')}</div></div>`;
+          <div class="p-bas"><button class="p-ferme" hidden aria-label="Fermer ce bloc pour rendre la place à la carte" title="Fermer">×</button><div class="p-bloc"></div>${o.ruban ? '<div class="p-lecture"></div><div class="p-ruban"><div class="p-bande"></div><i></i></div>' : ''}<div class="p-lignes"><div class="p-rangs"></div><div class="p-rang p-fixe">${o.date ? '<input type="date" class="p-date" aria-label="Jour">' : ''}${(bts || []).map((x, i) => `<button data-b="${i}"></button>`).join('')}</div></div></div>`;
         document.body.append(racine); document.body.classList.add('pleintheme'); libre(true);
         let blocFerme = null; const fermeEl = racine.querySelector('.p-ferme');
         const etatEl = racine.querySelector('.p-etat'), legEl = racine.querySelector('.p-legende'), blocEl = racine.querySelector('.p-bloc'), rangsEl = racine.querySelector('.p-rangs');
@@ -1088,8 +1187,11 @@
           } else racine.querySelectorAll('[data-b]').forEach(b => { const d = bts[+b.dataset.b];
             if (typeof d === 'string') { const sb = un(d); b.hidden = !sb; if (sb) { if (b.textContent !== sb.textContent) b.textContent = sb.textContent; const pr = sb.getAttribute('aria-pressed'); pr == null ? b.removeAttribute('aria-pressed') : b.setAttribute('aria-pressed', pr); b.disabled = sb.disabled; } }
             else { const tx = typeof d.texte === 'function' ? d.texte() : d.texte; if (b.textContent !== tx) b.textContent = tx; if (d.actif) b.setAttribute('aria-pressed', String(!!d.actif())); } });
-          if (r) { const v = r.lire(), t = r.texte ? r.texte(v) : lectureDe ? lectureDe() : String(v); lecture.textContent = t; lecture.hidden = !t; bande.style.transform = `translateX(${-(v - r.min) * k}px)`; }
+          // Rien à régler (un thème qu'on lit seulement) : pas de socle vide au bas de l'écran.
+          if (!r) { const pb = racine.querySelector('.p-bas'); pb.classList.remove('vide'); pb.classList.toggle('vide', ![...pb.children].some(x => x.offsetHeight > 4)); }
+          if (r) { graduer(); const v = r.lire(), t = r.texte ? r.texte(v) : lectureDe ? lectureDe() : String(v); lecture.textContent = t; lecture.hidden = !t; bande.style.transform = `translateX(${-(v - r.min) * k}px)`; }
         };
+        let gradue = null, graduer = () => { };   // le texte des graduations peut arriver après coup (une prévision lue ensuite)
         let prevu = false; const veille = new MutationObserver(() => { if (prevu) return; prevu = true; requestAnimationFrame(() => { prevu = false; if (pleinCourant === api) copier(); }); });
         if (corps) veille.observe(corps, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed', 'class', 'hidden', 'disabled', 'style'] });
         // Un toucher sur une copie (légende, bloc, rangée de boutons) est rejoué sur l'original.
@@ -1113,7 +1215,8 @@
         }
         if (r) {
           bande.style.width = (r.max - r.min) * k + 'px';
-          bande.innerHTML = '<div class="p-plages"></div>' + (r.graduations || []).map(g => `<span style="left:${(g.v - r.min) * k}px"${g.texte ? '' : ' class="fin"'}>${g.texte || ''}</span>`).join('');
+          graduer = () => { const h = ((r.reperes && r.reperes()) || r.graduations || []).map(g => { let t = g.texte || ''; if (!t && r.ecrit) { try { t = r.ecrit(g.v) || ''; } catch (e) { t = ''; } } return `<span style="left:${(g.v - r.min) * k}px"${t ? '' : ' class="fin"'}>${t}</span>`; }).join(''); if (h !== gradue) { gradue = h; bande.innerHTML = '<div class="p-plages"></div>' + h; } };
+          graduer();
           let dep = null; const fin = () => { dep = null; ruban.classList.remove('tenu'); };
           ruban.addEventListener('pointerdown', e => { e.preventDefault(); try { ruban.setPointerCapture(e.pointerId); } catch (x) { } dep = { x: e.clientX, v: r.lire() }; ruban.classList.add('tenu'); });
           ruban.addEventListener('pointermove', e => { if (!dep) return; const v = Math.max(r.min, Math.min(r.max, +(Math.round((dep.v - (e.clientX - dep.x) / k) / r.pas) * r.pas).toFixed(4))); if (v !== r.lire()) { r.ecrire(v); api.maj(); } });
@@ -1268,6 +1371,7 @@
         if (app.active) { const a = app.active; a.bouton.setAttribute('aria-pressed', 'false'); app.active = null; try { a.fermer && a.fermer(app); } catch (e) { console.error(e); } }
         reponse.hidden = true; reponse.innerHTML = ''; app.occupe(false); app.sansBulle(); suiviCourant = null; app.repereProfil(null);
         sous.hidden = true; sous.innerHTML = '';
+        if (document.body.classList.contains('couche')) setTimeout(() => caler(true), 60);   // la colonne s'ouvre ou se ferme : le centre de la carte suit
         if (!q) { choixFaits.forEach(f => f(null)); return; }
         app.active = q; q.bouton.setAttribute('aria-pressed', 'true'); q.bouton.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
         choixFaits.forEach(f => f(q));
@@ -1487,7 +1591,7 @@
       menu.querySelector('.retour').onclick = dessinerMenu; menu.querySelector('.fermer').onclick = () => { menu.hidden = true; };
       menu.querySelector('.copier').onclick = async e => { try { await navigator.clipboard.writeText(url); e.target.textContent = 'Copié'; } catch (err) { menu.querySelector('.lien').select(); } };
       try {
-        if (!window.qrcode) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://unpkg.com/qrcode-generator@1.4.4/qrcode.js'; sc.onload = res; sc.onerror = rej; document.head.append(sc); });
+        if (!window.qrcode) await charger('https://unpkg.com/qrcode-generator@1.4.4/qrcode.js');
         const q = window.qrcode(0, 'M'); q.addData(url); q.make();
         const boite = menu.querySelector('.qr'); if (boite) boite.innerHTML = q.createSvgTag({ cellSize: 4, margin: 3, scalable: true });
       } catch (e) { const boite = menu.querySelector('.qr'); if (boite) boite.innerHTML = '<p class="sources">Le code ne se dessine pas pour l\'instant : copie le lien.</p>'; }
@@ -1508,7 +1612,11 @@
     }
 
     // --- Menu : signets (des vues), recherche de lieux, sources ---
-    const AUTRES = [['tarentaise', 'Tarentaise', 'ski de randonnée aux Chapelles'], ['annecy', 'Annecy', 'ski de randonnée : Aravis, Bornes, Bauges'], ['marees', 'Marées', 'de Bréhat au cap Fréhel'], ['baie', 'La baie', 'Saint-Brieuc : mer, oiseaux, champignons, vélo'], ['reunion', 'La Réunion', 'la lumière sur le relief'], ['semnoz', 'Champignons', 'autour d\'Annecy'], ['greolieres', 'Champignons 06', 'Gréolières, Bar-sur-Loup, Sophia'], ['voile', 'Voile', 'de Cerbère à Menton, et la Corse'], ['corse', 'Randos', 'Corse et France, sur le relief']];
+    /* Les autres cartes : relues sur la page d'accueil, qui en est la seule liste (une carte ajoutée là-bas apparaît ici).
+       Une copie tenue à la main dans ce fichier en avait oublié la moitié. */
+    let autresCartes = null;
+    const lireAutres = () => autresCartes || (autresCartes = fetch(cfg.racine).then(r => r.text()).then(t => [...new DOMParser().parseFromString(t, 'text/html').querySelectorAll('section')].map(x => ({ titre: x.querySelector('h2').textContent,
+      cartes: [...x.querySelectorAll('a.carte')].map(a => ({ id: a.getAttribute('href').replace(/\/$/, ''), nom: a.querySelector('b').textContent, note: a.querySelector('span').textContent })).filter(c => c.id !== cfg.id) })).filter(g => g.cartes.length)).catch(() => { autresCartes = null; return []; }));
     const cleSignets = 'cartes.signets.' + cfg.id;
     // Chaque saut (lieu, recherche, position) garde la vue quittée : le bouton Retour y ramène, un saut à la fois.
     const vues = [];
@@ -1632,7 +1740,7 @@
         ${bureau() ? '<details class="pli"><summary>À la souris et au clavier</summary><p class="sources">Glisser déplace la carte, la molette zoome. Clic droit (ou Ctrl) en glissant : incliner et tourner. Flèches, + et − : déplacer et zoomer. <b>/</b> chercher un lieu · <b>L</b> carte seule · <b>F</b> grand écran (puis <b>T</b> thème suivant, <b>R</b> rotation lente) · <b>Échap</b> referme.</p></details>' : ''}
         <h3>Sur un autre appareil</h3><p style="margin:0"><button class="partager">${bureau() ? 'Envoyer cette vue au téléphone' : 'Partager cette vue'}</button></p>
         <h3>Comprendre la carte</h3><p style="margin:0"><button class="methode">Ce que calcule chaque thème, ses limites, les sources</button></p>
-        <h3>Autres cartes</h3><ul class="autres">${AUTRES.filter(a => a[0] !== cfg.id).map(a => `<li><button data-u="${cfg.racine}${a[0]}/">${a[1]}<small>${a[2]}</small></button></li>`).join('')}<li><button data-u="${cfg.racine}">Toutes les cartes<small>page d'accueil</small></button></li></ul>
+        <h3>Autres cartes</h3><p style="margin:0"><button data-u="${cfg.racine}">Toutes les cartes</button></p><div class="autres"></div>
         <p style="text-align:right;margin:10px 0 0"><button class="fermer">Fermer</button></p></div>`;
       const miennes = menu.querySelector('.miennes'), proposees = menu.querySelector('.proposees');
       if (!persos.length) miennes.innerHTML = '<li class="sources">Aucune vue gardée. Cadre la carte comme tu veux la retrouver, donne-lui un nom, puis « Garder ».</li>';
@@ -1651,7 +1759,10 @@
         exag = exag > exag0 ? exag0 : exag0 * 1.8; e.target.setAttribute('aria-pressed', exag > exag0);
         if (!relief3d) mettre3d(true); else map.setTerrain({ source: sourceRelief, exaggeration: exagDe(sourceRelief) });
       };
-      menu.querySelector('.autres').onclick = e => { const b = e.target.closest('button[data-u]'); if (b) location.href = b.dataset.u; };
+      const autres = menu.querySelector('.autres');
+      lireAutres().then(l => { autres.innerHTML = l.map(g => `<details class="pli"><summary>${propre(g.titre)} <small>${g.cartes.length}</small></summary><ul>${g.cartes.map(c => `<li><button data-u="${cfg.racine}${propre(c.id)}/">${propre(c.nom)}<small>${propre(c.note)}</small></button></li>`).join('')}</ul></details>`).join(''); });
+      menu.querySelectorAll('button[data-u]').forEach(b => { b.onclick = () => { location.href = b.dataset.u; }; });
+      autres.onclick = e => { const b = e.target.closest('button[data-u]'); if (b) location.href = b.dataset.u; };
       // Page « méthode » : tous les thèmes de la carte, ce qu'ils calculent, leurs limites ; puis les sources.
       menu.querySelector('.methode').onclick = () => {
         menu.innerHTML = `<div><h3>Comprendre la carte</h3>${app.questions.map(q => `<h4>${propre(q.theme || q.libelle)} — ${propre(q.libelle)}</h4>${q.schema ? `<div class="schema">${q.schema}</div>` : ''}${q.aide ? `<ul class="points">${phrases(q.aide).map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="sources">Ouvre ce thème : son panneau décrit ce qu\'il montre.</p>'}`).join('')}
@@ -1673,7 +1784,13 @@
     if (cfg.pitch > 5) { relief3d = true; map.setTerrain({ source: 'relief', exaggeration: exag }); majPhotos(); majBatiments(); b3d.setAttribute('aria-pressed', 'true'); }
     /* À l'ouverture, la carte d'abord : carte libre (le bouton des fonds, et ☰ pour tout retrouver), sauf si la carte demande
        l'inverse (cfg.ouverture = 'complete'). Les thèmes restent à un toucher. */
-    if (cfg.ouverture !== 'complete' && !bureau()) libre(true);   // sur ordinateur la place ne manque pas : tout est là dès l'ouverture
+    if (cfg.ouverture !== 'complete' && !bureau()) {   // sur ordinateur la place ne manque pas : tout est là dès l'ouverture
+      libre(true); enseigne.hidden = false;
+      const effacer = () => { enseigne.classList.add('part'); setTimeout(() => enseigne.remove(), 700); };
+      setTimeout(effacer, 6000); bRepere.addEventListener('click', effacer, { once: true });
+    }
+    // Les dernières cartes ouvertes sur cet appareil, pour la page d'accueil.
+    garde.ecrire('cartes.recentes', [cfg.id, ...garde.lire('cartes.recentes', []).filter(x => x !== cfg.id)].slice(0, 4));
     caler(false);
     // Fond d'ouverture : celui de la carte, sinon le Plan IGN HD. Le dernier fond choisi n'est pas repris.
     mettreFond(fonds.includes(params.get('fond')) ? params.get('fond') : fonds.includes(cfg.fond) ? cfg.fond : 'plan');
@@ -1684,30 +1801,25 @@
   }
 
   /* Mise à jour. L'appli posée sur l'écran d'accueil garde la page et ses scripts en mémoire : une nouveauté pouvait
-     mettre longtemps à y arriver. À l'ouverture et à chaque retour au premier plan, on compare l'empreinte des fichiers
-     de la page (celle de la copie en mémoire, celle du serveur) ; s'ils diffèrent, un bouton propose de recharger, après
-     avoir rafraîchi la mémoire du navigateur. Rien ne se recharge tout seul : un tracé en cours n'est pas perdu. */
+     mettre longtemps à y arriver. À la publication, chaque page reçoit la marque de la version de son code (?v=… sur ses
+     scripts, relais/publier.py), et socle/version.json porte la dernière. À l'ouverture et à chaque retour au premier plan,
+     on compare les deux ; si elles diffèrent, un bouton propose de recharger. Rien ne se recharge tout seul : un tracé en
+     cours n'est pas perdu.
+     (On comparait avant les empreintes HTTP des fichiers. GitHub les change à chaque publication, même sans rien de neuf
+     dans le code, et le site se republie plusieurs fois par jour pour la vigilance et les bulletins : le bouton s'affichait
+     pour rien.) */
   (function () {
-    const fichiers = () => [location.pathname, ...[...document.querySelectorAll('script[src], link[rel="stylesheet"]')].map(n => n.src || n.href).filter(u => u.startsWith(location.origin))];
-    const empreinte = r => r.headers.get('etag') || r.headers.get('last-modified') || '';
-    const vues = {};   // empreintes des copies en cours d'usage, relevées une fois
-    let bouton = null, enCours = false;
+    const mienne = new URL(SOCLE_ICI).searchParams.get('v'); if (!mienne) return;   // hors publication (essais) : rien à comparer
+    let bouton = null;
     async function verifier() {
-      if (enCours || bouton) return; enCours = true;
-      try {
-        for (const u of fichiers()) {
-          if (!(u in vues)) { try { vues[u] = empreinte(await fetch(u, { method: 'HEAD', cache: 'force-cache' })); } catch (e) { vues[u] = ''; } }
-          const r = await fetch(u, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) continue;
-          const e = empreinte(r); if (e && vues[u] && e !== vues[u]) { proposer(); break; }
-        }
-      } catch (e) { /* hors ligne : on garde la page */ }
-      enCours = false;
+      if (bouton) return;
+      try { const u = new URL(adresse('version.json')); u.search = ''; const r = await fetch(u.href, { cache: 'no-store' }); if (!r.ok) return; const d = await r.json(); if (d.v && d.v !== mienne && !bouton) proposer(); } catch (e) { /* hors ligne : on garde la page */ }
     }
     function proposer() {
       bouton = el('button', { class: 'maj' }, 'Nouvelle version · recharger');
       bouton.onclick = async () => {
         bouton.textContent = 'Mise à jour…';
-        try { await Promise.all(fichiers().map(u => fetch(u, { cache: 'reload' }))); } catch (e) { /* on recharge quand même */ }
+        try { await fetch(location.pathname, { cache: 'reload' }); } catch (e) { /* on recharge quand même */ }   // la page suffit : ses scripts changent d'adresse avec la version
         location.reload();
       };
       document.body.append(bouton);
@@ -1775,5 +1887,5 @@
     };
   }
 
-  window.Socle = { RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts, editeurPoints };
+  window.Socle = { charger, module, RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts, editeurPoints };
 })();

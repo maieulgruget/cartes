@@ -123,23 +123,35 @@
       if (!opts.vent || !ventOn()) return;
       const discret = opts.vent === 'discret'; if (discret && map.getZoom() < 12.5) return;
       const vue = app.emprise(0); if (!force && dedans(grilleVent, vue)) return;
-      /* En discret, la grille suit l'écran et non la vue : une flèche tous les 110 points environ, quel que soit le zoom.
-         Avec 4 × 4 points sur la vue élargie, il n'en restait que deux ou trois à l'écran, trop espacées pour qu'on y lise
-         un champ de vent. De très près, plusieurs flèches tombent dans la même maille du modèle et se répètent : c'est voulu. */
-      const b = app.emprise(0.25), cv = map.getCanvas(), la = [], lo = [];
-      const nx = discret ? Math.min(9, Math.max(4, Math.round(cv.clientWidth * 1.5 / 110))) : 6, ny = discret ? Math.min(14, Math.max(4, Math.round(cv.clientHeight * 1.5 / 110))) : 6;
-      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / nx).toFixed(4)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / ny).toFixed(4)); }
+      // En discret, les flèches suivent l'écran et non la vue : une tous les 110 points environ, quel que soit le zoom.
+      const b = app.emprise(0.25), cv = map.getCanvas(), la = [], lo = [], n = discret ? 4 : 6;
+      const place = (i, j, nx, ny) => [b[0] + (b[2] - b[0]) * (i + 0.5) / nx, b[3] - (b[3] - b[1]) * (j + 0.5) / ny];
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = place(i, j, n, n); lo.push(p[0].toFixed(3)); la.push(p[1].toFixed(3)); }
       const r = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
-      const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length) return;
-      // Seulement sur la mer : le point du modèle est à l'altitude zéro (son relief de 90 m ne connaît pas l'estran).
-      const feats = l.map((p, k) => p && p.current && (discret || p.elevation == null || p.elevation <= 0.5) ? { type: 'Feature', properties: { v: Math.round(p.current.wind_speed_10m), d: (p.current.wind_direction_10m + 180) % 360 }, geometry: { type: 'Point', coordinates: [+lo[k], +la[k]] } } : null).filter(Boolean);
+      const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length || !ventOn()) return;
+      const point = (p, v, d) => ({ type: 'Feature', properties: { v: Math.round(v), d: (d + 180) % 360 }, geometry: { type: 'Point', coordinates: p } });
+      let feats;
+      if (!discret) {
+        // Seulement sur la mer : le point du modèle est à l'altitude zéro (son relief de 90 m ne connaît pas l'estran).
+        feats = l.map((p, k) => p && p.current && (p.elevation == null || p.elevation <= 0.5) ? point([+lo[k], +la[k]], p.current.wind_speed_10m, p.current.wind_direction_10m) : null).filter(Boolean);
+      } else {
+        /* Seize points lus, et les flèches de l'écran interpolées entre eux (par composantes est et nord). Demander un point
+           par flèche en lisait jusqu'à 126 à chaque déplacement, pour des mailles du modèle qui se répétaient, d'un service
+           gratuit mais compté (10 000 appels par jour). */
+        if (l.some(p => !p || !p.current)) return;
+        const U = l.map(p => -p.current.wind_speed_10m * Math.sin(p.current.wind_direction_10m * RAD)), V = l.map(p => -p.current.wind_speed_10m * Math.cos(p.current.wind_direction_10m * RAD));
+        const nx = Math.min(9, Math.max(4, Math.round(cv.clientWidth * 1.5 / 110))), ny = Math.min(14, Math.max(4, Math.round(cv.clientHeight * 1.5 / 110)));
+        const lire = (T, x, y) => { const i = Math.min(n - 2, Math.max(0, Math.floor(x))), j = Math.min(n - 2, Math.max(0, Math.floor(y))), u = Math.min(1, Math.max(0, x - i)), v = Math.min(1, Math.max(0, y - j)), k = j * n + i; return (T[k] * (1 - u) + T[k + 1] * u) * (1 - v) + (T[k + n] * (1 - u) + T[k + n + 1] * u) * v; };
+        feats = [];
+        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) / nx * n - 0.5, y = (j + 0.5) / ny * n - 0.5, e = lire(U, x, y), o = lire(V, x, y); feats.push(point(place(i, j, nx, ny), Math.hypot(e, o), (Math.atan2(-e, -o) / RAD + 360) % 360)); }
+      }
       grilleVent = { b };
       const data = { type: 'FeatureCollection', features: feats };
       imageFleche();
       if (map.getSource('direct-vent')) map.getSource('direct-vent').setData(data);
       else {
         map.addSource('direct-vent', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', minzoom: discret ? 12.5 : 0, layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
+        map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', minzoom: discret ? 12.5 : 0, layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
           'icon-size': discret ? ['interpolate', ['linear'], ['get', 'v'], 0, 0.6, 20, 0.85, 45, 1.1] : ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
           'text-field': ['concat', ['to-string', ['get', 'v']], ''], 'text-size': discret ? 11 : 10, 'text-offset': [0, discret ? 1.5 : 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true, 'text-padding': discret ? 6 : 2 },
           paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.75)', 'text-halo-width': 1.3, 'icon-opacity': discret ? 0.92 : 0.9, 'text-opacity': discret ? 0.95 : 1 } });
@@ -300,7 +312,7 @@
       if (map.getSource('direct-houle')) map.getSource('direct-houle').setData(data);
       else {
         map.addSource('direct-houle', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre && ventOn() ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
+        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre && ventOn() ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
           'text-field': ['get', 'h'], 'text-size': 10, 'text-offset': [0, 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true },
           paint: { 'text-color': '#cfeeff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': 0.9 } });
       }

@@ -14,6 +14,10 @@
 <link rel="icon" href="icone-180.png">
 <title>Marées — de Bréhat au cap Fréhel</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preload" href="../socle/style-gris.json" as="fetch" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="../socle/socle.css">
@@ -105,6 +109,8 @@
   // Jour choisi au calendrier (aaaa-mm-jj), ou rien pour « maintenant ». Les thèmes de marée partent tous de cet instant.
   let jourChoisi = null;
   const depart = () => jourChoisi ? Socle.lumiere.instant('Europe/Paris', jourChoisi, 0).getTime() : Date.now();
+  // Repères d'une frise de n pas de dix minutes partant de t0 : une graduation toutes les trois heures rondes, le jour à minuit.
+  const heuresRondes = (t0, n) => { const l = []; for (let t = Math.ceil(t0 / 36e5) * 36e5; t <= t0 + n * 6e5; t += 36e5) { const h = +new Date(t).toLocaleString('fr-FR', { hour: '2-digit', hour12: false, timeZone: 'Europe/Paris' }).slice(0, 2) % 24; if (h % 3 === 0) l.push({ v: (t - t0) / 6e5, texte: h ? h + ' h' : new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'Europe/Paris' }) }); } return l; };
   const champJour = () => `<div class="ligne"><input type="date" class="jourm" value="${jourChoisi || Socle.lumiere.maintenant('Europe/Paris').jour}"><button class="nowm">Maintenant</button></div>`;
   function brancherJour(c, apres) {
     const ch = c.querySelector('.jourm'); if (!ch) return;
@@ -181,6 +187,7 @@
         c.querySelector('.etat').innerHTML = `${jour(t)} à <span class="fort">${hhmm(t)}</span> : mer à <span class="fort">${m(niv)}</span>, elle ${sens ? 'monte' : 'descend'}. ${ex.slice(0, 2).map(e => `${e.pm ? 'Pleine' : 'Basse'} mer vers ${hhmm(e.t)} (${m(e.h)})`).join(', ')}.` + mention(s, t);
         c.querySelector('.horaire').innerHTML = 'Horaire sur 24 h : ' + extremes(s, t0, t0 + 25 * 36e5).map(e => `${e.pm ? 'PM' : 'BM'} ${hhmm(e.t)} (${m(e.h)})`).join(' · ');
       };
+      c.querySelector('.h').reperes = () => heuresRondes(depart(), 288);
       brancherJour(c, () => { c.querySelector('.h').value = 0; dessiner(); });
       // Animation : la mer avance de 20 minutes par image, sur 24 heures, puis s'arrête.
       const bAnim = c.querySelector('.anim'), arreter = () => { clearInterval(q1.minuterie); q1.minuterie = null; bAnim.textContent = '▶ Animer 24 h'; };
@@ -224,6 +231,7 @@
       };
       q2.dernier = null;
       const dessiner = async () => { const g = await estran(); if (app.active !== q2) return; libre = c.querySelector('.h').value / 10; c.querySelector('.niv').textContent = m(libre); peindreMer(g, libre); if (q2.dernier) q2.lire(q2.dernier); };
+      c.querySelector('.h').graduer = v => m(v / 10);
       c.querySelector('.h').oninput = dessiner; app.suivre(q2, dessiner); await dessiner();
     },
     toucher(app, ll) { if (q2.lire) { q2.dernier = ll; q2.lire(ll); } },

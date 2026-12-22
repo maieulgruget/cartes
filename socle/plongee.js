@@ -19,162 +19,14 @@
   const casse = s => String(s).toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (m0, a, b) => a + b.toUpperCase()).replace(/\b(Ii|Iii|Iv)\b/g, x => x.toUpperCase());
   const distM = (a, b) => { const dx = (a[0] - b[0]) * Math.cos((a[1] + b[1]) / 2 * RAD), dy = a[1] - b[1]; return Math.hypot(dx, dy) * 111200; };
 
-  // ---------- Relief : tuiles du secteur, relief mondial autour ----------
+  // ---------- Relief et fond : préparés par socle/plongee-tuiles.js, dans l'atelier du socle ----------
   let D = null;   // données du secteur
-  const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
-  function dansIndex(z, x, y) { const t = D.index.tuiles[z]; return !!t && x >= t[0] && x <= t[1] && y >= t[2] && y <= t[3]; }
-  /* Hors du secteur : le relief mondial (tuiles « terrarium » de 256 points). Une seule tuile mondiale, au zoom 12 au
-     plus (et, quand la carte le demande, celle du zoom 10 pour la mer : c'est à ces zooms que ce relief porte les fonds
-     marins, et la mer garde alors sa teinte au-delà du secteur), sert toutes les tuiles de la carte qu'elle recouvre : elle est décodée une fois, puis relue en douceur pour
-     chaque tuile de 512 points demandée. Loin du secteur le détail n'apporte rien, et l'horizon d'une vue inclinée ne
-     coûte plus qu'une poignée de requêtes. */
-  const cacheMonde = new Map();
-  function mondeDecode(z, x, y) {
-    const cle = z + '/' + x + '/' + y;
-    if (!cacheMonde.has(cle)) {
-      cacheMonde.set(cle, (async () => {
-        const r = await fetch(`${TERRARIUM}${z}/${x}/${y}.png`); if (!r.ok) return null;
-        const c = document.createElement('canvas'); c.width = c.height = 256; const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(await createImageBitmap(await r.blob()), 0, 0);
-        const d = ctx.getImageData(0, 0, 256, 256).data, a = new Float32Array(65536);
-        for (let k = 0; k < 65536; k++) a[k] = d[4 * k] * 256 + d[4 * k + 1] + d[4 * k + 2] / 256 - 32768;
-        return a;
-      })().catch(() => null));
-      if (cacheMonde.size > 24) cacheMonde.delete(cacheMonde.keys().next().value);
-    }
-    return cacheMonde.get(cle);
-  }
-  // Lecture adoucie d'une tuile mondiale de zoom zz pour la tuile (z, x, y) : renvoie une fonction (i, j) -> altitude.
-  async function lecteurMonde(zz, z, x, y) {
-    const f = 1 << (z - zz), a = await mondeDecode(zz, Math.floor(x / f), Math.floor(y / f));
-    if (!a) return null;
-    const ox = (x % f) * 256 / f, oy = (y % f) * 256 / f, pas = 256 / f / 512;
-    return (i, j) => {
-      const sy = Math.min(254.999, Math.max(0, oy + (j + 0.5) * pas - 0.5)), j0 = sy | 0, v = sy - j0;
-      const sx = Math.min(254.999, Math.max(0, ox + (i + 0.5) * pas - 0.5)), i0 = sx | 0, u = sx - i0, k = j0 * 256 + i0;
-      return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + 256] * (1 - u) + a[k + 257] * u) * v;
-    };
-  }
-  async function monde512(z, x, y) {
-    // Dans une mer à marée (zMonde 10), la mer vient du petit zoom, qui porte les fonds ; la terre garde le zoom 12.
-    const fin = await lecteurMonde(Math.min(z, 12), z, x, y), gros = D.zMonde < 12 && z > D.zMonde ? await lecteurMonde(D.zMonde, z, x, y) : null;
-    const c = document.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d'), im = ctx.createImageData(512, 512), d = im.data;
-    for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
-      let alt = fin ? fin(i, j) : 0;
-      if (gros && alt === 0) alt = Math.min(0, gros(i, j));
-      const t = alt + 32768, q = 4 * (j * 512 + i); d[q] = Math.floor(t / 256); d[q + 1] = Math.floor(t) % 256; d[q + 2] = Math.floor((t - Math.floor(t)) * 256); d[q + 3] = 255;
-    }
-    ctx.putImageData(im, 0, 0);
-    return (await new Promise(res => c.toBlob(res, 'image/png'))).arrayBuffer();
-  }
-  // Le relief 3D et la teinte de l'eau demandent les mêmes tuiles : chacune n'est préparée qu'une fois.
+  let tuiles = null;   // { tuileAlti } : les altitudes d'une tuile du secteur, lues par la page pour répondre en un point
   let ISO_ECHELLE = true;   // filtre des isobathes selon l'échelle, fixé à l'installation
-  const cacheRelief = new Map();
-  function brancher() {
-    if (brancher.fait) return; brancher.fait = true;
-    maplibregl.addProtocol('plongee', async (params) => {
-      const cle = params.url;
-      if (!cacheRelief.has(cle)) {
-        const [z, x, y] = cle.replace('plongee://', '').split('/').map(Number);
-        cacheRelief.set(cle, (async () => {
-          if (dansIndex(z, x, y)) { const r = await fetch(`${D.racine}relief/${z}/${x}/${y}.png`); if (r.ok) return r.arrayBuffer(); }
-          if (z > ZT() && dansIndex(ZT(), x >> (z - ZT()), y >> (z - ZT()))) { const b = await fine512(z, x, y); if (b) return b; }
-          return monde512(z, x, y);
-        })());
-        if (cacheRelief.size > 120) cacheRelief.delete(cacheRelief.keys().next().value);
-      }
-      return { data: (await cacheRelief.get(cle)).slice(0) };
-    });
-  }
-  /* ---------- Le fond vu de près ----------
-     L'image du fond s'arrête au zoom des tuiles (3,5 m par point à Antibes, 6 m en baie de Saint-Brieuc). Au-delà, la
-     carte l'étirait : des aplats flous aux bords en marches d'escalier. Les tuiles plus fines sont maintenant calculées
-     dans la page à partir de la dernière tuile réelle :
-       - elle est relue en douceur, et ses limites (sable, herbier, roche) sont un peu bousculées par un bruit lent, pour
-         qu'un bord naturel ne soit plus une droite floue ;
-       - un grain lui est ajouté, qui dépend de ce que l'image montre : rides et piqueté sur le sable (clair), touffes
-         serrées sur l'herbier (vert), marbrures plus dures sur la roche (sombre).
-     Ce grain est un habillage, pas une mesure : il ne montre rien que le relevé ne sache. Il est le même d'une tuile à
-     l'autre (il ne dépend que de la position sur la Terre), et s'efface en dézoomant. */
-  const cacheFond = new Map(), cacheFondSrc = new Map(); let fileFond = Promise.resolve();
-  const dansFond = (z, x, y) => { const t = D.indexFond && D.indexFond.tuiles[z]; return !!t && x >= t[0] && x <= t[1] && y >= t[2] && y <= t[3]; };
-  // Bruit de valeur, continu, entre 0 et 1 : le même en un point donné quelle que soit la tuile qui le demande.
-  const alea = (i, j) => { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
-  const bruit = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (alea(i, j) * (1 - a) + alea(i + 1, j) * a) * (1 - b) + (alea(i, j + 1) * (1 - a) + alea(i + 1, j + 1) * a) * b; };
-  function tuileFond(x, y) {
-    const cle = x + '/' + y;
-    if (!cacheFondSrc.has(cle)) {
-      cacheFondSrc.set(cle, (async () => {
-        const r = await fetch(`${D.racine}fond/${ZT()}/${x}/${y}.webp`); if (!r.ok) return null;
-        const c = document.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(await createImageBitmap(await r.blob()), 0, 0);
-        return ctx.getImageData(0, 0, 512, 512).data;
-      })().catch(() => null));
-      if (cacheFondSrc.size > 16) cacheFondSrc.delete(cacheFondSrc.keys().next().value);
-    }
-    return cacheFondSrc.get(cle);
-  }
-  async function fondFin(z, x, y) {
-    const dz = z - ZT(), n = 1 << dz, src = await tuileFond(x >> dz, y >> dz); if (!src) return null;
-    const im = new ImageData(512, 512), d = im.data;
-    const x0 = (x & (n - 1)) * 512 / n, y0 = (y & (n - 1)) * 512 / n, pas = 1 / n;
-    // Position en points du zoom 18 (une vingtaine de centimètres) : l'unité du grain.
-    const k18 = Math.pow(2, 18 - z), gx = x * 512 * k18, gy = y * 512 * k18, force = Math.min(1, 0.35 + 0.22 * dz);
-    for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
-      const wx = gx + i * k18, wy = gy + j * k18;
-      // Bords bousculés : on lit la tuile un peu à côté, d'un écart lent (une quinzaine de mètres) et d'un écart court.
-      const ex = (bruit(wx / 70, wy / 70) - 0.5) * 2.2 + (bruit(wx / 17 + 31, wy / 17) - 0.5) * 0.9, ey = (bruit(wx / 70 + 57, wy / 70 + 13) - 0.5) * 2.2 + (bruit(wx / 17, wy / 17 + 91) - 0.5) * 0.9;
-      const sx = Math.min(510.999, Math.max(0, x0 + (i + 0.5) * pas - 0.5 + ex)), sy = Math.min(510.999, Math.max(0, y0 + (j + 0.5) * pas - 0.5 + ey));
-      const a = sx | 0, b = sy | 0, u = sx - a, v = sy - b, p = 4 * (b * 512 + a), w00 = (1 - u) * (1 - v), w10 = u * (1 - v), w01 = (1 - u) * v, w11 = u * v;
-      let r = src[p] * w00 + src[p + 4] * w10 + src[p + 2048] * w01 + src[p + 2052] * w11, g = src[p + 1] * w00 + src[p + 5] * w10 + src[p + 2049] * w01 + src[p + 2053] * w11, bl = src[p + 2] * w00 + src[p + 6] * w10 + src[p + 2050] * w01 + src[p + 2054] * w11;
-      const al = src[p + 3] * w00 + src[p + 7] * w10 + src[p + 2051] * w01 + src[p + 2055] * w11;
-      // Ce que l'image montre ici : herbier (vert), roche (sombre), sinon sédiment.
-      const lum = (r + g + bl) / 3, vert = Math.max(0, Math.min(1, (g - (r + bl) / 2 - 8) / 14)), roche = (1 - vert) * Math.max(0, Math.min(1, (78 - lum) / 30)), sable = 1 - vert - roche;
-      const fin = bruit(wx / 2.3, wy / 2.3) - 0.5, moyen = bruit(wx / 9, wy / 9) - 0.5, large = bruit(wx / 38, wy / 38) - 0.5;
-      // Sable : rides parallèles, dont l'orientation et le pas tournent lentement, et un piqueté fin.
-      const cap = large * 2.2 + 0.6, rides = Math.sin((wx * Math.cos(cap) + wy * Math.sin(cap)) / 3.1 + moyen * 5) * (0.5 + moyen);
-      // Herbier : touffes serrées, plus contrastées. Roche : marbrures dures (le pli du bruit).
-      const touffes = (bruit(wx / 3.4, wy / 6.5) - 0.5) * 1.5 + fin * 0.8, marbre = (Math.abs(moyen) * 2 - 0.5) * 1.3 + fin * 0.9;
-      const t = 1 + force * (sable * (0.05 * rides + 0.07 * fin + 0.06 * large) + vert * (0.22 * touffes + 0.08 * large) + roche * (0.2 * marbre + 0.1 * large));
-      const q = 4 * (j * 512 + i); d[q] = Math.max(0, Math.min(255, r * t)); d[q + 1] = Math.max(0, Math.min(255, g * t)); d[q + 2] = Math.max(0, Math.min(255, bl * t)); d[q + 3] = al;
-    }
-    return im;   // rendue telle quelle à la carte : l'encoder en image attendait un temps mort que l'animation ne laisse pas
-  }
-  function brancherFond() {
-    if (brancherFond.fait) return; brancherFond.fait = true;
-    maplibregl.addProtocol('plfond', async (params) => {
-      const cle = params.url, [z, x, y] = cle.replace('plfond://', '').split('/').map(Number);
-      if (z <= ZT()) { if (!dansFond(z, x, y)) throw new Error('hors du secteur'); const r = await fetch(`${D.racine}fond/${z}/${x}/${y}.webp`); if (!r.ok) throw new Error('tuile absente'); return { data: await r.arrayBuffer() }; }
-      if (!dansFond(ZT(), x >> (z - ZT()), y >> (z - ZT()))) throw new Error('hors du secteur');
-      // Une tuile à la fois, en laissant la main entre deux : le calcul (un dixième de seconde environ) ne fige pas la carte.
-      if (!cacheFond.has(cle)) { const p = fileFond.then(() => new Promise(r => setTimeout(r, 0))).then(() => fondFin(z, x, y)).catch(() => null); fileFond = p; cacheFond.set(cle, p); if (cacheFond.size > 28) cacheFond.delete(cacheFond.keys().next().value); }
-      const im = await cacheFond.get(cle); if (!im) throw new Error('tuile absente');
-      return { data: await createImageBitmap(im) };
-    });
-  }
-  // Zoom le plus fin des tuiles du secteur (14 à Antibes : 3,5 m ; 13 en baie de Saint-Brieuc : 6 m).
-  const ZT = () => D.zt;
-  // Altitudes d'une tuile du secteur à son zoom le plus fin (512 × 512), décodées une fois et gardées un moment.
-  const cacheAlti = new Map();
-  function tuileAlti(x, y) {
-    const cle = x + '/' + y;
-    if (!cacheAlti.has(cle)) {
-      cacheAlti.set(cle, (async () => {
-        if (!dansIndex(ZT(), x, y)) return null;
-        const r = await fetch(`${D.racine}relief/${ZT()}/${x}/${y}.png`); if (!r.ok) return null;
-        const c = document.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(await createImageBitmap(await r.blob()), 0, 0);
-        const d = ctx.getImageData(0, 0, 512, 512).data, a = new Float32Array(512 * 512);
-        for (let k = 0; k < a.length; k++) a[k] = d[4 * k] * 256 + d[4 * k + 1] + d[4 * k + 2] / 256 - 32768;
-        return a;
-      })().catch(() => null));
-      if (cacheAlti.size > 30) cacheAlti.delete(cacheAlti.keys().next().value);
-    }
-    return cacheAlti.get(cle);
-  }
+  const ZT = () => D.zt;   // zoom le plus fin des tuiles du secteur (14 à Antibes : 3,5 m ; 13 en baie de Saint-Brieuc : 6 m)
   // Altitude d'un point (m, zéro des cartes terrestres), lue dans les tuiles du secteur. NaN hors secteur.
   async function altitudeAbs(lon, lat) {
-    const [fx, fy] = tuileDe(lon, lat, ZT()), x = Math.floor(fx), y = Math.floor(fy), a = await tuileAlti(x, y); if (!a) return NaN;
+    const [fx, fy] = tuileDe(lon, lat, ZT()), x = Math.floor(fx), y = Math.floor(fy), a = await tuiles.tuileAlti(x, y); if (!a) return NaN;
     const px = Math.min(510.999, Math.max(0, (fx - x) * 512 - 0.5)), py = Math.min(510.999, Math.max(0, (fy - y) * 512 - 0.5)), i = px | 0, j = py | 0, u = px - i, v = py - j, k = j * 512 + i;
     return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + 512] * (1 - u) + a[k + 513] * u) * v;
   }
@@ -183,22 +35,6 @@
      qu'une profondeur est toujours une hauteur d'eau à cet instant. */
   let MER = 0;
   const altitude = async (lon, lat) => (await altitudeAbs(lon, lat)) - MER;
-  // Tuile demandée plus fine que celles du secteur : relue dans la tuile du secteur qui la contient, puis recodée.
-  async function fine512(z, x, y) {
-    const f = 1 << (z - ZT()), a = await tuileAlti(Math.floor(x / f), Math.floor(y / f)); if (!a) return null;
-    const c = document.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d'), im = ctx.createImageData(512, 512), d = im.data;
-    const ox = (x % f) * 512 / f, oy = (y % f) * 512 / f, pas = 1 / f;
-    for (let j = 0; j < 512; j++) {
-      const sy = Math.min(510.999, Math.max(0, oy + (j + 0.5) * pas - 0.5)), j0 = sy | 0, v = sy - j0;
-      for (let i = 0; i < 512; i++) {
-        const sx = Math.min(510.999, Math.max(0, ox + (i + 0.5) * pas - 0.5)), i0 = sx | 0, u = sx - i0, k = j0 * 512 + i0;
-        const t = (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + 512] * (1 - u) + a[k + 513] * u) * v + 32768, q = 4 * (j * 512 + i);
-        d[q] = Math.floor(t / 256); d[q + 1] = Math.floor(t) % 256; d[q + 2] = Math.floor((t - Math.floor(t)) * 256); d[q + 3] = 255;
-      }
-    }
-    ctx.putImageData(im, 0, 0);
-    return (await new Promise(res => c.toBlob(res, 'image/png'))).arrayBuffer();
-  }
   const dansSecteur = (lon, lat) => { const e = D.index.emprise; return lon > e[0] && lon < e[2] && lat > e[1] && lat < e[3]; };
   const dansLidar = (lon, lat) => D.lidar.some(pg => dansPoly(pg, lon, lat));
   function dansAnneau(r, x, y) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; }
@@ -730,14 +566,14 @@
   async function installer(app, opts) {
     styles();
     const map = app.map, racine = opts.donnees;
-    const [index, fonds, habitats, indexFond] = await Promise.all([
-      fetch(racine + 'relief/index.json').then(r => r.json()), fetch(racine + 'fonds.json').then(r => r.json()),
-      fetch(racine + 'habitats.json').then(r => r.json()), fetch(racine + 'fond/index.json').then(r => r.ok ? r.json() : null).catch(() => null)]);
+    const lire = nom => fetch(racine + nom).then(r => r.json()), siPresent = (nom, sinon) => fetch(racine + nom).then(r => r.ok ? r.json() : sinon).catch(() => sinon);
+    // Tout est demandé d'un coup ; les herbiers dès que « fonds » a dit s'il y en a.
+    const pFonds = lire('fonds.json');
+    const [index, fonds, habitats, indexFond, reperes, herbiers] = await Promise.all([lire('relief/index.json'), pFonds, lire('habitats.json'), siPresent('fond/index.json', null),
+      siPresent('reperes.json', []), pFonds.then(f => f.herbiers ? siPresent('herbiers.json', null) : null)]);
     // Les herbiers n'existent que si le script de préparation les a trouvés (fonds.herbiers) : pas de requête perdue sinon.
     // Repères nommés de la côte (relais/plongee_reperes.py), s'ils existent : ils situent les secs et les tombants sans nom.
-    const reperes = await fetch(racine + 'reperes.json').then(r => r.ok ? r.json() : []).catch(() => []);
     const pres = c => { let mieux = null, dm = 1500; for (const r of reperes) { const d = distM(c, r); if (d < dm) { dm = d; mieux = r[2]; } } return mieux ? ', ' + mieux : ''; };
-    const herbiers = fonds.herbiers ? await fetch(racine + 'herbiers.json').then(r => r.ok ? r.json() : null).catch(() => null) : null;
     D = { racine, index, fonds, habitats, herbiers, indexFond, zt: Math.max(...Object.keys(index.tuiles).map(Number)), zMonde: opts.zoomMonde || 12, zPoissons: opts.zoomPoissons || 13.8, zBancs: opts.zoomBancs || opts.zoomPoissons || 13.8, echellePoissons: opts.echellePoissons || 1, bancsMax: opts.bancsMax || 26,   // une carte pédagogique les veut plus gros et plus nombreux
       nordFerme: opts.nordFerme !== false };
     const NV = fonds.niveaux || { haut: 0, moyen: 0, bas: 0 }, TX = Object.assign({ releve: 'relevé au lidar (1 m)', autre: 'modèle à 100 m : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN, HOMONIM Shom, natures de fond Shom' }, opts.textes || {});
@@ -745,7 +581,8 @@
     MER = NV.moyen;
     const de = k => fonds.features.filter(f => f.properties.k === k);
     D.natures = de('nature'); D.lidar = de('lidar').map(f => f.geometry);
-    brancher();
+    // Adresse complète du dossier : l'atelier ne lit pas les chemins comme la page.
+    tuiles = await S.module('plongee', 'plongee-tuiles.js', { racine: new URL(racine, location.href).href, index, indexFond, zt: D.zt, zMonde: D.zMonde });
     // Le relief du socle devient celui du secteur : terre et fonds marins. Le modèle de surface (arbres) n'a pas de sens ici.
     app.forcerSolNu(true);
     // Relief déjà affiché (carte ouverte en 3D) : le retirer le temps du changement, sinon MapLibre recoud les tuiles
@@ -755,7 +592,6 @@
     if (terrain) map.once('idle', () => { if (!map.getTerrain()) map.setTerrain(terrain); });
     const e = index.emprise;
     // Avec l'index des tuiles du fond, les zooms plus fins sont calculés dans la page (« le fond vu de près ») ; sans lui, la carte étire la dernière tuile, comme avant.
-    if (indexFond) brancherFond();
     map.addSource('pl-fond', { type: 'raster', tiles: [indexFond ? 'plfond://{z}/{x}/{y}' : racine + 'fond/{z}/{x}/{y}.webp'], tileSize: 512, minzoom: 10, maxzoom: indexFond ? Math.min(17, D.zt + 3) : D.zt, bounds: e, attribution: TX.credit });
     map.addLayer({ id: 'pl-fond', type: 'raster', source: 'pl-fond', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'analyses');
     map.addSource('pl-vect', { type: 'geojson', data: fonds });
@@ -983,7 +819,7 @@
           <div class="ligne"><label style="min-width:84px">Niveau</label><input type="range" class="n" min="${FOND_MIN}" max="${T ? NV.haut : 0}" step="${T ? 0.1 : 1}" value="${niveau}" style="flex:1"><span class="fort v-n" style="min-width:84px;text-align:right"></span></div>
           <div class="puces">${boutons}</div>
           <div class="legende">${BANDES.filter(b => !T || b[0] < 60).map((b, i) => `<span><i style="background:${b[1]}"></i>${BANDES[i + 1] && (!T || BANDES[i + 1][0] <= 60) ? b[0] + '–' + BANDES[i + 1][0] + ' m' : 'plus de ' + b[0] + ' m'}</span>`).join('')}${T ? '' : '<span><i style="background:transparent;border:1.5px dashed #e8be5a"></i>limite du lidar</span>'}</div>`);
-        const r = c.querySelector('.n');
+        const r = c.querySelector('.n'); r.graduer = v => (v < 0 ? '−' : T && v > 0 ? '+' : '') + m(Math.abs(v));
         const aller = v => { niveau = v; r.value = v; maj(c); };
         r.oninput = () => { if (anim) { cancelAnimationFrame(anim); anim = null; } aller(+r.value); };
         const clic = (sel, f) => { const b = c.querySelector(sel); if (b) b.onclick = f; };
@@ -1039,6 +875,7 @@
         const c = q._c = app.repondre(q.libelle, `<p class="etat"></p>
           <div class="ligne"><label style="min-width:84px">Profondeur</label><input type="range" class="p" min="0" max="40" step="1" value="${prof}" style="flex:1"><span class="fort v-p" style="min-width:56px;text-align:right"></span></div>
           <div class="pl-nuancier"></div><p class="petit2 pl-soleil"></p>`);
+        c.querySelector('.p').graduer = v => v + ' m';
         c.querySelector('.p').oninput = e => { prof = +e.target.value; maj(c); };
         maj(c);
       };
@@ -1402,6 +1239,7 @@
           <div class="legende"></div>`);
         // La légende se touche : chaque classe d'exposition se masque ou se rétablit.
         app.legende(c, CLASSES_ABRI.map(k => ({ cle: k[0], couleur: k[1], texte: k[2] })), poserAbri, masquesAbri);
+        c.querySelector('.hh').reperes = () => Array.from({ length: 85 }, (_, v) => ({ v, d: dateDe(v) })).filter(x => +heure(x.d).slice(0, 2) % 6 === 0).map(x => ({ v: x.v, texte: +heure(x.d).slice(0, 2) ? +heure(x.d).slice(0, 2) + ' h' : jour(x.d) }));
         c.querySelector('.hh').oninput = e => { h = +e.target.value; maj(c); };
         map.setPaintProperty('pl-eau', 'color-relief-color', regleUnie(MER));
         await maj(c);
