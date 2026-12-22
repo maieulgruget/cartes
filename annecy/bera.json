@@ -1,22 +1,25 @@
 {
- "maj": "2026-12-22T13:53+00:00",
+ "maj": "2026-12-22T21:00+00:00",
  "massifs": {
   "2": {
    "nom": "Aravis",
-   "redige": "2026-12-21T16:00:00",
-   "valable": "2026-12-22T18:00:00",
+   "redige": "2026-12-22T16:00:00",
+   "valable": "2026-12-23T18:00:00",
    "risque1": 2,
-   "loc1": "<1700",
-   "altitude": 1700,
+   "loc1": "<1800",
+   "altitude": 1800,
    "risque2": 3,
-   "loc2": ">1700",
+   "loc2": ">1800",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1700m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
     "E",
     "SE",
+    "S",
+    "SO",
+    "O",
     "NO"
    ],
    "enneigement": {
@@ -43,20 +46,23 @@
   },
   "4": {
    "nom": "Bauges",
-   "redige": "2026-12-21T16:00:00",
-   "valable": "2026-12-22T18:00:00",
+   "redige": "2026-12-22T16:00:00",
+   "valable": "2026-12-23T18:00:00",
    "risque1": 2,
-   "loc1": "<1700",
-   "altitude": 1700,
+   "loc1": "<1800",
+   "altitude": 1800,
    "risque2": 3,
-   "loc2": ">1700",
+   "loc2": ">1800",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1700m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
     "E",
     "SE",
+    "S",
+    "SO",
+    "O",
     "NO"
    ],
    "enneigement": {

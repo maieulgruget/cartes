@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f3f7f9">
-<title>Glacier Blanc, deux siècles de recul (maquette)</title>
+<title>Glacier Blanc et Glacier Noir, deux siècles de recul (maquette)</title>
 <link rel="icon" href="icone-180.png">
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="stylesheet" href="lib/maplibre-gl.css">
@@ -13,10 +13,10 @@
 <script src="lib/maplibre-gl.js"></script>
 </head>
 <body>
-<div id="carte" aria-label="Carte du Glacier Blanc"></div>
+<div id="carte" aria-label="Carte du Glacier Blanc et du Glacier Noir"></div>
 
 <header id="titre">
-  <h1>Glacier Blanc</h1>
+  <h1><span class="b">Glacier Blanc</span> <span class="n">Glacier Noir</span></h1>
   <p>Massif des Écrins</p>
 </header>
 
@@ -34,7 +34,7 @@
       <button type="button" data-fond="ep" aria-pressed="false">À l'époque</button>
     </div>
   </div>
-  <p id="phrase"></p>
+  <p id="phrase"><span class="b"><i></i>Blanc <b id="rB"></b></span> <span class="n"><i></i>Noir <b id="rN"></b></span> depuis 1815</p>
   <p id="statut"></p>
   <svg id="courbe" role="slider" tabindex="0" aria-label="Année" aria-valuemin="1815" aria-valuemax="2025"></svg>
   <div id="dates" role="group" aria-label="Photos et cartes disponibles"></div>
@@ -42,12 +42,12 @@
     <summary>D'où viennent ces tracés</summary>
     <div class="texte">
       <p class="bandeau">Maquette de travail, à présenter au Parc national des Écrins pour discussion. Ce n'est pas une donnée du Parc.</p>
-      <p><b>La position du front.</b> De 1815 à 1987, les positions publiées par A. Letréguilly et L. Reynaud (<a href="https://doi.org/10.3189/S0260305500007813" target="_blank" rel="noopener">Annals of Glaciology, 1989</a>). À partir de 2003, le front est lu sur les photos aériennes de l'IGN. Sur la courbe, un pointillé signale plus de dix ans sans relevé, par exemple entre 1987 et 2003.</p>
-      <p><b>La forme de la glace.</b> Tracée à la main sur les photos de 1952 à 2025 et sur la carte au 1/50 000 (dont le front correspond à celui de 1930). Avant 1930, c'est une reconstitution d'après les moraines, le relief lidar et la carte d'état-major. Entre deux dates, la forme est calculée ; seul le front suit les mesures. Le haut du glacier est celui de 2022 et ne bouge pas.</p>
-      <p><b>Les recoupements.</b> De 1952 à 1981, 218 m de recul lus sur les photos, 225 m dans la série publiée. De 1986 à 2018, 939 m ici, environ 940 m d'après les chiffres du Parc.</p>
-      <p><b>Ce qui manque.</b> Les relevés annuels du Parc depuis 2000, les contours anciens des glaciologues, et l'épaisseur perdue.</p>
-      <p>Fonds et relief : IGN, Géoplateforme (Licence Ouverte). Repères historiques : <i>Les glaciers</i>, cahier thématique n° 1 du Parc national des Écrins, 2005.</p>
-      <p class="liens"><a href="donnees/front.csv" download>Positions du front (CSV)</a> <a href="donnees/contours.geojson" download>Contours tracés (GeoJSON)</a></p>
+      <p><b>La position des fronts.</b> Pour le Blanc, de 1815 à 1987, les positions publiées par A. Letréguilly et L. Reynaud (<a href="https://doi.org/10.3189/S0260305500007813" target="_blank" rel="noopener">Annals of Glaciology, 1989</a>). À partir de 2003, le front est lu sur les photos aériennes de l'IGN. Pour le Noir, les positions de 1820, 1855, 1880 et 1952 viennent de M. Le Roy et P. Deline (Collection EDYTEM, 2009), celles de 1896 et 1904 sont lues à 60 m près sur la reconstitution du Parc, celle de 1930 sur la carte au 1/50 000, les suivantes sur les photos. Sur la courbe, un pointillé signale plus de dix ans sans relevé, par exemple entre 1987 et 2003.</p>
+      <p><b>La forme de la glace.</b> Tracée à la main sur les photos de 1952 à 2025 et sur la carte au 1/50 000 (dont le front correspond à celui de 1930). Avant 1930, c'est une reconstitution d'après les moraines, le relief lidar et la carte d'état-major. Entre deux dates, la forme est calculée ; seul le front suit les mesures. Le haut des glaciers est celui de 2022 et ne bouge pas. L'aspect de la glace, son bombé et ses ombres sont un dessin, pas une mesure d'épaisseur. Le Noir est couvert de pierres : ses bords et son front sont bien moins sûrs que ceux du Blanc.</p>
+      <p><b>Les recoupements.</b> De 1952 à 1981, 218 m de recul lus sur les photos, 225 m dans la série publiée. De 1986 à 2018, 939 m ici, environ 940 m d'après les chiffres du Parc. L'écart est plus grand vers 2012 : le Parc comptait déjà 726 m depuis 1986, contre 650 environ sur les photos.</p>
+      <p><b>Ce qui manque.</b> Le Parc a déjà sa propre reconstitution des fronts des deux glaciers, publiée dans son livret d'octobre 2026, et Irstea les a cartographiés depuis 1815 (projet CClimaTT). Cette maquette ne reprend pas ces contours. Il manque aussi les relevés annuels et l'épaisseur perdue.</p>
+      <p>Fonds et relief : IGN, Géoplateforme (Licence Ouverte). Repères historiques : <i>Les glaciers</i>, cahier thématique n° 1 du Parc national des Écrins, 2005 ; P. Lardeux et al., <i>Journal of Maps</i>, 2015 ; bilan 2026 du Glacier Blanc par le Parc.</p>
+      <p class="liens"><a href="donnees/front.csv" download>Front du Blanc (CSV)</a> <a href="donnees/front_noir.csv" download>Front du Noir (CSV)</a> <a href="donnees/contours.geojson" download>Contours tracés (GeoJSON)</a></p>
     </div>
   </details>
 </main>
