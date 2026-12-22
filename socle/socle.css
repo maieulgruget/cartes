@@ -191,6 +191,8 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .ciel .agr::before { content: '⤢'; font-size: 17px; }
 body.cielgrand .ciel .agr::before { content: '×'; font-size: 21px; }
 .ciel .vl { left: 50px; top: 8px; height: 34px; }
+.ciel .suivre { right: 8px; top: 8px; height: 34px; }
+.ciel .suivre[aria-pressed="true"] { background: var(--gold); color: #10192a; border-color: var(--gold); font-weight: 600; }
 .ciel .g, .ciel .d { top: 50%; margin-top: -24px; width: 34px; height: 48px; padding: 0; font-size: 24px; background: rgba(16, 28, 46, 0.45); border-color: transparent; }
 .ciel .g { left: 4px; } .ciel .d { right: 4px; }
 .p-bloc:has(.ciel) { max-height: none; padding: 0; overflow: hidden; background: none; }
