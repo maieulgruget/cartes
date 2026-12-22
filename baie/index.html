@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/breton.js"></script>
 <script src="../socle/pluie.js"></script>
 <script src="../socle/lod2.js?v=4"></script>   <!-- ?v= : le format des dalles ; à changer avec lui, pour que le navigateur ne garde pas l'ancien module -->
 <script src="../socle/maree.js"></script>
@@ -1331,6 +1332,8 @@
   famille('Se déplacer', qVelo);
   famille('Se déplacer', qBus);
   // Météo : le temps des trois jours (pour une balade à vélo), puis le vent au sol et en altitude.
+  // La carte en breton : noms d'OpenStreetMap (marees/noms-bretons.json, relais/noms_bretons.py), racines expliquées.
+  app.question(Socle.breton({ url: '../marees/noms-bretons.json' }));
   famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true, point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
   famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));
   famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));

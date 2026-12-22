@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
-"""Noms bretons des lieux d'une côte, d'après OpenStreetMap (attribut name:br), pour un futur thème « Noms bretons ».
+"""Noms bretons des lieux d'une côte, d'après OpenStreetMap (attribut name:br), pour le thème « Breton » (socle/breton.js).
 
     python3 relais/noms_bretons.py marees          (écrit marees/noms-bretons.json)
 
 Source : OpenStreetMap (ODbL), service Overpass. Chaque objet qui porte un nom breton est gardé avec son nom courant, son
-nom breton et sa sorte : commune, village ou hameau, lieu-dit, relief et côte (cap, île, rocher, plage, baie), eau, voie,
-autre. Les voies sont comptées mais écartées du fichier : ce sont surtout des plaques de rue bilingues.
-Ce relevé sert d'abord à compter ce qui existe. La base de référence est KerOfis, de l'Office public de la langue
-bretonne, qui n'est pas en téléchargement libre : à demander à l'Office.
+nom breton et sa sorte : c commune, v village ou hameau, l lieu-dit, r côte et relief (cap, île, rocher, plage, baie),
+e eau. Les voies (plaques de rue bilingues), les bâtiments et services traduits et les lignes de transport sont comptés
+mais écartés. La base de référence est KerOfis, de l'Office public de la langue bretonne, qui n'est pas en
+téléchargement libre : à demander à l'Office.
+Le fichier du 21/12/2026 a été trié à la main d'après ce script et la liste des communes de l'IGN ; les règles de tri
+ci-dessous n'ont pas encore tourné contre le service : à relire au premier relevé mensuel.
 """
 import datetime, json, sys, time, urllib.parse, urllib.request
 from collections import Counter
@@ -23,13 +25,14 @@ COTE = {'cape', 'peninsula', 'bay', 'beach', 'reef', 'rock', 'stone', 'peak', 'h
 
 
 def sorte(t):
-    if t.get('boundary') == 'administrative' or t.get('place') in ('city', 'town', 'municipality'): return 'commune'
-    if t.get('place') in ('village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'): return 'village'
-    if t.get('place') in ('locality', 'isolated_dwelling', 'farm'): return 'lieu-dit'
-    if t.get('place') in ('island', 'islet', 'archipelago') or t.get('natural') in COTE: return 'relief'
-    if t.get('waterway') or t.get('natural') in ('water', 'spring', 'wetland'): return 'eau'
+    if (t.get('boundary') == 'administrative' and t.get('admin_level') == '8') or t.get('place') in ('city', 'town', 'municipality'): return 'c'
+    if t.get('boundary') or t.get('route') or t.get('type') in ('route', 'superroute'): return None   # autres limites, lignes de car ou de train
+    if t.get('place') in ('village', 'suburb', 'quarter', 'neighbourhood', 'hamlet'): return 'v'
+    if t.get('place') in ('locality', 'isolated_dwelling', 'farm'): return 'l'
+    if t.get('place') in ('island', 'islet', 'archipelago') or t.get('natural') in COTE: return 'r'
+    if t.get('waterway') or t.get('natural') in ('water', 'spring', 'wetland'): return 'e'
     if t.get('highway'): return 'voie'
-    return 'autre'
+    return None
 
 
 def lire(zone):
@@ -46,25 +49,27 @@ def lire(zone):
 
 def main():
     nom = sys.argv[1]
-    vus, liste, voies = set(), [], 0
+    garde, voies, autres = {}, 0, 0
     for el in lire(ZONES[nom]):
         t = el.get('tags', {}); br = (t.get('name:br') or '').strip(); fr = (t.get('name') or t.get('name:fr') or '').strip()
         lon, lat = (el.get('lon'), el.get('lat')) if el['type'] == 'node' else ((el.get('center') or {}).get('lon'), (el.get('center') or {}).get('lat'))
         if not br or lon is None: continue
         s = sorte(t)
         if s == 'voie': voies += 1; continue
-        if s == 'commune' and el['type'] == 'node' and t.get('place') not in ('city', 'town', 'municipality'): continue
-        cle = (s, fr, br, round(lon, 2), round(lat, 2))
-        if cle in vus: continue
-        vus.add(cle)
-        liste.append([s, round(lon, 5), round(lat, 5), fr[:70], br[:70], int(fr.lower() != br.lower())])
+        if s is None: autres += 1; continue
+        # Un même lieu a souvent deux objets (le bourg et le contour de la commune) : on garde la sorte la plus importante.
+        cle = (fr.lower(), br.lower()) if s == 'c' else (fr.lower(), br.lower(), round(lon, 2), round(lat, 2))
+        rang = 'cvrel'.index(s)
+        if cle in garde and garde[cle][0] <= rang: continue
+        garde[cle] = (rang, [s, round(lon, 4), round(lat, 4), fr[:70], br[:70]])
+    communes = {x[3].lower() for r, x in garde.values() if x[0] == 'c'}
+    liste = [x for r, x in sorted(garde.values(), key=lambda v: (v[0], v[1][3])) if not (x[0] == 'v' and x[3].lower() in communes)]   # le bourg d'une commune déjà gardée
     cpt = Counter(x[0] for x in liste)
-    print(len(liste), 'noms gardés :', dict(cpt), '; voies écartées :', voies, '; noms bretons différents du nom courant :', sum(x[5] for x in liste))
+    print(len(liste), 'noms gardés :', dict(cpt), '; voies écartées :', voies, '; bâtiments, services et autres écartés :', autres)
     if len(liste) < 30: sys.exit('relevé presque vide : fichier précédent gardé')
-    liste.sort(key=lambda x: (x[0], x[3]))
     sortie = Path(__file__).resolve().parent.parent / nom / 'noms-bretons.json'
-    sortie.write_text(json.dumps({'date': datetime.date.today().isoformat(), 'source': 'OpenStreetMap (ODbL), attribut name:br', 'champs': ['sorte', 'lon', 'lat', 'nom', 'breton', 'different'],
-                                  'compte': dict(cpt), 'voies_ecartees': voies, 'liste': liste}, ensure_ascii=False, separators=(',', ':')))
+    sortie.write_text(json.dumps({'date': datetime.date.today().isoformat(), 'source': 'OpenStreetMap (ODbL), attribut name:br', 'champs': ['sorte', 'lon', 'lat', 'nom', 'breton'],
+                                  'sortes': {'c': 'commune', 'v': 'village ou hameau', 'r': 'côte et relief', 'e': 'eau', 'l': 'lieu-dit'}, 'liste': liste}, ensure_ascii=False, separators=(',', ':')))
     print(sortie, sortie.stat().st_size, 'octets')
 
 
