@@ -2,13 +2,14 @@
 
   python3 relais/baie.py
 
-Écrit baie/foret.geojson (BD Forêt V2 de l'IGN, peuplements regroupés comme sur les autres cartes de champignons,
+Écrit baie/foret.json (format compact, voir relais/foret_compacte.py ; BD Forêt V2 de l'IGN, peuplements regroupés comme sur les autres cartes de champignons,
 contours simplifiés à 8 m) et baie/velo.geojson (itinéraires cyclables de la BD TOPO : véloroutes et voies vertes,
 découpés à l'emprise, simplifiés à 5 m). Les deux se lisent auprès de la Géoplateforme, sans clé.
 """
 import json, re, urllib.parse, urllib.request
 from shapely.geometry import shape, mapping, box
 from shapely.ops import linemerge
+from foret_compacte import ecrire
 
 WFS = 'https://data.geopf.fr/wfs/ows'
 EMPRISE = (-3.05, 48.27, -2.42, 48.70)   # de Binic à Erquy, et l'arrière-pays jusqu'à la forêt de Lorge et Moncontour
@@ -46,7 +47,7 @@ for f in lire('LANDCOVER.FORESTINVENTORY.V2:formation_vegetale', EMPRISE, 'essen
     g = shape(f['geometry']).buffer(0).intersection(cadre).simplify(0.00008)
     if g.is_empty or g.geom_type not in ('Polygon', 'MultiPolygon'): continue
     forets.append({'type': 'Feature', 'properties': {'g': groupe(f['properties']), 't': f['properties'].get('tfv')}, 'geometry': arrondir(g)})
-json.dump({'type': 'FeatureCollection', 'features': forets}, open('baie/foret.geojson', 'w'), ensure_ascii=False, separators=(',', ':'))
+ecrire(forets, 'baie/foret.json')
 print(len(forets), 'peuplements')
 
 velos = []
