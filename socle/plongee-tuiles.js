@@ -1,7 +1,8 @@
 /* Tuiles de la carte de plongée : le relief terre-mer du secteur (relief mondial autour) et le fond « vu de près ».
    Ce fichier tourne dans l'atelier du socle (un fil à part, voir « L'atelier des tuiles » dans socle.js) ; la page le charge
    aussi, pour lire une altitude en un point et pour prendre le relais si l'atelier manque.
-   D : { racine, index, indexFond, zt, zMonde }, posé par socle/plongee.js. */
+   D : { racine, index, indexFond, large, zt, zMonde }, posé par socle/mer.js. large : la mer de toute la Bretagne, à une
+   cinquantaine de mètres (relais/mer_bretagne.py) ; elle remplace le relief mondial en mer, et prolonge l'image du fond. */
 (self.ATELIERS = self.ATELIERS || {}).plongee = function (D, outils) {
   'use strict';
   const { toile, encoder } = outils;
@@ -39,13 +40,42 @@
       return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + 256] * (1 - u) + a[k + 257] * u) * v;
     };
   }
+  /* ---------- Le large : toute la Bretagne ----------
+     Une tuile du large (512 points, zooms 5 à 10) sert aussi toutes les tuiles plus fines qu'elle recouvre. Là où le zoom 10
+     manque (pleine mer), le zoom 9 suffit. */
+  const cacheLarge = new Map(), HAUT = 7.3, TERRE = 7.6;   // au-dessus de HAUT, le large dit « terre » : la hauteur vient du relief mondial
+  const dansLarge = (quoi, z, x, y) => { const t = D.large && D.large[quoi][z]; return !!t && x >= t[0] && x <= t[1] && y >= t[2] && y <= t[3] && !((D.large.sans[quoi] || {})[z] || []).includes(x + '/' + y); };
+  function parenteLarge(quoi, z, x, y) { for (let zz = Math.min(z, 10); zz >= 5; zz--) { const d = z - zz; if (dansLarge(quoi, zz, x >> d, y >> d)) return [zz, x >> d, y >> d]; } return null; }
+  function largeDecode(quoi, zz, x, y) {
+    const cle = quoi + zz + '/' + x + '/' + y;
+    if (!cacheLarge.has(cle)) {
+      cacheLarge.set(cle, (async () => {
+        const r = await fetch(`${D.racine}large/${quoi}/${zz}/${x}/${y}.webp`); if (!r.ok) return null;
+        const c = toile(512), ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(await createImageBitmap(await r.blob()), 0, 0); const d = ctx.getImageData(0, 0, 512, 512).data; if (quoi === 'fond') return d;
+        const a = new Float32Array(262144); for (let k = 0; k < 262144; k++) a[k] = d[4 * k] * 256 + d[4 * k + 1] + d[4 * k + 2] / 256 - 32768; return a;
+      })().catch(() => null));
+      if (cacheLarge.size > 16) cacheLarge.delete(cacheLarge.keys().next().value);
+    }
+    return cacheLarge.get(cle);
+  }
+  async function lecteurLarge(z, x, y) {
+    const p = z >= 5 && parenteLarge('relief', z, x, y), a = p && await largeDecode('relief', ...p); if (!a) return null;
+    const f = 1 << (z - p[0]), ox = (x % f) * 512 / f, oy = (y % f) * 512 / f, pas = 1 / f;
+    return (i, j) => {
+      const sy = Math.min(510.999, Math.max(0, oy + (j + 0.5) * pas - 0.5)), j0 = sy | 0, v = sy - j0, sx = Math.min(510.999, Math.max(0, ox + (i + 0.5) * pas - 0.5)), i0 = sx | 0, u = sx - i0, k = j0 * 512 + i0;
+      return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + 512] * (1 - u) + a[k + 513] * u) * v;
+    };
+  }
   async function monde512(z, x, y) {
+    const large = await lecteurLarge(z, x, y);
     // Dans une mer à marée (zMonde 10), la mer vient du petit zoom, qui porte les fonds ; la terre garde le zoom 12.
-    const fin = await lecteurMonde(Math.min(z, 12), z, x, y), gros = D.zMonde < 12 && z > D.zMonde ? await lecteurMonde(D.zMonde, z, x, y) : null;
+    const fin = await lecteurMonde(Math.min(z, 12), z, x, y), gros = !large && D.zMonde < 12 && z > D.zMonde ? await lecteurMonde(D.zMonde, z, x, y) : null;
     const c = toile(512); const ctx = c.getContext('2d'), im = ctx.createImageData(512, 512), d = im.data;
     for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
       let alt = fin ? fin(i, j) : 0;
       if (gros && alt === 0) alt = Math.min(0, gros(i, j));
+      // Le large dit où est la mer (limite terre-mer officielle) ; une falaise ou un cap que sa maille déborde reste à terre.
+      if (large) { const g = large(i, j); alt = g < HAUT && !(alt > 12) ? g : Math.max(alt, TERRE); }
       const t = alt + 32768, q = 4 * (j * 512 + i); d[q] = Math.floor(t / 256); d[q + 1] = Math.floor(t) % 256; d[q + 2] = Math.floor((t - Math.floor(t)) * 256); d[q + 3] = 255;
     }
     ctx.putImageData(im, 0, 0);
@@ -79,17 +109,18 @@
     }
     return cacheFondSrc.get(cle);
   }
-  async function fondFin(z, x, y) {
-    const dz = z - ZT(), n = 1 << dz, src = await tuileFond(x >> dz, y >> dz); if (!src) return null;
+  // zs, src : la tuile dont on part, celle du secteur ou, au large, celle de l'image de toute la Bretagne (dont les bords sont bousculés d'autant moins que sa maille est grande).
+  async function fondFin(z, x, y, zs, src) {
+    const dz = z - zs, n = 1 << dz, bouscule = Math.pow(2, zs - ZT()); if (!src) return null;
     const im = new ImageData(512, 512), d = im.data;
     const x0 = (x & (n - 1)) * 512 / n, y0 = (y & (n - 1)) * 512 / n, pas = 1 / n;
     // Position en points du zoom 18 (une vingtaine de centimètres) : l'unité du grain.
-    const k18 = Math.pow(2, 18 - z), gx = x * 512 * k18, gy = y * 512 * k18, force = Math.min(1, 0.35 + 0.22 * dz);
+    const k18 = Math.pow(2, 18 - z), gx = x * 512 * k18, gy = y * 512 * k18, force = Math.min(1, 0.35 + 0.22 * Math.max(0, z - ZT() + (zs < ZT() ? 1 : 0)));
     for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
       const wx = gx + i * k18, wy = gy + j * k18;
       // Bords bousculés : on lit la tuile un peu à côté, d'un écart lent (une quinzaine de mètres) et d'un écart court.
       const ex = (bruit(wx / 70, wy / 70) - 0.5) * 2.2 + (bruit(wx / 17 + 31, wy / 17) - 0.5) * 0.9, ey = (bruit(wx / 70 + 57, wy / 70 + 13) - 0.5) * 2.2 + (bruit(wx / 17, wy / 17 + 91) - 0.5) * 0.9;
-      const sx = Math.min(510.999, Math.max(0, x0 + (i + 0.5) * pas - 0.5 + ex)), sy = Math.min(510.999, Math.max(0, y0 + (j + 0.5) * pas - 0.5 + ey));
+      const sx = Math.min(510.999, Math.max(0, x0 + (i + 0.5) * pas - 0.5 + ex * bouscule)), sy = Math.min(510.999, Math.max(0, y0 + (j + 0.5) * pas - 0.5 + ey * bouscule));
       const a = sx | 0, b = sy | 0, u = sx - a, v = sy - b, p = 4 * (b * 512 + a), w00 = (1 - u) * (1 - v), w10 = u * (1 - v), w01 = (1 - u) * v, w11 = u * v;
       let r = src[p] * w00 + src[p + 4] * w10 + src[p + 2048] * w01 + src[p + 2052] * w11, g = src[p + 1] * w00 + src[p + 5] * w10 + src[p + 2049] * w01 + src[p + 2053] * w11, bl = src[p + 2] * w00 + src[p + 6] * w10 + src[p + 2050] * w01 + src[p + 2054] * w11;
       const al = src[p + 3] * w00 + src[p + 7] * w10 + src[p + 2051] * w01 + src[p + 2055] * w11;
@@ -161,9 +192,17 @@
       const cle = z + '/' + x + '/' + y; z = +z; x = +x; y = +y;
       if (z <= ZT()) { if (!dansFond(z, x, y)) throw new Error('hors du secteur'); const r = await fetch(`${D.racine}fond/${z}/${x}/${y}.webp`); if (!r.ok) throw new Error('tuile absente'); return r.arrayBuffer(); }
       if (!dansFond(ZT(), x >> (z - ZT()), y >> (z - ZT()))) throw new Error('hors du secteur');
-      if (!cacheFond.has(cle)) { cacheFond.set(cle, fondFin(z, x, y).catch(() => null)); if (cacheFond.size > 28) cacheFond.delete(cacheFond.keys().next().value); }
+      if (!cacheFond.has(cle)) { cacheFond.set(cle, tuileFond(x >> (z - ZT()), y >> (z - ZT())).then(src => fondFin(z, x, y, ZT(), src)).catch(() => null)); if (cacheFond.size > 28) cacheFond.delete(cacheFond.keys().next().value); }
       const im = await cacheFond.get(cle); if (!im) throw new Error('tuile absente');
       return new ImageData(new Uint8ClampedArray(im.data), 512);   // une copie : l'original reste en mémoire
+    },
+    // Le fond de toute la Bretagne : la tuile elle-même jusqu'au zoom 10, un grain calculé au-delà.
+    async pllarge([z, x, y]) {
+      const cle = 'large' + z + '/' + x + '/' + y; z = +z; x = +x; y = +y; const d = Math.max(0, z - 10); if (!dansLarge('fond', z - d, x >> d, y >> d)) return new ImageData(2, 2);   // à terre : rien à dessiner
+      if (!d) { const r = await fetch(`${D.racine}large/fond/${z}/${x}/${y}.webp`); if (!r.ok) throw new Error('tuile absente'); return r.arrayBuffer(); }
+      if (!cacheFond.has(cle)) { cacheFond.set(cle, largeDecode('fond', 10, x >> d, y >> d).then(src => fondFin(z, x, y, 10, src)).catch(() => null)); if (cacheFond.size > 28) cacheFond.delete(cacheFond.keys().next().value); }
+      const im = await cacheFond.get(cle); if (!im) throw new Error('tuile absente');
+      return new ImageData(new Uint8ClampedArray(im.data), 512);
     }
   };
   return { travaux, tuileAlti, groupe: D.zt };   // groupe : au-delà de ce zoom, les tuiles sortent d'une même parente

@@ -28,7 +28,6 @@
 <script src="../socle/direct.js"></script>
 <script src="../socle/drone.js"></script>
 <script src="../socle/vue.js"></script>
-<script src="../socle/arbres.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/cetaces.js"></script>
 <script src="../socle/bus.js"></script>
@@ -43,7 +42,6 @@
     id: 'reunion', racine: '../', titre: 'Où est la lumière', sousTitre: 'La Réunion',
     chercher: 'Chercher un piton, un cirque, un sentier, une ville',   // ce que la recherche invite à trouver sur cette carte
     photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022',   // la dernière BD ORTHO est voilée sur les sommets (Piton des Neiges, Salazes) ; 2022 y est nette
-    arbres: 'bouton',   // le thème des arbres est ici « Cimes », dans la famille Drone
     geologie: false, fondsExclus: ['etatmajor', 'cassini'],   // la carte géologique du BRGM et les cartes anciennes ne couvrent que la métropole
     fondsEnPlus: ['photo1950'],   // l'île photographiée d'avion dans les années 1950 : à comparer avec la photo d'aujourd'hui
     centre: [55.4700, -21.0950], zoom: 11.3, pitch: 55, bearing: 20, pitch3d: 60,
@@ -64,7 +62,7 @@
   // Le fond en direct, sans thème ouvert : la lumière du moment à La Réunion. L'ombrage est éclairé depuis le vrai soleil,
   // les ombres portées par les remparts sont posées, plus légères que dans le thème « Ombres », et un voile monte à la nuit.
   if (Socle.direct) Socle.direct.installer(app, { radar: false, vent: false, ombres: 0.7, nuit: true });
-  // Trois familles : la lumière (ombres à une heure, lumière rasante, course du soleil), le ciel, le drone.
+  // La lumière (ombres à une heure, lumière rasante, course du soleil, nuages), les étoiles, puis la photo : ce qu'on voit d'un point, le cadre du drone, le droit de voler.
   // Les heures de soleil d'un point se lisent dans « Soleil » (premier et dernier rayon) ou en touchant la carte dans « Ombres ».
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   famille('Lumière', Socle.lumiere.lumiere({ fuseau: F, theme: 'Ombres', note: 'Sous les tropiques, le soleil passe au nord une grande partie de l\'année, et presque à la verticale en été austral.' }));
@@ -73,16 +71,15 @@
   famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
   // Le ciel de nuit : réglages dans etoiles-theme.js, partagés avec la carte du ciel (etoiles/).
   app.question(Socle.etoiles(window.ETOILES_REUNION));
-  famille('Drone', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Caméra' }));
-  famille('Drone', Socle.drone.vol({ fuseau: F, zones: { url: 'survol-parc.json',   // réglementation du survol des drones en cœur de Parc national, en vigueur au 1er janvier 2023
+  famille('Photo', Socle.vue({ cle: 'reunion' }));   // ligne de vue : d'ici, voit-on là-bas ? (photo, drone)
+  famille('Photo', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Cadrer au drone' }));
+  famille('Photo', Socle.drone.vol({ fuseau: F, theme: 'Voler', zones: { url: 'survol-parc.json',   // réglementation du survol des drones en cœur de Parc national, en vigueur au 1er janvier 2023
     aide: 'Zones du Parc national : réglementation du survol des drones en cœur de Parc, en vigueur au 1er janvier 2023 (Parc national de La Réunion, plateforme carto-tec-tec). En rouge, survol interdit à tout aéronef sans équipage sauf autorisation dérogatoire ; en tirets bleus, cœur de Parc où le survol est permis, sauf pendant les manifestations publiques. Les zones d\'aéroport et la réserve marine n\'y figurent pas : à vérifier sur Géoportail (carte des restrictions UAS).' } }));
-  famille('Drone', Socle.arbres.cimes());
-  app.question(Socle.vue({ cle: 'reunion' }));   // ligne de vue : d'ici, voit-on là-bas ? (photo, drone)
   // Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
   app.question(Socle.cetaces.theme(window.BALEINES_REUNION));
-  app.question(Socle.trace({ cle: 'reunion-rando', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Préparer', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
+  famille('Sortir', Socle.trace({ cle: 'reunion-rando', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
-  app.question(Socle.bus.theme({ url: '../transports/reunion.json', reseaux: "Car Jaune, Kar'Ouest, Citalis, Alternéo et Estival" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
+  famille('Sortir', Socle.bus.theme({ url: '../transports/reunion.json', reseaux: "Car Jaune, Kar'Ouest, Citalis, Alternéo et Estival" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
 })();
 </script>
 </body>

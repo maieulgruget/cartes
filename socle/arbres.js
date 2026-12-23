@@ -380,7 +380,7 @@
     }
     const c = {
       actif: false, arbres: [], parHauteur: false, message: '', masques, cote: COTE, surChange: [], stats: null, get carres() { return carres.size; }, modele: a => { const x = modeles && modeles.types[modeles.rang[a.type]]; return x ? { nom: x.nom, su: SU[a.su] || '' } : null; },
-      voiler(v) { opacite = v; if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-opacity', v); m.triggerRepaint(); },
+      voiler(v) { if (v == null) v = VOILE; if (v === opacite) return; opacite = v; if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-opacity', v); m.triggerRepaint(); },
       teinter() { if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-color', ['get', c.parHauteur ? 'couleur' : 'vert']); m.triggerRepaint(); },
       filtrer() { if (!modeles && m.getLayer('cimes3d')) m.setFilter('cimes3d', masques.size ? ['!', ['in', ['get', 'c'], ['literal', [...masques].map(Number)]]] : null); m.triggerRepaint(); },
       // Feuillage : 'ete' (toujours vert), 'jour' (la date du jour), 'printemps', 'automne', 'hiver'. Gardé sur l'appareil, pour toutes les cartes.
@@ -402,7 +402,8 @@
         const l = voulus(), file = l.filter(([i, j]) => { const k = carres.get(i + '/' + j); return (!k || k.incomplet) && !enCours.has(i + '/' + j); });
         for (const [i, j] of l) { const k = carres.get(i + '/' + j); if (k) k.vu = ++horloge; }
         if (!file.length) return;
-        app.occupe(true, 'Relevé des arbres…'); let rates = 0, lus = 0;
+        const dire = !c.discret; if (dire) app.occupe(true, 'Relevé des arbres…'); let   // d'office, le relevé se fait sans rien annoncer
+          rates = 0, lus = 0;
         const suivant = async () => {
           for (let q; moi === tour && c.actif && (q = file.shift());) {
             const cle = q[0] + '/' + q[1]; enCours.add(cle);
@@ -411,7 +412,7 @@
           }
         };
         await Promise.all([suivant(), suivant()]);
-        if (moi !== tour) return; app.occupe(false);
+        if (moi !== tour) return; if (dire) app.occupe(false);
         if (rates && !lus && !c.arbres.length) { c.message = 'Le LiDAR ne répond pas pour l\'instant.'; prevenir(); }
       }
     };
@@ -447,7 +448,7 @@
         <text x="180" y="62" style="fill:#e63946">hauteur</text><text x="6" y="50" style="fill:#7fb069">surface (laser)</text><text x="6" y="126" style="fill:#b8963e">sol nu</text></svg>`,
       aide: 'La carte lit la hauteur de végétation du LiDAR HD : chaque sommet est pris pour une cime, et dressé en arbre à la hauteur et à la largeur mesurées. La silhouette suit l\'essence de la forêt quand l\'IGN la décrit (BD Forêt) ; ailleurs, elle est choisie d\'après la forme de l\'arbre, la photo infrarouge (conifère ou feuillu, juste environ trois fois sur quatre) et les arbres courants du pays : c\'est une supposition, pas un inventaire. Le relevé suit la carte, par carrés de 400 m, et garde les derniers carrés vus. Dans une forêt serrée, plusieurs arbres peuvent n\'en faire qu\'un, et un grand houppier en donner deux ; les bâtiments de la BD TOPO et ce qui n\'est pas vert sur la photo sont écartés, mais un pylône ou un rocher pris dans la végétation peut encore passer pour un arbre. Le relevé a quelques années : un arbre a pu pousser ou tomber. Pour un vol, garder une marge. Les arbres restent sur la carte quand on change de thème, jusqu\'à « Retirer les arbres ».',
       async ouvrir(app) {
-        ctl = couche(app); const saisons = app.saisonsArbres && app.saisonsArbres();
+        ctl = couche(app); ctl.discret = false; const saisons = app.saisonsArbres && app.saisonsArbres();
         const c = app.repondre(q.libelle, `<p class="etat">Relevé des arbres…</p>
           <div class="puces"><button class="teinte" aria-pressed="${ctl.parHauteur}">Hauteurs en couleurs</button><button class="oter">Retirer les arbres</button></div>${saisons ? `<div class="saisons" role="group" aria-label="Feuillage des arbres">${saisons.map(([k, n, coul]) => `<button data-s="${k}" aria-pressed="${ctl.saison === k}"><i style="background:${coul}"></i>${n}</button>`).join('')}</div>` : ''}<div class="legende"></div>
           <p class="petit">Cimes repérées dans le LiDAR HD de l'IGN, par carrés de ${COTE} m autour du centre de la vue ; le relevé suit la carte. Touche un arbre pour sa hauteur, une classe de la légende pour la masquer. La hauteur et la largeur sont mesurées ; hors forêt, l'espèce est supposée.</p>`);
@@ -466,7 +467,7 @@
       // Plein écran : les deux bascules du panneau et la saison ; la légende des hauteurs, en haut, masque une classe d'un toucher.
       plein() { return { rangees: ['.puces', '.saisons'] }; },
       // Les arbres restent sur la carte, mais reprennent leur vert : les couleurs par hauteur n'ont de sens qu'avec ce thème et sa légende.
-      fermer() { if (ctl && suivi) ctl.surChange.splice(ctl.surChange.indexOf(suivi), 1); suivi = null; if (ctl) ctl.encadrer(false); if (ctl && ctl.parHauteur) { ctl.parHauteur = false; ctl.teinter(); } }
+      fermer() { if (ctl && suivi) ctl.surChange.splice(ctl.surChange.indexOf(suivi), 1); suivi = null; if (ctl) { ctl.encadrer(false); ctl.discret = true; } if (ctl && ctl.parHauteur) { ctl.parHauteur = false; ctl.teinter(); } }
     });
     return q;
   }

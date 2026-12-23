@@ -141,7 +141,7 @@
     function epurer() {
       if (avant) return;
       avant = { fond: app.fond, couches: [] };
-      if (opts.fond !== false && app.fond !== 'gris') app.mettreFond('gris');
+      if (opts.fond !== false && !app.surGris) app.mettreFond('gris');
       for (const id of mers()) if (map.getLayoutProperty(id, 'visibility') !== 'none') { map.setLayoutProperty(id, 'visibility', 'none'); avant.couches.push(id); }
     }
     function rendre() {

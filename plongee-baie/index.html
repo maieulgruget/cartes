@@ -24,6 +24,7 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
 <script src="../socle/maree.js"></script>
+<script src="../socle/mer.js"></script>
 <script src="../socle/plongee.js"></script>
 </head>
 <body>
@@ -37,6 +38,7 @@
     chercher: 'Chercher une pointe, un rocher, une plage, un port',   // ce que la recherche invite à trouver sur cette carte
     centre: [-2.6500, 48.6200], zoom: 10.7, pitch: 0, bearing: 0, pitch3d: 38,
     limites: [[-3.10, 48.36], [-2.15, 48.86]],
+    fond: 'gris',   // fond sobre d'ouverture : le Plan HD de l'IGN n'est pas encore produit au sud de la baie ; il reste dans la liste
     rue: false,   // carte de la mer : pas de « Voir la rue ici » dans les bulles
     recherche: { centre: [-2.63, 48.60], rayonKm: 25 },
     signets: [
@@ -58,6 +60,7 @@
     // Marée : points de référence au large, et niveau moyen de la mer au-dessus du zéro des cartes terrestres (les mêmes que la carte Marées).
     maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.45 },
     especes: Socle.plongee.especesManche,
+    large: true,   // la mer de toute la Bretagne autour du secteur (socle/mer.js)
     zoomMonde: 10,      // au-delà du secteur, la mer prend ses fonds dans le relief mondial du zoom 10
     zoomPoissons: 12.4,   // la baie est large et ses fonds loin des côtes : les animaux se montrent de plus loin qu'à Antibes
     nordFerme: false,   // au nord du secteur, c'est le large (à Antibes, la terre)

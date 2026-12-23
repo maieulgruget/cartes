@@ -46,7 +46,7 @@
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
     fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
     maison: { nom: 'Montgirod', centre: [6.7368, 45.5923], zoom: 15 },
-    lod2: 'lod2/', batiments: 'office', toitDefaut: 'ardoise',   // toits en pente reconstruits (Roofer) sur les villages des Chapelles, affichés d'office de près ; toit inconnu : gris, comme la lauze et le bac acier du pays
+    lod2: 'lod2/', toitDefaut: 'ardoise',   // toits en pente reconstruits (Roofer) sur les villages des Chapelles, affichés d'office de près ; toit inconnu : gris, comme la lauze et le bac acier du pays
     signets: [
       { nom: 'Les Chapelles et Montgirod', note: 'les villages du versant', centre: [6.7330, 45.5930], zoom: 14.2, pitch: 55, bearing: -20 },
       { nom: 'Picolard', centre: [6.7133, 45.5828], zoom: 14.6, pitch: 55, bearing: -10 },
@@ -406,23 +406,23 @@
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   // Ordre de préparation d'une sortie : le temps qu'il fera, la neige, le soleil sur les versants, puis les pentes à
   // éviter et le tracé ; les refuges et la forêt en dernier.
-  famille('Météo', qTemps);
-  famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', unite: 'kmh', theme: 'Vent au sol', libelle: 'D\'où souffle le vent au sol ?' }));
-  famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', unite: 'kmh', exageration: 1, theme: 'Vent en altitude', niveaux: [{ cle: '10m', alt: null, nom: 'au sol', coul: '#ffffff' }, { cle: '800hPa', alt: 2000, nom: 'vers 2 000 m', coul: '#ffd166' }, { cle: '700hPa', alt: 3000, nom: 'vers 3 000 m', coul: '#ff7b9c' }] }));
+  famille('Temps', qTemps);
+  famille('Temps', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent', libelle: 'D\'où souffle le vent au sol ?' }));
+  famille('Temps', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 1, theme: 'Vent en altitude', niveaux: [{ cle: '10m', alt: null, nom: 'au sol', coul: '#ffffff' }, { cle: '800hPa', alt: 2000, nom: 'vers 2 000 m', coul: '#ffd166' }, { cle: '700hPa', alt: 3000, nom: 'vers 3 000 m', coul: '#ff7b9c' }] }));
   famille('Neige', qNeige);
   famille('Neige', qGel);
   famille('Neige', qStations);
-  famille('Soleil', Socle.lumiere.lumiere({ theme: 'À une heure', libelle: 'Où est le soleil à cette heure ?', fuseau: 'Europe/Paris', note: 'Neige de printemps ou versant resté à l\'ombre : l\'heure d\'arrivée du soleil décide de la qualité de la neige.' }));
-  famille('Soleil', Socle.lumiere.duree({ theme: 'Sur la journée', fuseau: 'Europe/Paris', noteDuree: 'Un versant qui ne voit le soleil que deux heures en décembre garde sa neige froide : c\'est ce qui dit à quelle heure passer.' }));
-  app.question(qPentes);
-  app.question(qTrace);
-  app.question(Socle.vue({ cle: 'tarentaise' }));   // ligne de vue : d'ici, voit-on là-bas ?
-  app.question(Socle.bus.theme({ url: '../transports/tarentaise.json', reseaux: "Les navettes de Bourg-Saint-Maurice et le funiculaire des Arcs" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
-  app.question(Socle.refuges.theme());
-  app.question(Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
+  famille('Lumière', Socle.lumiere.lumiere({ theme: 'Ombres', libelle: 'Où est le soleil à cette heure ?', fuseau: 'Europe/Paris', note: 'Neige de printemps ou versant resté à l\'ombre : l\'heure d\'arrivée du soleil décide de la qualité de la neige.' }));
+  famille('Lumière', Socle.lumiere.duree({ theme: 'Ensoleillement', fuseau: 'Europe/Paris', noteDuree: 'Un versant qui ne voit le soleil que deux heures en décembre garde sa neige froide : c\'est ce qui dit à quelle heure passer.' }));
+  famille('Terrain', qPentes);
+  famille('Terrain', Socle.foret({ note: 'En lisière haute, les mélèzes et les aulnes verts signalent souvent les couloirs.' }));
+  famille('Terrain', Socle.vue({ cle: 'tarentaise' }));   // ligne de vue : d'ici, voit-on là-bas ?
+  famille('Sortir', qTrace);
+  famille('Sortir', Socle.refuges.theme());
+  famille('Sortir', Socle.bus.theme({ url: '../transports/tarentaise.json', reseaux: "Les navettes de Bourg-Saint-Maurice et le funiculaire des Arcs" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   // Le fond en direct, sans thème ouvert : sur le Plan IGN HD, le manteau neigeux du jour ; la pluie au radar ; l'ombrage
   // éclairé depuis le soleil de l'heure. La bulle du point touché dit la neige probable. Ni la courbe du 0 °C (thème
-  // « Gel ») ni les ombres portées (thème « À une heure ») : elles chargeaient le fond.
+  // « Gel ») ni les ombres portées (thème « Ombres ») : elles chargeaient le fond.
   const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
 })();

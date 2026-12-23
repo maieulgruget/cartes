@@ -184,7 +184,7 @@
     }
 
     const q = {
-      theme: opts.theme || 'Vue', libelle: opts.libelle || 'D\'ici, voit-on là-bas ?',
+      theme: opts.theme || 'Voir d\'ici', libelle: opts.libelle || 'D\'ici, voit-on là-bas ?',
       schema: `<svg viewBox="0 0 320 130" role="img" aria-label="Depuis l'œil, le rayon visuel passe au-dessus du terrain ; derrière une crête, le terrain est caché">
         <path d="M0 104 C40 100 70 90 110 70 S150 40 170 46 S210 96 250 98 S300 80 320 76 L320 130 L0 130Z" fill="currentColor" opacity="0.15"/>
         <path d="M0 104 C40 100 70 90 110 70 S150 40 170 46" fill="none" stroke="${VERT}" stroke-width="2.6"/>

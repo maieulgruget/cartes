@@ -48,6 +48,7 @@
   const F = 'Indian/Reunion', B = window.BALEINES_REUNION;
   const app = await Socle.creer({
     id: 'baleines', racine: '../', titre: 'Baleines et dauphins', sousTitre: 'La Réunion · observations de Globice',
+    recit: ['Cétacés', 'Temps', ''],   // ici les baleines d'abord
     chercher: 'Chercher une baie, un port, une pointe',
     photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022', arbres: false, geologie: false, fondsExclus: ['etatmajor', 'cassini'], rue: false,
     centre: [55.30, -21.12], zoom: 9.9, pitch: 0, bearing: 0, pitch3d: 50,
@@ -137,8 +138,8 @@
   const baleines = Socle.cetaces.theme(Object.assign({}, B, { theme: 'Où les voir', vue: { center: [55.25, -21.12], zoom: 10.4 } }));
   famille('Cétacés', baleines);
   famille('Cétacés', repertoire);
-  famille('Mer', Socle.previsions.theme({ fuseau: F, point: [55.215, -21.055], creneaux: true, note: 'Prévisions au point touché ; à l\'ouverture, devant Saint-Gilles.' }));
-  famille('Mer', Socle.vent.theme({ fuseau: F, theme: 'Vent', unite: 'kmh' }));
+  famille('Temps', Socle.previsions.theme({ fuseau: F, point: [55.215, -21.055], creneaux: true, note: 'Prévisions au point touché ; à l\'ouverture, devant Saint-Gilles.' }));
+  famille('Temps', Socle.vent.theme({ fuseau: F, theme: 'Vent' }));
   Socle.direct.installer(app, { houle: 'fleches' });
   // La carte s'ouvre sur « Où les voir », sauf si l'adresse demande un autre thème.
   if (!new URLSearchParams(location.search).get('theme')) app.choisir(baleines);
