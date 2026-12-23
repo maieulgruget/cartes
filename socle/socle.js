@@ -716,7 +716,6 @@
       etranger: { type: 'raster', tiles: ['ignetranger://{z}/{x}/{y}'], tileSize: 256, minzoom: 5, maxzoom: 17, attribution: 'Hors de France : © swisstopo, © IGN España (CC BY 4.0), © OpenTopoMap (CC BY-SA), © contributeurs OpenStreetMap ; frontières Natural Earth' },
       ombrage: { type: 'raster', tiles: [wmts('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', 'image/png')], tileSize: 256, maxzoom: 18, attribution: 'LiDAR HD © IGN' },
       geologie: { type: 'raster', tiles: [wmts('BRGM_SCAN_D_GEOL50', 'image/jpeg')], tileSize: 256, maxzoom: 15, attribution: 'Carte géologique © BRGM' },
-      geol250: { type: 'raster', tiles: [wmts('BRGM_SCAN_F_GEOL250', 'image/jpeg')], tileSize: 256, maxzoom: 14, attribution: 'Carte géologique © BRGM' },
       geol1m: { type: 'raster', tiles: [wmts('BRGM_SCAN_F_GEOL1M', 'image/jpeg')], tileSize: 256, maxzoom: 11, attribution: 'Carte géologique © BRGM' },
       etatmajor: { type: 'raster', tiles: [wmts('GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR40', 'image/jpeg')], tileSize: 256, minzoom: 6, maxzoom: 15, attribution: 'Carte de l\'état-major © IGN' },
       cassini: { type: 'raster', tiles: [wmts('BNF-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', 'image/png')], tileSize: 256, minzoom: 6, maxzoom: 14, attribution: 'Carte de Cassini © BnF, IGN' },
@@ -748,8 +747,7 @@
       { id: 'photo1950', type: 'raster', source: 'photo1950', layout: { visibility: 'none' } },
       { id: 'ombrage', type: 'raster', source: 'ombrage', layout: { visibility: 'none' } },
       // Géologie à trois échelles, enchaînées selon le zoom : le million de loin, le 1/250 000, puis le 1/50 000.
-      { id: 'geol1m', type: 'raster', source: 'geol1m', maxzoom: 7.5, layout: { visibility: 'none' } },
-      { id: 'geol250', type: 'raster', source: 'geol250', minzoom: 7.5, maxzoom: 10.5, layout: { visibility: 'none' } },
+      { id: 'geol1m', type: 'raster', source: 'geol1m', maxzoom: 10.5, layout: { visibility: 'none' } },   // jusqu'au 1/50 000 : la carte au 1/250 000 n'existe que par endroits (rien en Bretagne)
       { id: 'geologie', type: 'raster', source: 'geologie', minzoom: 10.5, layout: { visibility: 'none' } },
       { id: 'etatmajor', type: 'raster', source: 'etatmajor', layout: { visibility: 'none' } },
       { id: 'cassini', type: 'raster', source: 'cassini', layout: { visibility: 'none' } },
@@ -916,7 +914,7 @@
       pentes: { groupe: 'activite', nom: 'Pentes', note: 'pentes de plus de 30° sur la carte au 1/25 000 : jaune 30°, orange 35°, rouge 40°, violet 45°', calques: ['scan25', 'pentes'], estompe: 0, sansNoms: true, enPlus: true },
       littoral: { groupe: 'activite', nom: 'Carte marine', note: 'carte littorale Shom-IGN : sondes, dangers, balisage, estran', calques: ['littoral'], estompe: 0, sansNoms: true, enPlus: true },
       ombrage: { groupe: 'terrain', nom: 'Relief', note: 'ombrage du LiDAR HD', calques: ['ombrage'], estompe: 0 },
-      geologie: { groupe: 'terrain', nom: 'Géologie', note: 'cartes géologiques du BRGM, trois échelles', calques: ['geol1m', 'geol250', 'geologie'], estompe: 0.25 },
+      geologie: { groupe: 'terrain', nom: 'Géologie', note: 'cartes géologiques du BRGM : au millionième de loin, au 1/50 000 de près ; touche un point pour son âge', calques: ['geol1m', 'geologie'], estompe: 0.25 },
       infrarouge: { groupe: 'terrain', nom: 'Infrarouge', note: 'photo en infrarouge : feuillus rouge vif, résineux rouge sombre, sol nu et roche gris-bleu', calques: ['infrarouge'], estompe: 0.12, enPlus: true },
       photo1950: { nom: 'Photo 1950', note: 'photographies aériennes de 1950 à 1965', calques: ['photo1950'], estompe: 0.12, ancien: true, enPlus: true },
       carte1950: { nom: 'Carte 1950', note: 'carte topographique des années 1950', calques: ['carte1950'], estompe: 0.12, ancien: true },
@@ -1028,6 +1026,7 @@
       retirer(cle) { tracesVol.delete(cle); survol.maj(); },
       maj() { bSurvol.hidden = !volEnCours && !traceVol(); },
       arreter() { if (volEnCours) volEnCours.arreter(); },
+      lancer() { bSurvol.onclick(); },
       get enCours() { return !!volEnCours; }
     };
     bSurvol.onclick = async () => {
@@ -1390,7 +1389,7 @@
         if (map.getLayer('repereprofil')) { map.moveLayer('repereprofil-halo'); map.moveLayer('repereprofil'); }
         if (sansCadrer) return;
         // La partie de la carte que rien ne couvre : sous l'en-tête, au-dessus du panneau ou des commandes du plein écran.
-        const bandeau = document.querySelector('.bandeautrace:not([hidden])'), bas = bandeau || document.querySelector('.pilote.plein .p-bas'), tete = document.querySelector('.pilote.plein .p-tete'), cv = map.getCanvas().getBoundingClientRect();
+        const bandeau = document.querySelector('.bandeautrace:not([hidden])'), bas = bandeau || document.querySelector('.itin.dock') || document.querySelector('.pilote.plein .p-bas'), tete = document.querySelector('.pilote.plein .p-tete'), cv = map.getCanvas().getBoundingClientRect();
         const z = app.marges({ top: (tete ? tete.getBoundingClientRect().bottom - cv.top : 80) + 16, bottom: (bas ? cv.bottom - bas.getBoundingClientRect().top : reponse.offsetHeight ? Math.max(0, cv.bottom - reponse.getBoundingClientRect().top) : 0) + 16, left: 24, right: 24 });
         const pt = map.project([p[0], p[1]]);
         if (pt.x < z.left || pt.x > cv.width - z.right || pt.y < z.top || pt.y > cv.height - z.bottom) map.easeTo({ center: [p[0], p[1]], offset: [(z.left - z.right) / 2, (z.top - z.bottom) / 2], duration: 350 });
@@ -1481,6 +1480,10 @@
        géocodage inverse de l'IGN. Tout est lu à la demande, et ce qui ne répond pas est simplement omis. */
     app.bullePoint = ll => bullePoint(ll);   // pour un thème qui n'a rien sous le doigt et veut rendre la bulle du fond
     const BOUSSOLE = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+    let lecteurGeol = null; const geologie = async () => { if (!window.Socle.geologie) await charger('geologie.js'); return lecteurGeol || (lecteurGeol = window.Socle.geologie(app)); };
+    // Sa légende : tant que ce fond est choisi et qu'aucun thème n'occupe l'écran.
+    const majGeologie = () => { if (fond === 'geologie') geologie().then(g => g.montrer(fond === 'geologie')).catch(e => console.warn('Géologie', e)); else if (lecteurGeol) lecteurGeol.montrer(false); };
+    surFond.push(majGeologie); app.auChoix(majGeologie);
     let tourPoint = 0;
     async function bullePoint(ll) {
       const moi = ++tourPoint, th = app.active, geo = 'https://data.geopf.fr/geocodage/reverse?lon=' + ll.lng.toFixed(6) + '&lat=' + ll.lat.toFixed(6);
@@ -1508,6 +1511,8 @@
         lignes.push(txt);
       }
       if (FONDS[fond] && FONDS[fond].ancien) lignes.push(propre(FONDS[fond].nom + ' : ' + FONDS[fond].note));
+      // Sur la carte géologique, l'époque lue dans l'image (socle/geologie.js).
+      if (fond === 'geologie') { try { const l = await (await geologie()).point(ll); if (moi !== tourPoint || app.active !== th) return; if (l) lignes.unshift(l); } catch (e) { console.warn('Géologie', e); } }
       const pointCarte = app.point || cfg.point;
       // La carte peut rendre une ligne, ou { ligne, altitude } : sur l'estran, l'altitude du relevé de la carte remplace celle du service.
       if (pointCarte) { try { const l = await pointCarte(ll); if (moi !== tourPoint || app.active !== th) return; if (l && typeof l === 'object') { if (l.altitude != null) { const i = lignes.findIndex(x => x.startsWith('altitude')); if (i >= 0) lignes.splice(i, 1, l.altitude); else lignes.push(l.altitude); } if (l.ligne) lignes.push(l.ligne); } else if (l) lignes.push(l); } catch (e) { /* la carte ne sait rien de ce point */ } }
@@ -1634,11 +1639,12 @@
     /* D'un appareil à l'autre : l'adresse d'une vue porte le cadrage (centre, zoom, inclinaison, cap), le fond et le thème
        ouvert. Sur ordinateur, un code à scanner l'envoie au téléphone ; sur téléphone, la feuille de partage l'envoie où l'on veut. */
     const lienVue = () => { const u = new URL(location.href); u.search = ''; if (app.active) u.searchParams.set('theme', app.active.theme || app.active.libelle); u.searchParams.set('fond', fond); return u.toString(); };
-    async function partager() {
-      const url = lienVue();
-      if (!bureau() && navigator.share) { try { await navigator.share({ title: cfg.titre, url }); } catch (e) { /* partage annulé */ } return; }
+    // adresse, titre, quoi : un thème peut envoyer la sienne (un itinéraire : socle/trace.js) ; sans elle, la vue en cours.
+    async function partager(adresse, titre, quoi) {
+      const autre = typeof adresse === 'string', url = autre ? adresse : lienVue();
+      if (!bureau() && navigator.share) { try { await navigator.share({ title: autre ? titre : cfg.titre, url }); } catch (e) { /* partage annulé */ } return; }
       menu.hidden = false;
-      menu.innerHTML = `<div><h3>Cette vue sur le téléphone</h3><p class="sources">Vise ce code avec l'appareil photo du téléphone : la carte s'y ouvre au même endroit, sur le même fond${app.active ? ' et le même thème' : ''}.</p>
+      menu.innerHTML = `<div><h3>${autre ? propre(quoi) : 'Cette vue'} sur le téléphone</h3><p class="sources">Vise ce code avec l'appareil photo du téléphone : ${autre ? 'la carte s\'y ouvre avec le même trajet' : `la carte s'y ouvre au même endroit, sur le même fond${app.active ? ' et le même thème' : ''}`}.</p>
         <div class="qr"></div><div class="rech"><input type="text" class="lien" readonly value="${propre(url)}"><button class="copier">Copier</button></div>
         <p style="text-align:right;margin:10px 0 0"><button class="retour">Retour</button> <button class="fermer">Fermer</button></p></div>`;
       menu.querySelector('.retour').onclick = dessinerMenu; menu.querySelector('.fermer').onclick = () => { menu.hidden = true; };
@@ -1649,6 +1655,8 @@
         const boite = menu.querySelector('.qr'); if (boite) boite.innerHTML = q.createSvgTag({ cellSize: 4, margin: 3, scalable: true });
       } catch (e) { const boite = menu.querySelector('.qr'); if (boite) boite.innerHTML = '<p class="sources">Le code ne se dessine pas pour l\'instant : copie le lien.</p>'; }
     }
+
+    app.partager = partager; app.lienVue = lienVue;
 
     // Fenêtre « Comprendre » d'un thème : schéma, explication en phrases courtes, précisions de la vue.
     const phrases = t => String(t || '').split(/(?<=[.!?…])\s+(?=[A-ZÀ-ÝÉ«])/).map(x => x.trim()).filter(Boolean);
@@ -1707,10 +1715,16 @@
        chargé au premier usage). Le choix pose un repère et y mène. Avant de taper : les dernières recherches, gardées sur
        l'appareil, et les vues de la carte. */
     const TRAITS_RECH = { sommet: '<path d="M3 19 9.5 7l4 7 2.2-3.4L21 19z"/>', col: '<path d="M2.5 9c4 0 5.5 8 9.5 8s5.5-8 9.5-8"/><path d="M12 13V5"/>', maison: '<path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.6V20h12.4V9.6"/>', eau: '<path d="M3 9c3-2.4 6 2.4 9 0s6 2.4 9 0"/><path d="M3 15c3-2.4 6 2.4 9 0s6 2.4 9 0"/>', arbre: '<path d="M12 3 7 10h2.4L6 15.5h12L14.6 10H17z"/><path d="M12 15.5V21"/>', cap: '<path d="M3 6h8c3 0 3 4 6 5 2 .7 4 1 4 1"/><path d="M3 18c3-2.4 6 2.4 9 0s6 2.4 9 0"/>', port: '<circle cx="12" cy="5.4" r="2"/><path d="M12 7.4V20M5 13c.5 4 3.4 7 7 7s6.500-3 7-7M8.500 11h7"/>', phare: '<path d="m9.500 20 1-11h3l1 11z"/><path d="M9.800 9h4.400V6h-4.400zM5 6l3 1M19 6l-3 1"/>', transport: '<rect x="5" y="4" width="14" height="13" rx="2.500"/><path d="M5 11h14M8 20l1.500-3M16 20l-1.500-3"/>', ville: '<path d="M4 20V10l5-3v13M9 20V5l6 2.500V20M15 20v-8l5 2v6M2.500 20h19"/>', adresse: '<path d="M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>', theme: '<path d="M4 7h16M4 12h16M4 17h10"/>', vue: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.500"/>', recent: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>', propre: '<path d="m12 4 2.400 5 5.500.7-4 3.800 1 5.500L12 16.300 7.100 19l1-5.500-4-3.800 5.500-.7z"/>' };
+    app.traits = TRAITS_RECH;   // les mêmes pictogrammes servent au récit d'un itinéraire
     const barreRech = el('div', { class: 'rechbureau' }, `<div class="rech"><input type="search" class="q" placeholder="${propre(exemple)}" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${propre(invite)}">${PICTO.loupe}<button class="rfin" aria-label="Fermer la recherche">×</button></div><ul class="res" hidden></ul>`);
     document.body.append(barreRech);
     let moteurRech = null; const chargerRech = async () => { if (!window.Socle.recherche) await charger('recherche.js'); return moteurRech || (moteurRech = window.Socle.recherche(app, Object.assign({ centre: cfg.centre, rayonKm: 60 }, cfg.recherche))); };
-    const ouvrirRecherche = () => {
+    /* app.chercherLieu({ invite, choisir }) : la même barre, ouverte pour un thème qui attend un lieu (le départ d'un itinéraire) ;
+       le lieu trouvé, { nom, ll, genre }, va à choisir au lieu d'y mener la carte. */
+    let attendu = null;
+    app.chercherLieu = o => { ouvrirRecherche(o); };
+    const ouvrirRecherche = o => {
+      attendu = o && o.choisir ? o : null; barreRech.querySelector('.q').placeholder = attendu ? attendu.invite || 'Chercher un lieu' : exemple; if (attendu) barreRech.querySelector('.q').value = '';
       if (!menu.hidden) menu.hidden = true; const champ = barreRech.querySelector('.q'); document.body.classList.add('cherche'); champ.focus(); champ.select(); champ.dispatchEvent(new Event('ouvre'));   // le clavier du téléphone ne s'ouvre que dans le toucher lui-même : rien d'attendu avant
     };
     bCherche.onclick = e => { e.stopPropagation(); if (document.body.classList.contains('cherche')) fermerRecherche(); else ouvrirRecherche(); };
@@ -1718,9 +1732,9 @@
     {
       const champ = barreRech.querySelector('.q'), res = barreRech.querySelector('.res'); let t = null, tourR = 0, pour = null;   // pour : ce que la liste affichée répond
       const vider = () => { tourR++; pour = null; clearTimeout(t); res.hidden = true; res.innerHTML = ''; };
-      fermerRecherche = () => { vider(); document.body.classList.remove('cherche'); champ.blur(); };
+      fermerRecherche = () => { vider(); document.body.classList.remove('cherche'); champ.blur(); if (attendu) { attendu = null; champ.placeholder = exemple; champ.value = ''; } };
       const allerA = r => {
-        moteurRech.retenir(r); fermerRecherche(); champ.value = ''; if (r.vue) { aller(r.vue); return; } if (r.ouvrir) { if (r.ll) retenir(); r.ouvrir(); return; }
+        const pour1 = attendu; moteurRech.retenir(r); fermerRecherche(); champ.value = ''; if (pour1) { if (r.ll) pour1.choisir(r); return; } if (r.vue) { aller(r.vue); return; } if (r.ouvrir) { if (r.ll) retenir(); r.ouvrir(); return; }
         const ll = { lng: r.ll[0], lat: r.ll[1] }; aller({ centre: r.ll, zoom: r.zoom || moteurRech.zoomDe(r.genre), pitch: relief3d ? Math.max(map.getPitch(), 45) : 0, bearing: map.getBearing() });
         app.bulle(ll, `<span class="fort">${propre(r.nom)}</span><small>${propre([moteurRech.dire(r), r.ou].filter(Boolean).join(' · '))}</small>`);
       };
@@ -1732,13 +1746,13 @@
       const titre = x => el('li', { class: 'sources' }, x);
       const debut = async () => {
         const moi = ++tourR; try { await chargerRech(); } catch (e) { return; } if (moi !== tourR || champ.value.trim().length >= 2) return;
-        const { recents, vues } = moteurRech.debut(); pour = null; res.innerHTML = ''; if (recents.length) { const h = titre('Dernières recherches <button class="oubli">Effacer</button>'); h.querySelector('.oubli').onclick = () => { moteurRech.oublier(); debut(); }; res.append(h, ...recents.map(r => ligne(r, 'recent'))); }
+        const { recents, vues: vues0 } = moteurRech.debut(), vues = attendu ? [] : vues0; pour = null; res.innerHTML = ''; if (recents.length) { const h = titre('Dernières recherches <button class="oubli">Effacer</button>'); h.querySelector('.oubli').onclick = () => { moteurRech.oublier(); debut(); }; res.append(h, ...recents.map(r => ligne(r, 'recent'))); }
         if (vues.length) res.append(titre('Vues de la carte'), ...vues.map(r => ligne(r))); res.hidden = !res.children.length;
       };
       // yAller : Entrée a été pressée avant la réponse ; le premier résultat est choisi dès qu'il arrive.
       const lancer = async yAller => {
         const moi = ++tourR, q = champ.value; if (!res.children.length || res.querySelector('.oubli') || res.hidden) { res.innerHTML = ''; res.append(titre('Recherche…')); res.hidden = false; }
-        let l; try { await chargerRech(); l = await moteurRech.chercher(q); } catch (e) { if (e.name !== 'AbortError' && moi === tourR) { res.innerHTML = ''; res.append(titre('La recherche ne répond pas pour l\'instant.')); } return; }
+        let l; try { await chargerRech(); l = await moteurRech.chercher(q); if (l && attendu) l = l.filter(r => r.ll); } catch (e) { if (e.name !== 'AbortError' && moi === tourR) { res.innerHTML = ''; res.append(titre('La recherche ne répond pas pour l\'instant.')); } return; }
         if (moi !== tourR || !l) return; if (yAller === true && l.length) { allerA(l[0]); return; } pour = q.trim(); res.innerHTML = ''; const pres = l.filter(r => !r.loin), loin = l.filter(r => r.loin);
         res.append(...pres.map(r => ligne(r))); if (loin.length) res.append(titre('Plus loin'), ...loin.map(r => ligne(r))); if (!l.length) res.append(titre('Rien trouvé pour l\'instant. Termine le mot, ou ajoute la commune.')); res.scrollTop = 0;
       };

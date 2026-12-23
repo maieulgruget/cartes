@@ -78,8 +78,8 @@
     aide: 'Zones du Parc national : réglementation du survol des drones en cœur de Parc, en vigueur au 1er janvier 2023 (Parc national de La Réunion, plateforme carto-tec-tec). En rouge, survol interdit à tout aéronef sans équipage sauf autorisation dérogatoire ; en tirets bleus, cœur de Parc où le survol est permis, sauf pendant les manifestations publiques. Les zones d\'aéroport et la réserve marine n\'y figurent pas : à vérifier sur Géoportail (carte des restrictions UAS).' } }));
   // Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
   app.question(Socle.cetaces.theme(window.BALEINES_REUNION));
-  famille('Sortir', Socle.trace({ cle: 'reunion-rando', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
-    intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
+  famille('Sortir', Socle.trace({ cle: 'reunion-rando', fuseau: 'Indian/Reunion', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
+    pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   famille('Sortir', Socle.bus.theme({ url: '../transports/reunion.json', reseaux: "Car Jaune, Kar'Ouest, Citalis, Alternéo et Estival" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
 })();
 </script>

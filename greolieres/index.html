@@ -90,7 +90,7 @@
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   [q1, q2, q3].forEach(q => famille('Champignons', q));
   famille('Sortir', Socle.trace({ cle: 'greolieres-rando', bus: '../transports/azur.json', nom: 'Sortie champignons', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
-    intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
+    pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   famille('Sortir', Socle.refuges.theme());
   famille('Sortir', Socle.bus.theme({ url: '../transports/azur.json', reseaux: "Envibus (Sophia Antipolis, Antibes), Sillages (pays de Grasse), Palmbus (Cannes), Lignes d'Azur et les cars Zou ! de l'ouest des Alpes-Maritimes" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
 })();
