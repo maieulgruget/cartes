@@ -942,11 +942,11 @@
     }
     let html = `<p style="margin:6px 0 4px"><span class="fort">Côtes</span> : ${cote5 < 50 ? 'aucune de plus de 5 %, c\'est roulant' : `${km(cote5)} à plus de 5 %${cote8 >= 50 ? `, dont ${km(cote8)} à plus de 8 % (on met pied à terre avec des enfants)` : ''} ; la plus raide fait ${Math.round(pire)} %`}.</p>`;
     if (pire >= 5) { d.repere = d.xy[ouPire]; d.repereNom = 'côte de ' + Math.round(pire) + ' %'; }
-    // Vent : celui de l'heure en cours au départ du tracé.
-    const dep = d.xy[0], j = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${dep[1].toFixed(3)}&longitude=${dep[0].toFixed(3)}&current=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
-    const c = j && j.current;
-    if (!c || c.wind_speed_10m == null) return html + '<p class="petit2">Le vent n\'a pas pu être lu pour l\'instant.</p>';
-    const V = c.wind_speed_10m, dir = c.wind_direction_10m, cap = CAPS[Math.round(dir / 45) % 8];
+    // Vent : celui de l'heure de départ choisie, au point de départ.
+    const dep = d.xy[0], j = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${dep[1].toFixed(3)}&longitude=${dep[0].toFixed(3)}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&wind_speed_unit=kmh&timezone=Europe%2FParis&forecast_days=8`);
+    const h = j && j.hourly, k0 = h ? h.time.indexOf(`${d.jour}T${String(Math.floor(((d.depart + d.heures * 30) % 1440) / 60)).padStart(2, '0')}:00`) : -1;   // à mi-parcours
+    if (k0 < 0 || h.wind_speed_10m[k0] == null) return html + '<p class="petit2">Le vent n\'a pas pu être lu pour l\'instant.</p>';
+    const V = h.wind_speed_10m[k0], dir = h.wind_direction_10m[k0], raf = h.wind_gusts_10m[k0], cap = CAPS[Math.round(dir / 45) % 8];
     let face = 0, dos = 0, s1 = 0, s2 = 0;
     for (let i = 1; i < n; i++) {
       const a = d.xy[i - 1], b = d.xy[i], l = d.dist[i] - d.dist[i - 1]; if (!(l > 0)) continue;
@@ -959,7 +959,7 @@
     // Aller-retour par le même chemin : le point à telle distance du départ et celui à la même distance de l'arrivée se confondent.
     let memes = 0; const ia = s => { let i = 0; while (i < n - 1 && d.dist[i] < s) i++; return i; };
     for (const f of [0.15, 0.25, 0.35, 0.45]) if (app.distKm(d.xy[ia(f * d.total)], d.xy[ia((1 - f) * d.total)]) < 0.12) memes++;
-    const allerRetour = boucle && memes >= 3, rafales = c.wind_gusts_10m != null ? `, rafales à ${Math.round(c.wind_gusts_10m)}` : '';
+    const allerRetour = boucle && memes >= 3, rafales = raf != null ? `, rafales à ${Math.round(raf)}` : '';
     let conseil;
     if (V < 12) conseil = 'Vent faible : le sens de la balade importe peu.';
     else if (!boucle) conseil = s1 + s2 > 0.15 * d.total ? 'Ce trajet se fait surtout face au vent : le retour sera plus facile.' : s1 + s2 < -0.15 * d.total ? 'Ce trajet se fait surtout vent dans le dos : garder des forces pour le retour, qui sera face au vent.' : 'Le vent vient surtout de côté sur ce trajet.';
@@ -967,12 +967,11 @@
     else if (s2 - s1 > 0.2 * d.total / 2) conseil = '<span class="fort">Mieux vaut faire la boucle dans l\'autre sens</span> : ainsi tracée, elle finit face au vent, quand les jambes sont fatiguées.';
     else if (s1 - s2 > 0.2 * d.total / 2) conseil = '<span class="fort">Bon sens</span> : face au vent d\'abord, retour vent dans le dos.';
     else conseil = 'Le vent se partage à peu près entre l\'aller et le retour : le sens importe peu.';
-    return html + `<p style="margin:4px 0"><span class="fort">Vent</span> en ce moment : ${Math.round(V)} km/h ${/^[eo]/.test(cap) ? 'd\'' : 'de '}${cap}${rafales}. De face sur ${km(face)}, dans le dos sur ${km(dos)}. ${conseil}</p>`;
+    return html + `<p style="margin:4px 0"><span class="fort">Vent</span> vers ${+h.time[k0].slice(11, 13)} h : ${Math.round(V)} km/h ${/^[eo]/.test(cap) ? 'd\'' : 'de '}${cap}${rafales}. De face sur ${km(face)}, dans le dos sur ${km(dos)}. ${conseil}</p>`;
   }
   const qVelo = Socle.trace({
-    cle: 'baie-velo', nom: 'Balade à vélo', theme: 'Vélo', libelle: 'Où rouler ?', sentiers: true, reseau: 'velo', seuilPente: false, allure: { plat: 13, montee: 400, descente: 2000 },
-    aide: 'Balade tracée au doigt : entre deux points, la carte suit les routes, les chemins, les voies vertes et les pistes cyclables de la BD TOPO (bouton « Suivre routes et pistes »). L\'IGN n\'a pas de calcul propre au vélo : la carte prend son calcul piéton en interdisant les sentiers et les marches et en évitant les grands axes. Un chemin peut rester empierré ou boueux, à vérifier sur la carte. La durée est celle d\'une balade tranquille, 13 km/h sur le plat, plus lente en côte, pauses non comptées. Les côtes sont mesurées par morceaux de cent mètres sur le relief de l\'IGN. Le vent est celui de l\'heure en cours au point de départ (modèle Open-Meteo), comparé au cap de chaque morceau du trajet ; il ne tient pas compte des haies et des vallées, qui abritent. En vert, les itinéraires cyclables balisés que connaît la BD TOPO : la Vélomaritime, la voie 8 vers Lorient et le Hentig Glas. En vert clair, les aménagements locaux de la BD TOPO : pistes cyclables et voies vertes en trait plein, bandes cyclables en tirets ; la BD TOPO ne les connaît pas tous.',
-    intro: 'Touche la carte pour poser le départ (la maison, par exemple), puis chaque étape, et reviens au départ pour une boucle. Le tracé suit routes et pistes, sans sentiers ni grands axes. En vert : les itinéraires cyclables balisés ; en vert clair, les pistes (trait plein) et bandes cyclables (tirets).',
+    cle: 'baie-velo', nom: 'Balade à vélo', theme: 'Vélo', libelle: 'Où rouler ?', sentiers: true, reseau: 'velo', seuilPente: false, allure: { plat: 13, montee: 400, descente: 2000 }, analyseHeure: true,
+    aide: 'À vélo, la carte suit les routes, les chemins, les voies vertes et les pistes cyclables de la BD TOPO. L\'IGN n\'a pas de calcul propre au vélo : la carte prend son calcul piéton en interdisant les sentiers et les marches et en évitant les grands axes. Un chemin peut rester empierré ou boueux, à vérifier sur la carte. La durée part de 13 km/h sur le plat, moins en côte. Les côtes sont mesurées par morceaux de cent mètres sur le relief de l\'IGN. Le vent est celui que prévoit le modèle Open-Meteo au point de départ, à mi-parcours de l\'horaire choisi, comparé au cap de chaque morceau du trajet ; il ne tient pas compte des haies et des vallées, qui abritent. En vert, les itinéraires cyclables balisés que connaît la BD TOPO : la Vélomaritime, la voie 8 vers Lorient et le Hentig Glas. En vert clair, les aménagements locaux de la BD TOPO : pistes cyclables et voies vertes en trait plein, bandes cyclables en tirets ; la BD TOPO ne les connaît pas tous.',
     pied: 'Tracé calculé sur les routes, chemins et pistes de la BD TOPO (calcul de l\'IGN, sans sentiers ni marches, grands axes évités).', analyse: analyseVelo
   });
   {

@@ -390,9 +390,8 @@
   const T = Socle.traceOutils, L = Socle.lumiere;
   const qTrace = Socle.trace({
     bus: '../transports/annecy.json',
-    cle: 'annecy', nom: 'Sortie autour d\'Annecy', libelle: 'Par où monter ?', sentiers: 'choix', allure: { montee: 400 },   // à skis on coupe droit ; l'été, le bouton fait suivre les sentiers
-    aide: 'Tracé posé au doigt. La carte en tire le profil et le dénivelé, un temps de montée (dénivelé et distance combinés), la longueur passée sur des pentes de 30° ou plus et leur orientation, les pentes raides qui dominent le tracé à moins de 80 m, et l\'heure d\'arrivée du soleil. Entre deux points, le tracé coupe droit. Les pentes lointaines (couloirs, grandes faces) ne sont pas comptées, et la carte ne sait rien de la neige.',
-    intro: 'Touche la carte pour poser le départ, puis chaque point de passage jusqu\'au sommet.',
+    cle: 'annecy', nom: 'Sortie autour d\'Annecy', libelle: 'Par où monter ?', sentiers: true, noms: { droit: ['À skis, hors sentier', 'à skis', 'Point après point : chaque toucher prolonge le tracé.'] }, allure: { montee: 400 },   // à skis, hors sentier : chaque toucher prolonge le tracé
+    aide: 'Pour préparer une montée, à pied ou à skis. « À savoir » donne le temps de montée (dénivelé et distance combinés), la longueur passée sur des pentes de 30° ou plus et leur orientation, les pentes raides qui dominent le tracé à moins de 80 m, et l\'heure d\'arrivée du soleil. À skis, « hors sentier » trace point après point. Les pentes lointaines (couloirs, grandes faces) ne sont pas comptées, et la carte ne sait rien de la neige.',
     pied: 'Outil de préparation : il ne remplace ni le bulletin d\'avalanche ni l\'observation du manteau neigeux.',
     async analyse(app, d) {
       const { g, a } = d, n = d.dist.length;
@@ -411,17 +410,16 @@
       const partDom = Math.round(100 * nbDom / Math.ceil(n / 2));
       d.repere = pmax >= 30 ? d.xy[imax] : (dom >= 30 ? d.xy[idom] : null);
       d.repereNom = pmax >= 30 ? `pente la plus forte : ${Math.round(pmax)}°` : (dom >= 30 ? `sous une pente de ${Math.round(dom)}°` : '');
-      // soleil : heure d'arrivée du soleil au départ, à mi-parcours et à l'arrivée, le jour choisi dans le thème Soleil
-      if (!L.etat.jour) Object.assign(L.etat, L.maintenant('Europe/Paris'));
+      // soleil : heure d'arrivée du soleil au départ, à mi-parcours et à l'arrivée, le jour choisi pour le départ
       const c0 = d.xy[n >> 1]; let gl = g; try { gl = await app.grille([c0[0] - 0.32, c0[1] - 0.22, c0[0] + 0.32, c0[1] + 0.22], 520); } catch (e) { gl = g; }
-      const premier = i => { const k = app.indice(gl, d.xy[i][0], d.xy[i][1]); if (k < 0) return null; for (let m = 0; m < 1440; m += 5) { const s = app.soleil(L.instant('Europe/Paris', L.etat.jour, m), d.xy[i][1], d.xy[i][0]); if (app.eclaire(gl, k, s.azimut, s.hauteur)) return m; } return null; };
+      const premier = i => { const k = app.indice(gl, d.xy[i][0], d.xy[i][1]); if (k < 0) return null; for (let m = 0; m < 1440; m += 5) { const s = app.soleil(L.instant('Europe/Paris', d.jour, m), d.xy[i][1], d.xy[i][0]); if (app.eclaire(gl, k, s.azimut, s.hauteur)) return m; } return null; };
       const sol = [['départ', 0], ['mi-parcours', n >> 1], ['arrivée', n - 1]].map(([nom, i]) => { const m = premier(i); return `${nom} ${m == null ? 'sans soleil' : 'à ' + L.hm(m)}`; });
       const expos = Object.entries(parExpo).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${T.km(v)}`).join(', ');
       return `<p>Montée : environ <span class="fort">${T.duree(temps(400))}</span> à 400 m/h, ${T.duree(temps(300))} à 300 m/h, pauses non comprises.</p>
-        <p>${raide > 0 ? `Le tracé passe <span class="fort">${T.km(raide)}</span> sur des pentes de 30° ou plus (en rouge), orientées ${expos}. Pente la plus forte sous les skis : <span class="fort">${Math.round(pmax)}°</span> vers ${Math.round(d.z[imax])} m (point rouge).` : `Le tracé reste sous 30° de pente : au plus <span class="fort">${Math.round(pmax)}°</span>, vers ${Math.round(d.z[imax])} m.`}</p>
+        <p>${raide > 0 ? `Le tracé passe <span class="fort">${T.km(raide)}</span> sur des pentes de 30° ou plus (en rouge), orientées ${expos}. Pente la plus forte sur le tracé : <span class="fort">${Math.round(pmax)}°</span> vers ${Math.round(d.z[imax])} m (point rouge).` : `Le tracé reste sous 30° de pente : au plus <span class="fort">${Math.round(pmax)}°</span>, vers ${Math.round(d.z[imax])} m.`}</p>
         <p>${dom >= 30 ? `Au-dessus du tracé, à moins de 80 m, la pente atteint <span class="fort">${Math.round(dom)}°</span> vers ${Math.round(d.z[idom])} m ; <span class="fort">${partDom} %</span> du parcours passe sous une pente de 30° ou plus.` : 'Aucune pente de 30° ou plus ne domine le tracé à moins de 80 m.'}</p>
-        <p>Soleil le ${L.etat.jour.split('-').reverse().join('/')} : ${sol.join(', ')}.</p>
-        <p class="petit">Maille de calcul : ${Math.round(g.pas)} m. Un tracé posé en quelques points coupe droit entre eux : ajoute des points dans les passages raides. Les pentes au-delà de 80 m (couloirs, grandes faces) ne sont pas comptées. L'heure du soleil tient compte des crêtes jusqu'à 25 km, sur une maille d'une centaine de mètres.</p>`;
+        <p>Soleil le ${d.jour.split('-').reverse().join('/')} : ${sol.join(', ')}.</p>
+        <p class="petit">Maille de calcul : ${Math.round(g.pas)} m. ${d.modes.includes('droit') ? 'Hors sentier, le tracé coupe droit entre deux points : ajoute des points dans les passages raides. ' : ''}Les pentes au-delà de 80 m (couloirs, grandes faces) ne sont pas comptées. L'heure du soleil tient compte des crêtes jusqu'à 25 km, sur une maille d'une centaine de mètres.</p>`;
     }
   });
   // Familles : la neige (son épaisseur, puis son état : gel ou dégel), le soleil (à une heure, sur la journée), la météo.

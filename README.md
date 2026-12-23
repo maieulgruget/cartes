@@ -49,30 +49,47 @@ tracé. Le doigt (ou la souris) promené sur le profil pose un repère au même 
 cela marche aussi sur la copie du profil en plein écran. Branché sur l'itinéraire commun (`socle/trace.js`), les randos,
 le parcours de plongée et la route à la voile.
 
-Itinéraire (`socle/trace.js`) : on pose le départ, puis l'arrivée ; toucher le tracé y insère un point de passage à
-l'endroit touché (ou « + Point de passage », puis l'endroit voulu : le point se range entre les deux qui l'encadrent, là où
-il allonge le moins le tracé). Toucher un point ouvre sa bulle (déplacer, retirer, et pour un point de passage une pause
-réglable par quarts d'heure) ; un point se fait aussi glisser. « ↶ Annuler » revient sur la dernière retouche ;
-« Inverser » et « Retour au départ » complètent. Seuls les brins qui touchent le point retouché sont recherchés à nouveau
-sur les sentiers. Points numérotés sur la carte (A, 1, 2…, B) et sur le profil. Heure de départ réglable par quarts
-d'heure ; l'horaire se calcule étape par étape (plat et dénivelé comptés à part, le plus long plus la moitié de l'autre ;
-allures de la carte dans `opts.allure`), pauses comprises. Avec des points de passage, une feuille de route donne chaque
-point (nommé d'après le lieu-dit le plus proche, géocodage inverse de l'IGN) et son heure, chaque étape et sa durée ; le
-GPX porte les points (wpt) en plus de la trace. Le point rouge du tracé porte son nom (ce que l'analyse de la carte y
-signale). Tracé gardé sous un autre thème : la pastille « Tracé » propose « Profil », un bandeau posé au-dessus des
+Itinéraire (`socle/trace.js`) : le même outil sur toutes les cartes, à pied, à vélo, à skis, en bus, sur l'estran. Une
+question à la fois : « D'où pars-tu ? », « Où vas-tu ? ». On y répond en touchant la carte, par la recherche
+(`app.chercherLieu({ invite, choisir })`, la barre commune), par sa position, la maison de la carte, un itinéraire
+enregistré, ou une proposition des environs : cols, sommets, refuges, lacs, pointes, plages de la BD TOPO (WFS), rangés
+selon le profil de la carte (`cfg.recherche.profil`), avec la distance et la différence d'altitude.
+
+Le trajet tient ensuite dans un seul bloc (`.itin`), dans le panneau du thème ou posé au bas de la carte en plein écran
+(`.itin.dock`, que sa poignée réduit aux chiffres) : la distance, le dénivelé et la durée ; trois réglages (l'heure, la
+façon d'avancer, « À savoir ») ; le profil, qui se suit du doigt ; et le récit, des cartes que l'on fait glisser. Une carte
+par moment : les points posés, les bus et leurs arrêts, et ce que la carte trouve elle-même le long du tracé (lieux nommés
+à une centaine de mètres, hauts et creux, passage le plus raide, ce que l'analyse de la carte signale, lever du jour et
+tombée de la nuit), avec l'heure de passage et la suite en une phrase (« Montée soutenue : 1,2 km, +240 m, 48 min »). Chaque
+carte est un géosignet : la carte se cadre sur ce moment et sur ce qui vient après, en or sur le tracé, sans changer
+d'orientation. `placerMoments` choisit les moments, `suiteDe` écrit la phrase, `allerA` mène la carte.
+
+Sur la carte : toucher un endroit propose « Passer par ici », « Continuer jusqu'ici », « Partir d'ici » ; toucher le tracé y
+ajoute une étape ; toucher un point ouvre sa bulle (pause, façon d'avancer jusqu'au suivant, déplacer, retirer) ; un point se
+glisse. Hors sentier (`droit`), chaque toucher prolonge le tracé. « + » demande une étape, « ↶ » annule. « … » range le
+reste : revenir au départ, l'autre sens, enregistrer (`cartes.trace.<clé>.gardes`, sur l'appareil), envoyer le lien
+(`?itin=` : points, noms, façons d'avancer, heure ; le chemin est recalculé à l'ouverture), survol, GPX (avec les points
+nommés), fiche à imprimer (avec le récit), tout effacer.
+
+Façons d'avancer, étape par étape (`modes`) : `sentier` (calcul piéton de l'IGN sur la BD TOPO), `droit`, `velo` (voir la
+carte de la baie), `bus` si la carte a un réseau (`opts.bus`). L'horaire se calcule étape par étape (plat et dénivelé
+comptés à part, le plus long plus la moitié de l'autre), pauses comprises, à l'allure de la carte (`opts.allure`) que
+« Tranquille » ou « Rapide » modifie. On choisit l'heure de départ, ou l'heure d'arrivée voulue, et le jour. Seuls les brins
+qui touchent le point retouché sont recherchés à nouveau.
+
+Ce qu'une carte ajoute : `opts.analyse(app, d)` rend le texte d'« À savoir » (avalanche et soleil, vent à vélo, marée) ; elle
+peut poser `d.repere`, `d.repereNom` et `d.repereGenre` (un point du tracé à signaler, qui entre dans le récit), `d.bref`
+(sa réponse en deux mots, affichée à la place d'« À savoir ») et `d.bon`. `d.jour` et `d.depart` donnent l'heure choisie ;
+`opts.analyseHeure` relance l'analyse quand elle change. `q.partirA(app, jour, minutes)` règle le départ depuis l'analyse
+(les heures à sec de la Traversée).
+
+Tracé gardé sous un autre thème : la pastille « Tracé » propose « Profil », un bandeau posé au-dessus des
 commandes du thème ; le doigt levé, le thème en cours répond pour ce point du tracé (`q.toucher`, sauf
 `q.auTrace === false`).
-« 🎙 Dicter » : on dit (ou on tape) l'itinéraire, « départ gare de Beaulieu, puis le phare du Cap Ferrat, puis par ici,
-arrivée Villefranche ». La phrase se coupe sur « puis », « ensuite », « après », « par », « jusqu'à » et les virgules ; chaque
-nom est cherché dans le géocodage de l'IGN (les lieux avant les adresses), le plus près du point d'avant ; « ici » ou
-« là » attend un toucher de la carte, « retour au départ » ferme la boucle, et une phrase qui commence par « ajoute »
-prolonge le tracé. La voix est reconnue par le navigateur lui-même ; sans elle, le micro du clavier fait l'affaire.
-Les tracés s'enregistrent sous un nom (« Enregistrer ») et se ressortent d'un toucher ; ils restent sur l'appareil
-(`cartes.trace.<clé>.gardes`), le GPX sert à les emporter.
 La même retouche des points (`Socle.editeurPoints`, dans `socle/socle.js`) sert à la route à la voile et au parcours de
 plongée.
 
-`socle/bus.js` : thème « Bus » commun et option « En bus » de l'itinéraire, d'après les horaires publiés (GTFS,
+`socle/bus.js` : thème « Bus » commun et façon d'avancer « En bus » de l'itinéraire, d'après les horaires publiés (GTFS,
 transport.data.gouv.fr, ODbL) que `relais/transports.py` réduit par zone dans `transports/<zone>.json` (baie, azur,
 annecy, tarentaise, reunion, corse ; tâche planifiée « Horaires des bus » chaque lundi, fenêtre de 45 jours). Les
 véhicules sont placés d'après l'horaire, à la seconde, et roulent en continu le long de leur tracé (rafraîchis d'autant
@@ -163,9 +180,8 @@ qu'un itinéraire est tracé ; caméra rapprochée, barre de pause, d'allure et 
 vert là où le terrain se voit, en rouge là où le relief le cache, avec le profil, le rayon visuel et la crête qui arrête
 la vue. Courbure de la Terre et réfraction comprises. Cartes : La Réunion, Tarentaise (`Socle.vue({ cle })`).
 
-`socle/trace.js` (thème Itinéraire) sait suivre les sentiers : entre deux points posés, il demande le chemin au calcul
-d'itinéraire piéton de l'IGN (BD TOPO). Thème « Préparer » sur les cartes Corse, Réunion, Champignons et Marées ; bouton
-« Suivre les sentiers » (éteint au départ) dans l'itinéraire de la Tarentaise.
+`socle/trace.js` (thème Itinéraire) suit les sentiers : entre deux points posés, il demande le chemin au calcul
+d'itinéraire piéton de l'IGN (BD TOPO). À skis, en Tarentaise et autour d'Annecy, on choisit « hors sentier ».
 
 Plan IGN HD, trous en mer (`tuilePlan` du socle) : une plage blanche cernée de bleu aux trois quarts est repeinte en
 mer ; une grande plage indécise près du niveau de la mer est tranchée par une petite grille d'altitudes de l'IGN (sans
@@ -200,7 +216,7 @@ Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bi
 
 Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
 
-- **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN (il n'y a pas de calcul vélo dans la Géoplateforme : le tracé peut prendre un sentier ou des marches). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent de l'heure en cours comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
+- **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN sans les sentiers ni les marches (il n'y a pas de calcul vélo dans la Géoplateforme). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent prévu à l'heure choisie comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
 - **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.json` (BD Forêt au format compact de `relais/foret_compacte.py`, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
@@ -305,7 +321,7 @@ Reprend l'idée de la houle du jumeau de Mandelieu, adaptée à une carte vivant
 À l'ouverture, sans thème, la mer est à son niveau du moment : l'eau couvre l'estran jusqu'à la hauteur de la marée, le reste de l'estran est à sec. Elle se redessine toutes les cinq minutes, au retour sur la page et après chaque déplacement. Le sous-titre donne le niveau, le sens et la prochaine pleine ou basse mer (pas en grand écran ni en carte libre). C'est la texture commune de `socle/mer.js` sur les trois cartes de la côte ; elle s'efface pendant les thèmes qui ont leur propre niveau. Le niveau vient du modèle d'Open-Meteo, qui tient compte de la météo prévue : c'est une prévision du moment, pas une mesure de marégraphe.
 
 ### Tracé à vélo (La baie, thème Vélo)
-Le bouton « Suivre routes et pistes » (option `reseau: 'velo'` de `socle/trace.js`) fait suivre au tracé les routes, les chemins, les voies vertes et les pistes cyclables de la BD TOPO. L'IGN n'a pas de calcul propre au vélo : la carte prend son calcul piéton (ressource `bdtopo-pgr`) en interdisant les sentiers et les escaliers et en évitant les grands axes (importance 1 et 2). Les autres cartes gardent « Suivre les sentiers ».
+L'option `reseau: 'velo'` de `socle/trace.js` fait suivre au tracé les routes, les chemins, les voies vertes et les pistes cyclables de la BD TOPO. L'IGN n'a pas de calcul propre au vélo : la carte prend son calcul piéton (ressource `bdtopo-pgr`) en interdisant les sentiers et les escaliers et en évitant les grands axes (importance 1 et 2). Les autres cartes gardent « Suivre les sentiers ».
 
 ### Pistes et bandes cyclables locales (La baie, thème Vélo)
 En plus des grands itinéraires balisés, le thème Vélo montre en vert clair les aménagements cyclables locaux de la BD TOPO (`relais/velo_local.py` → `baie/velo-local.geojson`, 465 tronçons de Binic à Erquy) : pistes cyclables et voies vertes en trait plein, bandes cyclables en tirets. La BD TOPO ne les connaît pas tous ; OpenStreetMap serait plus complet, mais il n'est pas joignable depuis l'environnement de préparation.

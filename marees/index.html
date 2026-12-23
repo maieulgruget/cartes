@@ -322,25 +322,33 @@
   // ---------- 5. Traversée : c'est le point le plus bas du trajet qui fixe la fenêtre ----------
   const T = Socle.traceOutils;
   const q5 = Socle.trace({
-    aide: 'Pour un trajet tracé au doigt, c\'est son point le plus bas qui fixe la fenêtre : la carte donne les heures où tout le trajet est à sec (avec 50 cm de marge) et l\'heure limite de départ à 3 km/h. La vase, les courants et le vent ne sont pas pris en compte.',
+    aide: 'Pour un trajet tracé au doigt, la carte compare la hauteur de la mer à l\'heure où tu passes en chaque point avec celle du sol : elle dit si tu passes à sec à l\'heure choisie, sinon où l\'eau barre la route. Elle donne aussi les fenêtres où tout le trajet est à sec, avec 50 cm de marge, et l\'heure limite de départ. La vase, les courants et le vent ne sont pas pris en compte.',
     cle: 'marees', nom: 'Traversée de l\'estran', theme: 'Traversée', libelle: 'Quand traverser par ici ?', couche: Socle.RGEALTI, seuilPente: false, allure: { plat: 3 },
-    intro: 'Touche la carte pour poser le départ, puis chaque point du trajet sur l\'estran.',
-    apres(app, c) { brancherJour(c, () => q5.relancer(app)); },
+    analyseHeure: true, portee: 6, noms: { droit: ['À pied sur l\'estran', 'à pied', 'Point après point : chaque toucher prolonge le trajet.'] },
+    apres(app, c) { brancherJour(c, () => q5.relancer(app)); c.querySelectorAll('.partir').forEach(b => { b.onclick = () => q5.partirA(app, b.dataset.j, +b.dataset.m); }); },
     pied: 'Hauteurs de mer issues d\'un modèle, pas de l\'annuaire du Shom : vérifier les horaires officiels et garder une large marge.',
     async analyse(app, d) {
-      const marche = d.total / 1000 / 3;   // 3 km/h sur sable mouillé et vase
-      const s = await maree();
-      let txt = champJour() + `<p>Point le plus bas du trajet : <span class="fort">${m(d.zmin)}</span>, à ${T.km(d.dist[d.imin])} du départ (le profil le montre : glisse le doigt dessus). Compter environ <span class="fort">${T.duree(marche)}</span> de marche à 3 km/h.</p>`;
-      if (!s) return txt + '<p>Le modèle de marée ne répond pas : la fenêtre de passage ne peut pas être calculée pour l\'instant.</p>';
-      const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
+      const marche = d.heures, MARGE = 0.5, s = await maree(), jourLong = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', timeZone: 'Europe/Paris' });
+      const bas = `<p>Point le plus bas du trajet : <span class="fort">${m(d.zmin)}</span>, à ${T.km(d.dist[d.imin])} du départ. Compter environ <span class="fort">${T.duree(marche)}</span>, à ${String(d.allure.plat).replace('.', ',')} km/h sur le sable mouillé.</p>`;
+      if (!s) return bas + '<p>Le modèle de marée ne répond pas : la fenêtre de passage ne peut pas être calculée pour l\'instant.</p>';
+      // À l'heure choisie dans « Quand ? » : la mer à l'heure où l'on passe en chaque point, contre la hauteur du sol.
+      const t1 = Socle.lumiere.instant('Europe/Paris', d.jour, d.depart).getTime(); let eau = -1, fond = 0;
+      for (let i = 0; i < d.z.length; i++) { const h = niveau(s, t1 + d.temps[i] * 36e5) - d.z[i]; if (h > -MARGE && eau < 0) eau = i; fond = Math.max(fond, h); }
+      d.bon = eau < 0; d.repere = d.xy[eau < 0 ? d.imin : eau]; d.repereNom = eau < 0 ? `le point le plus bas : ${m(d.zmin)}` : 'l\'eau barre la route'; d.repereGenre = eau < 0 ? 'bas' : 'alerte';
+      let txt = `<p>Départ ${jourLong(t1)} à ${hhmm(t1)} : ${eau < 0 ? '<span class="fort">tu passes à sec</span>, avec au moins 50 cm de marge.' : `<span class="fort">la mer barre la route</span> ${eau ? `à ${T.km(d.dist[eau])} du départ, vers ${hhmm(t1 + d.temps[eau] * 36e5)}` : 'dès le départ'}${fond > 0.1 ? ` ; il y aurait jusqu'à ${fond.toFixed(1).replace('.', ',')} m d'eau sur le trajet` : ''}.`}</p>`;
+      const t0 = depart(), plages = []; let deb = null;
       for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < d.zmin - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
       if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
       const ok = plages.filter(p => (p[1] - p[0]) / 36e5 > marche);
-      txt += plages.length
+      d.bref = eau < 0 ? 'À sec à cette heure' : ok.length ? `À sec ${jour(ok[0][0])}, ${hhmm(ok[0][0])} → ${hhmm(ok[0][1])}` : 'La mer barre la route';
+      // Partir au milieu de la fenêtre : la même marge avant et après.
+      const heures = ok.slice(0, 3).map(p => { const t = Math.round((p[0] + (p[1] - p[0] - marche * 36e5) / 2) / 3e5) * 3e5, h = Socle.lumiere.decalage('Europe/Paris', new Date(t)), l = new Date(t + h * 6e4); return `<button class="partir" data-j="${l.toISOString().slice(0, 10)}" data-m="${l.getUTCHours() * 60 + l.getUTCMinutes()}">${jour(t)} à ${hhmm(t)}</button>`; });
+      if (heures.length) txt += `<p>${eau < 0 ? 'Autres bons moments pour partir' : 'Pour passer à sec, pars'} :</p><div class="puces">${heures.join('')}</div>`;
+      txt += bas + champJour() + (plages.length
         ? `<p>Avec 50 cm de marge, tout le trajet est à sec ${plages.slice(0, 4).map(p => `${jour(p[0])} de <span class="fort">${hhmm(p[0])}</span> à <span class="fort">${hhmm(p[1])}</span>`).join(' ; ')}.</p>` +
           courbe(s, t0, d.zmin, MARGE) +
           (ok.length ? `<p>Pour finir à sec, partir au plus tard ${ok.slice(0, 3).map(p => `${jour(p[0])} à <span class="fort">${hhmm(p[1] - marche * 36e5)}</span>`).join(', ')}.</p>` : '<p><span class="fort">Aucune fenêtre n\'est assez longue</span> pour faire le trajet à ce rythme.</p>')
-        : `<p><span class="fort">Le trajet n'est jamais entièrement à sec</span> dans les 48 heures : le point bas reste sous l'eau.</p>`;
+        : `<p><span class="fort">Le trajet n'est jamais entièrement à sec</span> dans les 48 heures : le point bas reste sous l'eau.</p>`);
       return txt + mention(s, t0) + '<p class="petit">Le calcul suit la ligne tracée : un chenal entre deux points n\'est vu que si la ligne le traverse. La vase, les courants et le vent ne sont pas pris en compte.</p>';
     }
   });
@@ -629,7 +637,7 @@
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   [q1, q4, q5, q3, q2].forEach(q => famille('Mer', q));
   famille('Sortir', Socle.trace({ cle: 'marees-rando', bus: '../transports/baie.json', nom: 'Randonnée sur la côte', theme: 'Itinéraire', libelle: 'Par où passer à pied ?', sentiers: true, seuilPente: false,
-    intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers et le chemin des douaniers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
+    pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   famille('Sortir', Socle.bus.theme({ url: '../transports/baie.json', reseaux: "Le réseau TUB de Saint-Brieuc et les cars BreizhGo des Côtes-d'Armor" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   famille('Nature', Socle.sortiesOiseaux({ maree: { lire: maree, niveau, extremes } }));
   famille('Nature', q6);

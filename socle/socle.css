@@ -570,9 +570,6 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .ref-fiche p { margin: 4px 0; font-size: 13.5px; line-height: 1.4; }
 .ref-fiche .lien { align-self: center; color: var(--gold); font-size: 13.5px; padding: 6px 4px; }
 .pilote .ref-fiche { max-height: 34vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-/* Tracés enregistrés (thème Itinéraire) : une rangée qui défile. */
-.puces.gardes:empty { display: none; }
-.puces.gardes button small { color: var(--muted); font-size: 11.5px; margin-left: 5px; }
 
 /* Fenêtre « Comprendre » : lisible, phrases courtes, schéma en tête. */
 .reponse h2 button.info { width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 14px; font-weight: 600; color: var(--gold); border-color: var(--gold); flex: none; }
@@ -609,20 +606,10 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 
 
 
-/* Itinéraire : feuille de route (points avec leur heure, étapes à pied ou en bus). */
-.etapes { margin: 6px 0 2px; font-size: 13px; }
-.etapes:empty { display: none; }
-.tr-pt { display: flex; align-items: center; gap: 7px; min-height: 24px; }
+/* Itinéraire : les points posés, dans le récit. */
 .tr-n { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #1a2e4a; color: #fff; border: 2px solid #fff; font-size: 10.5px; display: flex; align-items: center; justify-content: center; }
 .tr-n.a { background: #2a9d8f; } .tr-n.b { background: #b8963e; }
-.tr-nom { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tr-h { font-variant-numeric: tabular-nums; font-weight: 600; } .tr-h small { font-weight: 400; color: var(--muted); }
-.tr-et { margin: 0 0 0 9px; padding: 2px 0 2px 16px; border-left: 2px dotted var(--line); display: flex; flex-wrap: wrap; gap: 3px 6px; align-items: center; color: var(--muted); font-size: 12.5px; }
-.tr-mode { padding: 2px 9px; font-size: 12px; }
-.tr-leg { display: inline-flex; gap: 5px; align-items: center; }
-.tr-leg b, .bus-badge { border-radius: 4px; padding: 0 5px; font-size: 11.5px; font-weight: 700; display: inline-block; }
-.pilote .etapes { max-height: 28vh; overflow: auto; }
-@media print { #fiche .fiche-etapes { color: #111; font-size: 10pt; } #fiche .tr-et { color: #333; border-left-color: #aaa; } #fiche .tr-mode { border: 1px solid #999; border-radius: 999px; padding: 0 6px; } }
+.bus-badge { border-radius: 4px; padding: 0 5px; font-size: 11.5px; font-weight: 700; display: inline-block; }
 
 /* Bus : recherche, fiche du véhicule suivi. */
 .bus-cherche input { width: 100%; margin: 6px 0 4px; background: #16233a; border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font-size: 16px; }
@@ -633,23 +620,84 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .bus-arrets div span:last-child { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
 .pilote .bus-arrets { max-height: 24vh; overflow: auto; }
 
-/* Dicter l'itinéraire (socle/trace.js) : un encart en haut, qui laisse la carte libre pour les « ici ». */
-.dictee {
-  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
-  top: calc(env(safe-area-inset-top, 0px) + 10px); width: min(420px, calc(100vw - 20px));
-  background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px;
-  padding: 10px 12px; font-family: var(--body); box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
-}
-.dictee .d-tete { display: flex; justify-content: space-between; align-items: center; font-family: var(--display); }
-.dictee .d-x { background: none; border: 0; color: var(--ink); font-size: 22px; line-height: 1; padding: 0 4px; cursor: pointer; }
-.dictee .d-aide { margin: 4px 0 8px; font-size: 13px; color: var(--muted); }
-.dictee textarea {
-  width: 100%; box-sizing: border-box; resize: none; font: 16px var(--body); color: var(--ink);
-  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
-}
-.dictee .puces { margin-top: 8px; }
-.dictee .d-etat { margin: 6px 0 0; font-size: 14px; min-height: 1em; }
-.dictee .d-etat .fort { color: var(--gold); font-weight: 600; }
+/* ---------- Itinéraire (socle/trace.js) : un seul bloc ----------
+   Dans le panneau du thème, ou posé au bas de la carte en plein écran (.dock). En haut les chiffres, puis les trois
+   réglages, le profil, et le récit : des cartes à faire glisser, une par moment du parcours. */
+.itin { color: var(--ink); }
+.itin.dock { position: fixed; z-index: 6; left: var(--g); right: var(--d); bottom: var(--b); max-width: 620px; margin: 0 auto; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--ombre); padding: 2px 0 10px; }
+.itin.dock > *:not(.it-recit):not(.it-idees):not(.it-regles) { margin-left: 12px; margin-right: 12px; }
+.it-poignee { display: none; }
+.itin.dock .it-poignee { display: block; width: 72px; height: 17px; margin: 0 auto !important; padding: 0; border: 0; background: none; position: relative; }
+.it-poignee::after { content: ''; position: absolute; left: 16px; right: 16px; top: 6px; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
+.itin.dock:not(:has(.it-poignee)) { padding-top: 12px; }
+.itin.dock.reduit { padding-bottom: 8px; }
+.it-tete { display: flex; align-items: center; gap: 7px; }
+.it-dit { flex: 1; min-width: 0; text-align: left; }
+button.it-dit { border: 0; background: none; padding: 0; border-radius: 6px; color: var(--ink); }
+.it-c { display: block; font-size: 17px; line-height: 1.25; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it-lu { display: block; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.it-lu .fort { color: var(--ink); font-weight: 600; }
+.it-q { display: block; font: 600 20px/1.2 "Source Serif 4", Georgia, serif; }
+.it-aide { margin: 3px 0 0; font-size: 13.5px; line-height: 1.4; color: var(--muted); } .it-aide b { color: var(--ink); font-weight: 600; }
+.it-ic { flex: none; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 20px; line-height: 1; background: var(--creux); border-color: transparent; color: var(--ink); }
+.it-ic[aria-pressed="true"] { background: var(--gold); color: #10192a; }
+.it-regles, .it-choix { display: flex; gap: 6px; margin-top: 8px; }
+.it-choix { flex-wrap: wrap; }
+.it-regles, .it-file, .it-idees, .it-recit { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.it-regles::-webkit-scrollbar, .it-file::-webkit-scrollbar, .it-idees::-webkit-scrollbar, .it-recit::-webkit-scrollbar { display: none; }
+.dock .it-regles, .dock .it-idees { padding: 0 12px; } .it-file { flex-wrap: nowrap; }
+.it-regles button, .it-choix button { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; padding: 8px 12px; background: var(--creux); border-color: transparent; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.it-regles { gap: 5px; } .it-regles button { font-size: 13.5px; padding: 8px 10px; gap: 5px; }
+.it-regles button svg, .it-choix button svg, .it-idees svg, .it-liste svg { color: var(--gold); flex: none; }
+.it-regles button[aria-pressed="true"], .it-choix button[aria-pressed="true"] { background: var(--gold); color: #10192a; } .it-regles button[aria-pressed="true"] svg { color: #10192a; }
+.it-sav.bon::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #5fd18a; }
+.it-sav.avis::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #e63946; }
+.it-profil { margin-top: 7px; } .it-profil svg { width: 100%; height: auto; display: block; margin: 0 !important; }
+.it-vide { height: 150px; }
+/* Les propositions : un nom, sa distance, ce qu'il faut monter. */
+.it-idees { display: flex; gap: 6px; margin-top: 6px; }
+.it-idees button { flex: none; display: flex; align-items: center; gap: 8px; text-align: left; border-radius: 13px; padding: 7px 12px 7px 10px; font-size: 14px; line-height: 1.2; background: var(--creux); border-color: transparent; white-space: nowrap; }
+.it-idees small, .it-liste small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 2px; font-variant-numeric: tabular-nums; }
+/* Le récit. */
+.it-recit { display: flex; margin-top: 7px; }
+.it-carte { position: relative; cursor: pointer; background: var(--creux); border: 1px solid transparent; border-radius: 13px; padding: 7px 11px 8px; text-align: left; }
+.it-carte > span, .it-carte > b { display: block; }
+.it-quand { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.it-carte > b { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; line-height: 1.3; margin: 1px 0; min-width: 0; } .it-carte > b svg { color: var(--gold); flex: none; }
+.it-carte > b > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.it-carte .tr-n { font-style: normal; font-weight: 600; } .it-carte .tr-bus { flex: none; font-style: normal; font-weight: 700; font-size: 12px; border-radius: 5px; padding: 1px 6px; }
+.it-suite { font-size: 13px; line-height: 1.35; color: #cdd5e0; } .it-suite em { font-style: normal; color: var(--gold); }
+.it-carte[aria-current] { border-color: var(--gold); background: rgba(184, 150, 62, 0.13); }
+.it-carte.g-alerte > b svg, .it-carte.g-nuit > b svg { color: #ff8a80; }
+.it-carte:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.it-reg { display: none; position: absolute; right: 6px; top: 5px; font-size: 12px; padding: 4px 10px; background: rgba(255, 255, 255, 0.1); border-color: transparent; }
+.it-carte[aria-current] .it-reg { display: block; }
+.dock .it-recit { gap: 8px; scroll-snap-type: x mandatory; scroll-padding: 0 12px; padding: 0 12px; overscroll-behavior-x: contain; }
+.dock .it-recit::after { content: ''; flex: none; width: calc(100% - min(272px, 74%) - 32px); }   /* la dernière carte peut venir à gauche comme les autres */
+.dock .it-carte { flex: none; width: min(272px, 74%); min-height: 82px; scroll-snap-align: start; }
+.dock .it-suite { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+body.bureau .itin:not(.dock) .it-idees, body.bureau .itin:not(.dock) .it-regles, body.bureau .itin:not(.dock) .it-file { flex-wrap: wrap; }
+.itin:not(.dock) .it-recit { flex-direction: column; gap: 5px; overflow: visible; }
+/* Les feuilles : quand, comment, à savoir, autres actions. */
+.it-feuille { margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--line); }
+.dock .it-feuille { max-height: min(43dvh, 350px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.it-ft { display: flex; align-items: center; justify-content: space-between; } .it-ft b { font: 600 17px "Source Serif 4", Georgia, serif; } .it-ft .it-ic { width: 34px; height: 34px; }
+.it-heures { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.it-heures label { font-size: 13px; color: var(--muted); min-width: 0; }
+.it-heures input { display: block; width: 100%; box-sizing: border-box; min-width: 0; margin-top: 3px; font: 600 20px var(--body); color: var(--ink); background: var(--creux); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; -webkit-appearance: none; appearance: none; color-scheme: dark; text-align: left; }
+.it-liste[hidden] { display: none !important; }
+.it-liste { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.it-liste button:not(.it-ic) { flex: 1; display: flex; align-items: center; gap: 10px; text-align: left; border-radius: 13px; padding: 6px 12px; font-size: 15px; line-height: 1.25; background: var(--creux); border-color: transparent; color: var(--ink); }
+.it-liste button[aria-pressed="true"] { border-color: var(--gold); background: rgba(184, 150, 62, 0.13); font-weight: 600; }
+.it-gd { display: flex; align-items: center; gap: 6px; }
+.it-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.it-grille button { min-height: 43px; border-radius: 12px; padding: 5px 8px; font-size: 13.5px; line-height: 1.2; background: var(--creux); border-color: transparent; color: var(--ink); }
+.it-grille button[aria-pressed="true"] { border-color: var(--gold); }
+.it-ranger { display: flex; gap: 6px; margin-top: 8px; } .it-ranger input { flex: 1; min-width: 0; font: 16px var(--body); color: var(--ink); background: var(--creux); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; } .it-ranger button { background: var(--gold); border-color: var(--gold); color: #10192a; font-weight: 600; }
+.itin .bilan p { margin: 7px 0; font-size: 14px; line-height: 1.45; }
+.bulle .it-ou { flex-direction: column; } .bulle .it-ou button { width: 100%; }
+body.cherche:not(.bureau) .itin.dock, body.ecran .itin.dock { display: none; }
+@media print { .itin.dock { display: none !important; } }
 
 /* ---------- Téléphone couché ----------
    La classe « couche » est posée par le socle (fenêtre large et basse). La hauteur manque, la largeur non : panneau, titre
@@ -666,6 +714,7 @@ body.couche .outils { display: grid; grid-auto-flow: column; direction: rtl; gri
 body.couche .outils .groupe { direction: ltr; }
 body.couche .plein .p-tete { right: auto; width: var(--col); max-width: none; }
 body.couche .plein .p-bas { right: auto; width: var(--col); margin: 0; padding: 8px 0; gap: 7px; }
+body.couche .itin.dock { right: auto; width: var(--col); max-width: none; margin: 0; } body.couche .dock .it-feuille { max-height: 34dvh; } body.couche .dock .it-carte { min-height: 0; }
 body.couche .plein .p-bloc { max-height: 30dvh; }
 body.couche .plein .p-ruban { height: 44px; }
 body.couche .plein .p-bande span { padding-top: 21px; }
