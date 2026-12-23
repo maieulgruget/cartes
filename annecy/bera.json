@@ -1,17 +1,17 @@
 {
- "maj": "2026-12-23T13:38+00:00",
+ "maj": "2026-12-23T20:52+00:00",
  "massifs": {
   "2": {
    "nom": "Aravis",
-   "redige": "2026-12-22T16:00:00",
-   "valable": "2026-12-23T18:00:00",
+   "redige": "2026-12-23T16:00:00",
+   "valable": "2026-12-24T18:00:00",
    "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
+   "loc1": "<2000",
+   "altitude": 2000,
    "risque2": 3,
-   "loc2": ">1800",
+   "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
@@ -23,13 +23,13 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 900,
-    "limiteSud": 900,
+    "limiteNord": 1000,
+    "limiteSud": 1000,
     "niveaux": [
      {
       "alti": 1000,
-      "n": 10,
-      "s": 10
+      "n": 5,
+      "s": 5
      },
      {
       "alti": 1500,
@@ -38,23 +38,23 @@
      },
      {
       "alti": 2000,
-      "n": 130,
-      "s": 110
+      "n": 125,
+      "s": 105
      }
     ]
    }
   },
   "4": {
    "nom": "Bauges",
-   "redige": "2026-12-22T16:00:00",
-   "valable": "2026-12-23T18:00:00",
+   "redige": "2026-12-23T16:00:00",
+   "valable": "2026-12-24T18:00:00",
    "risque1": 2,
-   "loc1": "<1800",
-   "altitude": 1800,
+   "loc1": "<2000",
+   "altitude": 2000,
    "risque2": 3,
-   "loc2": ">1800",
+   "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 1800m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
    "pentes": [
     "N",
     "NE",
@@ -66,13 +66,13 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 900,
-    "limiteSud": 900,
+    "limiteNord": 1000,
+    "limiteSud": 1000,
     "niveaux": [
      {
       "alti": 1000,
-      "n": 10,
-      "s": 10
+      "n": 5,
+      "s": 5
      },
      {
       "alti": 1500,
@@ -81,8 +81,8 @@
      },
      {
       "alti": 2000,
-      "n": 110,
-      "s": 100
+      "n": 105,
+      "s": 95
      }
     ]
    }
