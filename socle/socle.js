@@ -678,6 +678,8 @@
     const fondInitial = cfg.fond || 'gris';
     // Ce qu'on cherche dépend de la carte : un sommet en montagne, une plage ou une pointe sur la côte (cfg.chercher).
     const invite = cfg.chercher || 'Chercher un lieu, une adresse';
+    // Dans le champ, court : deux exemples de la carte, et l'adresse, que l'on peut chercher partout.
+    const exemple = (l => { const t = l.concat('une adresse').join(', '); return t[0].toUpperCase() + t.slice(1) + '…'; })(invite.replace(/^Chercher /, '').split(/,\s*/).filter(x => !/adresse/.test(x)).slice(0, 2));
     // La mer au-delà des eaux françaises, que les tuiles de l'IGN ne dessinent plus passé le zoom 6 : la même teinte, dessous (relais/mer_large.py).
     const rangEau = style.layers.findIndex(l => l.id === 'hydro surfacique');
     if (rangEau >= 0) {
@@ -856,7 +858,7 @@
       bati: picto('<path d="M3 20.5h18"/><path d="M5 20.5V10l5-3v13.5"/><path d="M10 20.5V4.5l9 3.6v12.4"/><path d="M13 10h1.6M13 13.2h1.6M13 16.4h1.6M7.2 13h.8M7.2 16h.8"/>'),
       retour: picto('<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2" transform="translate(0 -3.2)"/>')
     };
-    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: cfg.arbres === false ? 'rond' : 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: cfg.arbres === false ? 'rond' : 'rond arbres', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><text x="18" y="9.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">N</text><path d="M18 11.5 L22.6 23 L18 21 L13.4 23 Z" fill="#e4572e"/><path d="M18 34 L13.4 23 L18 25 L22.6 23 Z" fill="#c9d2de"/></svg>'),
+    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: cfg.arbres === false ? 'rond' : 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: cfg.arbres === false ? 'rond' : 'rond arbres', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bCherche = el('button', { class: 'rond loupe', 'aria-label': invite, title: 'Chercher' }, PICTO.loupe), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><text x="18" y="9.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">N</text><path d="M18 11.5 L22.6 23 L18 21 L13.4 23 Z" fill="#e4572e"/><path d="M18 34 L13.4 23 L18 25 L22.6 23 Z" fill="#c9d2de"/></svg>'),
       bMaison = el('button', { class: 'rond', 'aria-label': 'Aller à la maison', title: 'Maison' }, PICTO.maison),
       // « En ce moment » : d'un toucher, tout ce que la carte pose d'office du moment (neige, lumière, pluie, vent, mer) s'éteint ou revient ; caché tant que la carte n'en pose rien.
       bDirect = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'En ce moment : afficher ou masquer ce que la carte montre du moment (neige, lumière, pluie, vent, mer)', title: 'En ce moment' }, '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.1 2"/></svg>'),
@@ -864,7 +866,7 @@
     /* Trois groupes, du plus général au plus personnel : ce que la carte montre (fond, moment), ses volumes, se situer.
        Un groupe dont tous les boutons sont cachés disparaît (feuille de style). */
     const groupe = (...b) => { const g = el('div', { class: 'groupe' }); g.append(...b); return g; };
-    outils.append(groupe(bFond, bDirect), groupe(b3d, bArbres, bSurvol), groupe(bNord, bIci, bSem, bBati, bMaison, bRetour), groupe(bEcran)); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
+    outils.append(groupe(bFond, bDirect), groupe(b3d, bArbres, bSurvol), groupe(bNord, bIci, bCherche, bSem, bBati, bMaison, bRetour), groupe(bEcran)); bNord.title = 'Nord en haut'; bMaison.hidden = !cfg.maison;
     const bas = el('div', { class: 'bas' }), reponse = el('div', { class: 'reponse', hidden: '' }), rang = el('div', { class: 'questions' }),
       sous = el('div', { class: 'sousthemes', hidden: '' }), familles = new Map();
     bas.append(reponse, sous, rang);
@@ -1394,12 +1396,12 @@
         if (pt.x < z.left || pt.x > cv.width - z.right || pt.y < z.top || pt.y > cv.height - z.bottom) map.easeTo({ center: [p[0], p[1]], offset: [(z.left - z.right) / 2, (z.top - z.bottom) / 2], duration: 350 });
       },
       sansBulle() { if (bulleCarte) { bulleCarte.remove(); bulleCarte = null; } if (map.getLayer('pointbulle')) { map.removeLayer('pointbulle'); map.removeSource('pointbulle'); } },
-      questions: [], active: null,
+      questions: [], active: null, lieuxPropres: [],   // lieuxPropres : fonctions qui rendent les endroits de la carte, pour la recherche (socle/recherche.js)
       masquer() { appliquerMasque(); },
       /* Un thème seul a sa puce. Les thèmes d'une même famille (q.famille) partagent une puce : elle ouvre le dernier
          thème consulté de la famille, et une rangée de sous-thèmes permet de passer de l'un à l'autre. */
       question(q) {
-        app.questions.push(q);
+        app.questions.push(q); if (q.lieux) app.lieuxPropres.push(() => q.lieux(app));   // les endroits d'un thème se trouvent par la recherche
         if (themeVoulu && ((q.theme || q.libelle) === themeVoulu || ANCIENS[themeVoulu] === q.theme)) { themeVoulu = null; setTimeout(() => { if (!app.active) { if (!document.body.classList.contains('ecran')) libre(false); app.choisir(q); } }, 900); }
         if (!q.famille) {
           const b = el('button', { 'aria-pressed': 'false', title: q.libelle }, propre(q.theme || q.libelle));   // la puce porte le thème, la réponse porte la question
@@ -1465,6 +1467,8 @@
        ouvert : app.surToucher(f), où f(ll) rend true s'il a répondu. */
     const avantToucher = [];
     app.surToucher = f => avantToucher.push(f);
+    // Le relief arrive parfois après la bulle : elle se recale sur son point une fois la carte posée.
+    map.on('idle', () => { if (bulleCarte) bulleCarte.setLngLat(bulleCarte.getLngLat()); });
     map.on('click', e => { if (Date.now() < avale) return; if (avantToucher.some(f => { try { return f(e.lngLat); } catch (x) { return false; } })) return; if (app.active && app.active.toucher) app.active.toucher(app, e.lngLat); else if (bulleCarte) app.sansBulle(); else bullePoint(e.lngLat); });
 
     /* Bulle d'un point touché sans thème ouvert. Elle dit ce que le fond affiché laisse attendre, sans plus :
@@ -1625,7 +1629,7 @@
       else if (k === 'f') ecran(!enEcran());
       else if (enEcran()) { if (k === 't') themeSuivant(); else if (k === 'r') tourner(!tourne); }
       else if (k === 'l') libre(!document.body.classList.contains('libre'));
-      else if (k === '/') { e.preventDefault(); libre(false); if (bureau()) { menu.hidden = true; barreRech.querySelector('.q').focus(); } else { dessinerMenu(); menu.hidden = false; menu.querySelector('.q').focus(); } }
+      else if (k === '/') { e.preventDefault(); ouvrirRecherche(); }
     });
     /* D'un appareil à l'autre : l'adresse d'une vue porte le cadrage (centre, zoom, inclinaison, cap), le fond et le thème
        ouvert. Sur ordinateur, un code à scanner l'envoie au téléphone ; sur téléphone, la feuille de partage l'envoie où l'on veut. */
@@ -1697,42 +1701,53 @@
       bMaison.onclick = () => aller({ centre: cfg.maison.centre, zoom: cfg.maison.zoom || 14.5, pitch: relief3d ? (cfg.pitch3d || 60) : 0, bearing: map.getBearing() });
     }
     function aller(v) { retenir(); if (v.pitch > 5 && !relief3d) mettre3d(true); map.flyTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch || 0, bearing: v.bearing || 0, duration: 1800 }); menu.hidden = true; }
-    /* Recherche de lieux, pour le menu et pour la barre d'ordinateur : les lieux nommés de l'IGN (sommets, cols, hameaux,
-       forêts) d'abord, puis les adresses de la Base adresse nationale. Les deux lectures sont séparées : si l'une échoue,
-       l'autre répond quand même. Seuls les résultats proches de la carte sont gardés. */
-    let tourRecherche = 0;
-    async function chercherLieux(texte, res, apres) {
-      const q = (texte || '').trim(), tour = ++tourRecherche; if (q.length < 2) { res.innerHTML = ''; return; }
-      if (!res.children.length) res.innerHTML = '<li class="sources">Recherche…</li>';
-      const c = cfg.recherche || { centre: cfg.centre, rayonKm: 60 };
-      const lire = async (index, n) => { try { const r = await fetch(`${GEOPF}/geocodage/search?index=${index}&limit=${n}&q=${encodeURIComponent(q)}&lon=${c.centre[0]}&lat=${c.centre[1]}`); return (await r.json()).features || []; } catch (e) { return null; } };
-      const [lieux, adresses] = await Promise.all([lire('poi', 15), lire('address', 6)]);
-      if (tour !== tourRecherche) return;   // une frappe plus récente a pris la suite
-      res.innerHTML = '';
-      if (!lieux && !adresses) { res.innerHTML = '<li class="sources">Recherche indisponible.</li>'; return; }
-      const vus = new Set(), un = v => Array.isArray(v) ? v[0] : v;
-      const poser = (f, adresse) => {
-        const p = f.properties, xy = f.geometry.coordinates, km = distKm(xy, c.centre), nom = adresse ? p.label || p.name : p.toponym || p.name;
-        const cle = nom + '|' + xy.map(v => v.toFixed(3)); if (!nom || km > c.rayonKm || vus.has(cle)) return; vus.add(cle);
-        const li = el('li'), b = el('button', {}, `${propre(nom)}<small>${propre(adresse ? 'adresse' : un(p.category) || '')}${adresse ? '' : ' · ' + propre(un(p.city) || '')} · ${km.toFixed(0)} km</small>`);
-        b.onclick = () => { aller({ centre: xy, zoom: adresse ? 16 : 14, pitch: relief3d ? 60 : 0, bearing: map.getBearing() }); if (apres) apres(); };
-        li.append(b); res.append(li);
-      };
-      (lieux || []).forEach(f => poser(f, false)); (adresses || []).slice(0, 4).forEach(f => poser(f, true));
-      if (!res.children.length) res.innerHTML = `<li class="sources">Rien trouvé à moins de ${c.rayonKm} km.</li>`;
-    }
-    /* Sur ordinateur, la recherche reste sous la main : une barre en haut de la carte, qui propose au fil de la frappe.
-       Sur téléphone elle reste dans le menu, pour laisser l'écran à la carte. */
-    const barreRech = el('div', { class: 'rechbureau' }, `<div class="rech"><input type="text" class="q" placeholder="${propre(invite)}" enterkeyhint="search" aria-label="Chercher un lieu">${PICTO.loupe}</div><ul class="res" hidden></ul>`);
+    /* La recherche. Une barre : toujours là sur ordinateur, ouverte par le bouton loupe sur téléphone et en carte libre (il y
+       reste, sous « Ma position »). Elle propose au fil de la frappe : lieux de l'IGN, adresses de la Base adresse nationale,
+       endroits propres à la carte, thèmes ; ce qui passe devant dépend de la carte et du thème ouvert (socle/recherche.js,
+       chargé au premier usage). Le choix pose un repère et y mène. Avant de taper : les dernières recherches, gardées sur
+       l'appareil, et les vues de la carte. */
+    const TRAITS_RECH = { sommet: '<path d="M3 19 9.5 7l4 7 2.2-3.4L21 19z"/>', col: '<path d="M2.5 9c4 0 5.5 8 9.5 8s5.5-8 9.5-8"/><path d="M12 13V5"/>', maison: '<path d="M3.5 11.2 12 4l8.5 7.2"/><path d="M5.8 9.6V20h12.4V9.6"/>', eau: '<path d="M3 9c3-2.4 6 2.4 9 0s6 2.4 9 0"/><path d="M3 15c3-2.4 6 2.4 9 0s6 2.4 9 0"/>', arbre: '<path d="M12 3 7 10h2.4L6 15.5h12L14.6 10H17z"/><path d="M12 15.5V21"/>', cap: '<path d="M3 6h8c3 0 3 4 6 5 2 .7 4 1 4 1"/><path d="M3 18c3-2.4 6 2.4 9 0s6 2.4 9 0"/>', port: '<circle cx="12" cy="5.4" r="2"/><path d="M12 7.4V20M5 13c.5 4 3.4 7 7 7s6.500-3 7-7M8.500 11h7"/>', phare: '<path d="m9.500 20 1-11h3l1 11z"/><path d="M9.800 9h4.400V6h-4.400zM5 6l3 1M19 6l-3 1"/>', transport: '<rect x="5" y="4" width="14" height="13" rx="2.500"/><path d="M5 11h14M8 20l1.500-3M16 20l-1.500-3"/>', ville: '<path d="M4 20V10l5-3v13M9 20V5l6 2.500V20M15 20v-8l5 2v6M2.500 20h19"/>', adresse: '<path d="M12 21s6.500-6.200 6.500-11a6.500 6.500 0 0 0-13 0c0 4.800 6.500 11 6.500 11z"/><circle cx="12" cy="10" r="2.300"/>', theme: '<path d="M4 7h16M4 12h16M4 17h10"/>', vue: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="2.500"/>', recent: '<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>', propre: '<path d="m12 4 2.400 5 5.500.7-4 3.800 1 5.500L12 16.300 7.100 19l1-5.500-4-3.800 5.500-.7z"/>' };
+    const barreRech = el('div', { class: 'rechbureau' }, `<div class="rech"><input type="search" class="q" placeholder="${propre(exemple)}" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${propre(invite)}">${PICTO.loupe}<button class="rfin" aria-label="Fermer la recherche">×</button></div><ul class="res" hidden></ul>`);
     document.body.append(barreRech);
+    let moteurRech = null; const chargerRech = async () => { if (!window.Socle.recherche) await charger('recherche.js'); return moteurRech || (moteurRech = window.Socle.recherche(app, Object.assign({ centre: cfg.centre, rayonKm: 60 }, cfg.recherche))); };
+    const ouvrirRecherche = () => {
+      if (!menu.hidden) menu.hidden = true; const champ = barreRech.querySelector('.q'); document.body.classList.add('cherche'); champ.focus(); champ.select(); champ.dispatchEvent(new Event('ouvre'));   // le clavier du téléphone ne s'ouvre que dans le toucher lui-même : rien d'attendu avant
+    };
+    bCherche.onclick = e => { e.stopPropagation(); if (document.body.classList.contains('cherche')) fermerRecherche(); else ouvrirRecherche(); };
+    let fermerRecherche = () => { };
     {
-      const champ = barreRech.querySelector('.q'), res = barreRech.querySelector('.res'); let t = null;
-      const fermer = () => { res.hidden = true; res.innerHTML = ''; };
-      const lancer = () => { res.hidden = false; chercherLieux(champ.value, res, () => { fermer(); champ.blur(); }); };
-      champ.oninput = () => { clearTimeout(t); if (champ.value.trim().length < 2) { fermer(); return; } t = setTimeout(lancer, 300); };
-      champ.onkeydown = e => { if (e.key === 'Enter') { clearTimeout(t); const b = res.querySelector('button'); if (b && !res.hidden) b.click(); else lancer(); } else if (e.key === 'Escape') fermer(); };
-      champ.onfocus = () => { if (champ.value.trim().length >= 2 && res.hidden) lancer(); };
-      document.addEventListener('pointerdown', e => { if (!barreRech.contains(e.target)) fermer(); });
+      const champ = barreRech.querySelector('.q'), res = barreRech.querySelector('.res'); let t = null, tourR = 0, pour = null;   // pour : ce que la liste affichée répond
+      const vider = () => { tourR++; pour = null; clearTimeout(t); res.hidden = true; res.innerHTML = ''; };
+      fermerRecherche = () => { vider(); document.body.classList.remove('cherche'); champ.blur(); };
+      const allerA = r => {
+        moteurRech.retenir(r); fermerRecherche(); champ.value = ''; if (r.vue) { aller(r.vue); return; } if (r.ouvrir) { if (r.ll) retenir(); r.ouvrir(); return; }
+        const ll = { lng: r.ll[0], lat: r.ll[1] }; aller({ centre: r.ll, zoom: r.zoom || moteurRech.zoomDe(r.genre), pitch: relief3d ? Math.max(map.getPitch(), 45) : 0, bearing: map.getBearing() });
+        app.bulle(ll, `<span class="fort">${propre(r.nom)}</span><small>${propre([moteurRech.dire(r), r.ou].filter(Boolean).join(' · '))}</small>`);
+      };
+      const ligne = (r, picto) => {
+        const li = el('li'), km = r.km == null ? '' : r.km < 1 ? 'tout près' : (r.km < 10 ? r.km.toFixed(1).replace('.', ',') : Math.round(r.km)) + ' km';
+        const b = el('button', {}, `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TRAITS_RECH[picto || moteurRech.picto(r)] || TRAITS_RECH[r.propre ? 'propre' : 'adresse']}</svg><span>${propre(r.nom)}<small>${propre([moteurRech.dire(r), r.ou].filter(Boolean).join(' · '))}</small></span>${km ? `<em>${km}</em>` : ''}`);
+        b.onclick = () => allerA(r); li.append(b); return li;
+      };
+      const titre = x => el('li', { class: 'sources' }, x);
+      const debut = async () => {
+        const moi = ++tourR; try { await chargerRech(); } catch (e) { return; } if (moi !== tourR || champ.value.trim().length >= 2) return;
+        const { recents, vues } = moteurRech.debut(); pour = null; res.innerHTML = ''; if (recents.length) { const h = titre('Dernières recherches <button class="oubli">Effacer</button>'); h.querySelector('.oubli').onclick = () => { moteurRech.oublier(); debut(); }; res.append(h, ...recents.map(r => ligne(r, 'recent'))); }
+        if (vues.length) res.append(titre('Vues de la carte'), ...vues.map(r => ligne(r))); res.hidden = !res.children.length;
+      };
+      // yAller : Entrée a été pressée avant la réponse ; le premier résultat est choisi dès qu'il arrive.
+      const lancer = async yAller => {
+        const moi = ++tourR, q = champ.value; if (!res.children.length || res.querySelector('.oubli') || res.hidden) { res.innerHTML = ''; res.append(titre('Recherche…')); res.hidden = false; }
+        let l; try { await chargerRech(); l = await moteurRech.chercher(q); } catch (e) { if (e.name !== 'AbortError' && moi === tourR) { res.innerHTML = ''; res.append(titre('La recherche ne répond pas pour l\'instant.')); } return; }
+        if (moi !== tourR || !l) return; if (yAller === true && l.length) { allerA(l[0]); return; } pour = q.trim(); res.innerHTML = ''; const pres = l.filter(r => !r.loin), loin = l.filter(r => r.loin);
+        res.append(...pres.map(r => ligne(r))); if (loin.length) res.append(titre('Plus loin'), ...loin.map(r => ligne(r))); if (!l.length) res.append(titre('Rien trouvé pour l\'instant. Termine le mot, ou ajoute la commune.')); res.scrollTop = 0;
+      };
+      champ.oninput = () => { clearTimeout(t); if (champ.value.trim().length < 2) { debut(); return; } t = setTimeout(() => lancer(), 280); };
+      champ.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(t); const b = res.querySelector('li button:not(.oubli)'); if (champ.value.trim().length < 2) return; if (b && !res.hidden && pour === champ.value.trim()) b.click(); else lancer(true); } else if (e.key === 'Escape') { e.stopPropagation(); fermerRecherche(); } else if (e.key === 'ArrowDown') { const b = res.querySelector('li button:not(.oubli)'); if (b) { e.preventDefault(); b.focus(); } } };
+      res.onkeydown = e => { if (!/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const l = [...res.querySelectorAll('li button:not(.oubli)')], i = l.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1); if (i < 0) champ.focus(); else if (l[i]) l[i].focus(); };
+      champ.onfocus = () => { if (champ.value.trim().length >= 2) { if (res.hidden) lancer(); } else debut(); };
+      barreRech.querySelector('.rfin').onclick = fermerRecherche;
+      document.addEventListener('pointerdown', e => { if (!barreRech.contains(e.target) && !bCherche.contains(e.target) && (document.body.classList.contains('cherche') || !res.hidden)) fermerRecherche(); });
     }
     /* Vigilance météo de Météo-France, pour les départements que la carte déclare (cfg.vigilance). Le relais
        (relais/vigilance.py, toutes les deux heures) dépose socle/vigilance.json ; un département absent du fichier est
@@ -1781,7 +1796,7 @@
       /* Le menu, du plus utile au plus rare : chercher un lieu ; ses propres vues (des géosignets : un cadrage, son fond
          de carte, un nom), que l'on garde et que l'on retrouve ; les vues proposées par la carte, repliées ; deux réglages ;
          comprendre la carte (méthode et sources) ; les autres cartes. */
-      menu.innerHTML = `<div>${menuVigilance()}<h3>${propre(invite)}</h3><div class="rech"><input type="text" class="q" placeholder="Nom du lieu" enterkeyhint="search"><button class="go" aria-label="Chercher">${PICTO.loupe}</button></div><ul class="res"></ul>
+      menu.innerHTML = `<div>${menuVigilance()}<p style="margin:0 0 4px"><button class="go">${PICTO.loupe}<span>${propre(exemple)}</span></button></p>
         <h3>Mes vues</h3><ul class="lieux miennes"></ul>
         <div class="rech"><input type="text" class="nomvue" placeholder="Nom de la vue affichée" maxlength="40" enterkeyhint="done"><button class="garder">Garder</button></div>
         ${cfg.signets.length ? '<details class="pli"><summary>Vues proposées par la carte</summary><ul class="lieux proposees"></ul></details>' : ''}
@@ -1824,9 +1839,7 @@
         l.push({ nom, centre: [+c.lng.toFixed(5), +c.lat.toFixed(5)], zoom: +map.getZoom().toFixed(2), pitch: Math.round(map.getPitch()), bearing: Math.round(map.getBearing()), fond: fondVue });
         garde.ecrire(cleSignets, l); dessinerMenu();
       };
-      const chercher = () => chercherLieux(menu.querySelector('.q').value, menu.querySelector('.res'));
-      menu.querySelector('.go').onclick = chercher;
-      menu.querySelector('.q').onkeydown = e => { if (e.key === 'Enter') chercher(); };
+      menu.querySelector('.go').onclick = ouvrirRecherche;
     }
     bTitre.onclick = () => { dessinerMenu(); menu.hidden = false; };
     menu.onclick = e => { if (e.target === menu) menu.hidden = true; };

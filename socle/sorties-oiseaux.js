@@ -23,11 +23,14 @@
 
   function theme(opts) {
     let D = null, mois = new Date().getMonth() + 1, acte = null, choisi = null;
+    const lire = async () => { if (!D) { const u = new URL('sorties-oiseaux.json', ICI); u.search = new URL(ICI).search; D = await (await fetch(u.href)).json(); } return D; };
     const q = {
       theme: 'Sorties oiseaux', libelle: 'Quelle sortie oiseaux en ce moment ?',
       aide: 'Les sorties sont classées par le mois choisi : d\'abord celles dont c\'est la saison. Le bon moment est calculé pour aujourd\'hui ou demain : autour de la pleine mer pour les reposoirs, de la basse mer pour la vasière, du lever ou du coucher du soleil pour les chants et les dortoirs. Il ne tient pas compte du temps qu\'il fera : vois « Temps ». « Signalés ici » vient de GBIF, qui rassemble les observations de Faune-France, d\'eBird, de l\'INPN et d\'iNaturalist, toutes années confondues : des signalements, pas des comptages ; un lieu très visité en a plus, et un mois sans rien peut n\'avoir pas eu de visiteur. Conseils tirés de la Réserve naturelle de la baie de Saint-Brieuc, de la LPO et du Grand Site cap d\'Erquy-cap Fréhel. Une règle vaut partout : un oiseau qui s\'envole à cause de toi, c\'est que tu es trop près.',
+      // Pour la recherche : chaque sortie se trouve par son nom, et s'ouvre sur sa fiche.
+      async lieux(app) { await lire(); return D.sorties.map(s => ({ nom: s.nom, genre: 'sortie', dit: 'sortie oiseaux', ou: ACTES[s.a][0], ll: s.c, ouvrir: async () => { choisi = s.id; acte = null; if (app.active === q) { classer(app); decrire(app, true); } else { await app.choisir(q); if (app.active === q) decrire(app, true); } } })); },
       async ouvrir(app) {
-        if (!D) { app.occupe(true, 'Lecture des sorties…'); try { const u = new URL('sorties-oiseaux.json', ICI); u.search = new URL(ICI).search; D = await (await fetch(u.href)).json(); } finally { app.occupe(false); } if (app.active !== q) return; }
+        if (!D) { app.occupe(true, 'Lecture des sorties…'); try { await lire(); } finally { app.occupe(false); } if (app.active !== q) return; }
         const map = app.map, c = q._c = app.repondre(q.libelle, `<div class="puces so-mois">${['Janv.', 'Févr.', 'Mars', 'Avril', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'].map((n, i) => `<button data-m="${i + 1}" aria-pressed="${mois === i + 1}" aria-label="${MOIS[i]}">${n}</button>`).join('')}</div>
           <p class="etat"></p><div class="puces so-actes"></div><div class="so-liste"></div><div class="so-fiche"></div>`);
         // Zones protégées, puis les sorties : un point par lieu, à la couleur de l'activité ; hors saison, il pâlit.

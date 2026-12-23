@@ -43,7 +43,7 @@
     eau: '#6b9ab6',   // la mer en bleu sur le fond gris : la houle s'y lit
     fondsEnPlus: ['littoral'],   // la carte littorale Shom-IGN : sondes, dangers et balisage, près des côtes françaises
     sansNoms: ['toponyme_hydro_ponc', 'toponyme_hydro_lin', 'toponyme_oro_ponc', 'toponyme_oro_lin'],   // la carte porte ses propres noms de caps, d'îles, d'anses et de rades, hiérarchisés : ceux du fond feraient doublon
-    recherche: { centre: [6.2, 42.9], rayonKm: 450 },
+    recherche: { centre: [6.2, 42.9], rayonKm: 450, profil: 'mer' },
     maison: { nom: 'Vieux-Port', centre: [5.3638, 43.2934], zoom: 14 },
     signets: [
       { nom: 'Toute la côte', note: 'de Cerbère à Menton, et la Corse', centre: [6.30, 42.45], zoom: 5.45, pitch: 0, bearing: 0 },
@@ -81,6 +81,7 @@
   let lieuxComplets = false;
   try { const r = await fetch('lieux.json'); if (r.ok) { const j = await r.json(); if (j.lieux && j.lieux.length > 50) { LIEUX = j.lieux; lieuxComplets = true; } } } catch (e) { /* liste réduite de secours */ }
   LIEUX = LIEUX.map(l => ({ nom: l[0], type: l[1], lon: l[2], lat: l[3], rang: l[4], detail: l[5] || '' }));
+  app.lieuxPropres.push(() => LIEUX.map(l => ({ nom: l.nom, genre: ({ port: 'port', cap: 'cap', anse: 'baie', 'île': 'ile', feu: 'phare' })[l.type], ou: l.detail, ll: [l.lon, l.lat], propre: 1.2 - 0.2 * l.rang })));   // pour la recherche : les plus importants d'abord
   const rangVisible = z => z < 8.2 ? 0 : z < 10.3 ? 1 : z < 12.2 ? 2 : 3;
   const milles = km => km / 1.852, nm = v => v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v), mi = v => nm(v) + (v < 1.95 ? ' mille' : ' milles');
   const cap = (a, b) => (Math.atan2((b[0] - a[0]) * Math.cos((a[1] + b[1]) / 2 * RAD), b[1] - a[1]) / RAD + 360) % 360;
