@@ -16,7 +16,8 @@ Format d'une dalle (petit-boutiste) : en-tête de 5 Uint32 — version (4), somm
 des murs, indices des murs ; puis pour les toits puis les murs : x, y en Uint16 (pas de 2,5 cm, origine 300 m au sud-ouest
 du coin de la dalle, en Lambert-93), z en Int16 (cm, au-dessus du sol du bâtiment), sol du bâtiment en Uint16 (dm,
 altitude IGN69) ; les toits ajoutent l'usage puis le matériau du toit (2 × Uint8), les murs une couleur RVB (3 × Uint8) puis
-l'usage ; enfin les indices en Uint32.
+l'usage ; enfin les indices en Uint32 ; après les murs, la couleur de chaque toit lue sur la photo, trois Uint8 par sommet
+de toit (relais/teinte_toits.py).
 Le sol est gardé à part pour suivre l'exagération du relief de la carte : altitude affichée = sol × exagération + z.
 """
 import datetime, gzip, json, math, os, struct, subprocess, sys, urllib.parse, urllib.request
@@ -198,6 +199,7 @@ def main():
         if not cj: print(nom, 'aucun bâtiment'); continue   # dalle de mer ou de champs : Roofer n'écrit rien
         binaire, faits = convertir(cj, x0, y0)
         open(os.path.join(sortie, nom + '.bin'), 'wb').write(gzip.compress(binaire, 9))
+        import teinte_toits; teinte_toits.teinter(os.path.join(sortie, nom + '.bin'), teinte_toits.photo({'x0': x0, 'y0': y0}, photo))   # la vraie couleur de chaque toit
         A, centre = affine_mercator(x0, y0)
         index['dalles'][nom] = {'x0': x0, 'y0': y0, 'centre': centre, 'affine': A, 'batiments': sorted({c.replace('BATIMENT', '') for c in faits}),
                                 'nuage': d['date_debut_acquisition'][:10]}
