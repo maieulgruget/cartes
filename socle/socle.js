@@ -675,16 +675,25 @@
     /* Sous un fond en image (Plan IGN, photo, relief, géologie), le dessin du fond gris ne se voit pas : ses centaines
        de calques de surfaces et de lignes sont éteints, pour ne garder que ses noms. Ils sont rallumés sur le fond gris.
        C'est le premier poste d'économie : le téléphone ne prépare plus un dessin que personne ne voit. */
-    const fondInitial = cfg.fond || 'plan';
+    const fondInitial = cfg.fond || 'gris';
     // Ce qu'on cherche dépend de la carte : un sommet en montagne, une plage ou une pointe sur la côte (cfg.chercher).
     const invite = cfg.chercher || 'Chercher un lieu, une adresse';
-    const dessinGris = style.layers.filter(l => l.type !== 'symbol' && l.type !== 'background' && !(l.layout && l.layout.visibility === 'none')).map(l => l.id);
+    // La mer au-delà des eaux françaises, que les tuiles de l'IGN ne dessinent plus passé le zoom 6 : la même teinte, dessous (relais/mer_large.py).
+    const rangEau = style.layers.findIndex(l => l.id === 'hydro surfacique');
+    if (rangEau >= 0) {
+      style.sources.merlarge = { type: 'geojson', data: cfg.racine + 'socle/mer-large.json' };
+      style.layers.splice(rangEau, 0, { id: 'hydro surfacique large', type: 'fill', source: 'merlarge', minzoom: 6.9, paint: { 'fill-color': cfg.eau || '#CFCFCF', 'fill-antialias': false } });
+    }
+    style.layers.unshift({ id: 'papier', type: 'background', paint: { 'background-color': '#ffffff' } });   // là où l'IGN n'a pas de tuile (loin à l'étranger), du blanc et non le noir de la page
+    const dessinGris = style.layers.filter(l => l.type !== 'symbol' && !(l.layout && l.layout.visibility === 'none')).map(l => l.id);
     if (fondInitial !== 'gris') for (const l of style.layers) if (dessinGris.includes(l.id)) l.layout = Object.assign({}, l.layout, { visibility: 'none' });
     let grisAllume = fondInitial === 'gris';
     /* Contour des noms : le style de l'IGN va jusqu'à 5 px, à moitié transparent, pour un fond gris clair. C'est plus que ce
        que ces polices portent : autour de chaque lettre apparaît une boîte, et un ruban gris le long des lignes de bateau.
        Sur la photo ou le relief, un contour blanc fin et opaque se lit mieux. Les numéros de route gardent le leur (un cartouche). */
     for (const l of style.layers) { const p = l.paint; if (l.type !== 'symbol' || !p || !(p['text-halo-width'] >= 1.5) || /numéro de route/.test(l.id)) continue; l.paint = { ...p, 'text-halo-width': Math.min(p['text-halo-width'], 1.7), 'text-halo-color': '#ffffff', 'text-halo-blur': 0.3 }; if (/liaison maritime/.test(l.id)) l.paint['text-color'] = '#5b6b78'; }
+    // cfg.eau : la teinte de l'eau sur le fond gris (carte de la mer : une houle, un vent s'y lisent mieux que sur du gris).
+    if (cfg.eau) for (const l of style.layers) if (/^hydro surfacique( Lagon)?$/.test(l.id)) l.paint = { ...l.paint, 'fill-color': cfg.eau, ...(l.paint['fill-outline-color'] ? { 'fill-outline-color': cfg.eau } : {}) };
     // Les étiquettes passent toutes au-dessus : les analyses se glissent entre les surfaces et les noms.
     style.layers = [...style.layers.filter(l => l.type !== 'symbol'), ...style.layers.filter(l => l.type === 'symbol')];
     const premierTexte = style.layers.findIndex(l => l.type === 'symbol');
@@ -796,15 +805,20 @@
     // Les bâtiments en volume ne s'affichent que sur le fond gris, en vue 3D : ailleurs ils cachent plus qu'ils n'aident. Avec les arbres, le relief les porte déjà.
     // cfg.lod2 : dossier des bâtiments reconstruits en LoD2 (socle/lod2.js), qui remplacent les blocs là où ils existent.
     let lod2 = null;
-    /* Arbres et bâtiments en volume : d'office sur les fonds de tous les jours (Plan HD, gris, breton, photo), en fondu à
-       l'approche ; pas sur les cartes qui se lisent pour elles-mêmes (carte marine, 1/25 000, pentes, relief, géologie, cartes
-       anciennes), qu'ils couvriraient. Deux boutons ronds sous « Ma position », gardés en carte libre, les retirent ou les
-       remettent ; un choix fait là vaut pour tous les fonds et toutes les cartes, et l'appareil s'en souvient.
-       cfg.arbres = false : carte du large ou du ciel, rien d'office. */
-    const volume = (cle, v) => { try { if (v === undefined) { const l = localStorage.getItem('office:' + cle); return l ? l === 'oui' : null; } localStorage.setItem('office:' + cle, v ? 'oui' : 'non'); } catch (e) { /* sans mémoire */ } return null; };
-    const dOffice = () => cfg.arbres !== false && FONDS[fond].groupe === 'reperer';
-    let batiments = volume('batiments');   // null : le réglage d'office
-    function batOn() { return batiments == null ? dOffice() : batiments; }
+    /* Arbres et bâtiments en volume : d'office sur le Plan HD et la photo, en fondu à l'approche. Le gris, fond d'ouverture,
+       reste nu (la carte s'ouvre légère), comme les cartes qui se lisent pour elles-mêmes (carte marine, 1/25 000, cartes
+       anciennes). Deux boutons ronds sous « Ma position », gardés en carte libre, les mettent ou les retirent. Le choix vaut
+       pour le fond où il est fait, sur toutes les cartes, et l'appareil s'en souvient : des arbres demandés sur le gris n'y
+       changent rien sur la photo. cfg.volumes : ce que cette carte montre d'office (['arbres'] : sans les bâtiments ; [] : rien) ; cfg.arbres = false :
+       carte du large ou du ciel, sans les boutons en carte libre. */
+    const choixVolume = {};   // le même choix en mémoire vive, si l'appareil ne garde rien
+    const volume = (cle, v) => {
+      const k = 'volumes:' + cle + ':' + fond; if (v !== undefined) choixVolume[k] = v ? 'oui' : 'non';
+      try { if (v !== undefined) localStorage.setItem(k, choixVolume[k]); else { const l = localStorage.getItem(k); if (l) return l === 'oui'; } } catch (e) { /* sans mémoire */ }
+      return v === undefined && choixVolume[k] ? choixVolume[k] === 'oui' : null;
+    };
+    const dOffice = cle => cfg.arbres !== false && (cfg.volumes || ['arbres', 'batiments']).includes(cle) && !!FONDS[fond].volumes, voulu = cle => { const v = volume(cle); return v == null ? dOffice(cle) : v; };
+    const batOn = () => voulu('batiments');
     function couleurs() { return fond === 'plan' ? 'plan' : surPhoto() ? 'reel' : cfg.lod2 && surGris() ? 'gris' : 'usage'; }   // « gris » : là où il y a des toits reconstruits, un gris sobre qui s'accorde au fond
     const majBatiments = () => {
       const v = relief3d && batOn() && sourceRelief !== 'surface';
@@ -842,7 +856,7 @@
       bati: picto('<path d="M3 20.5h18"/><path d="M5 20.5V10l5-3v13.5"/><path d="M10 20.5V4.5l9 3.6v12.4"/><path d="M13 10h1.6M13 13.2h1.6M13 16.4h1.6M7.2 13h.8M7.2 16h.8"/>'),
       retour: picto('<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2" transform="translate(0 -3.2)"/>')
     };
-    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: cfg.arbres === false ? 'rond' : 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: cfg.arbres === false ? 'rond' : 'rond arbres', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M16 3 L21 16 L16 14 L11 16 Z" fill="#e4572e"/><path d="M16 29 L11 16 L16 18 L21 16 Z" fill="#c9d2de"/><circle cx="16" cy="16" r="1.6" fill="#10192a"/></svg><span>N</span>'),
+    const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: cfg.arbres === false ? 'rond' : 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: cfg.arbres === false ? 'rond' : 'rond arbres', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><text x="18" y="9.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">N</text><path d="M18 11.5 L22.6 23 L18 21 L13.4 23 Z" fill="#e4572e"/><path d="M18 34 L13.4 23 L18 25 L22.6 23 Z" fill="#c9d2de"/></svg>'),
       bMaison = el('button', { class: 'rond', 'aria-label': 'Aller à la maison', title: 'Maison' }, PICTO.maison),
       // « En ce moment » : d'un toucher, tout ce que la carte pose d'office du moment (neige, lumière, pluie, vent, mer) s'éteint ou revient ; caché tant que la carte n'en pose rien.
       bDirect = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'En ce moment : afficher ou masquer ce que la carte montre du moment (neige, lumière, pluie, vent, mer)', title: 'En ce moment' }, '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.4V12l3.1 2"/></svg>'),
@@ -888,14 +902,14 @@
        dessus (0 : aucun). La carte géologique et les cartes anciennes ne couvrent que la métropole : une carte peut en
        écarter (cfg.geologie = false, cfg.fondsExclus = ['etatmajor', …]). À l'inverse, les fonds marqués « enPlus » ne sont
        proposés que sur les cartes qui les demandent (cfg.fondsEnPlus = ['pentes', …]) : chacun sert une activité, pas toutes. */
-    /* L'ordre est celui de la liste, rangée par usage : se repérer (plan, gris, photo), pour l'activité (randonnée, ski,
+    /* L'ordre est celui de la liste, rangée par usage : se repérer (gris, plan, photo), pour l'activité (randonnée, ski,
        mer), lire le terrain (relief, géologie, végétation), puis les cartes anciennes. */
     const FONDS = {
-      plan: { groupe: 'reperer', nom: 'Plan HD', note: 'Plan IGN HD, drapé sur le relief', calques: ['plan'], estompe: 0 },
       gris: { groupe: 'reperer', nom: 'Gris', note: 'fond sobre, pour lire les thèmes', calques: [], estompe: 0.4 },
+      plan: { groupe: 'reperer', nom: 'Plan HD', note: 'Plan IGN HD, drapé sur le relief, avec ses arbres et ses bâtiments', calques: ['plan'], estompe: 0, volumes: true },
+      ortho: { groupe: 'reperer', nom: 'Photo', note: 'photographie aérienne, la plus fine disponible de près', calques: ['ortho', 'orthothr'], estompe: 0.12, volumes: true },
+      recent: { groupe: 'reperer', nom: 'Photo 2025', note: 'ortho-express 2025 là où elle existe : plus récente, moins soignée', calques: ['ortho', 'orthorecent', 'orthothr'], estompe: 0.12, photo: true, volumes: true },
       breton: { groupe: 'reperer', nom: 'En breton', note: 'fond gris, noms de lieux en breton ; touche un nom pour son sens', calques: [], estompe: 0.4, gris: true, enPlus: true },
-      ortho: { groupe: 'reperer', nom: 'Photo', note: 'photographie aérienne, la plus fine disponible de près', calques: ['ortho', 'orthothr'], estompe: 0.12 },
-      recent: { groupe: 'reperer', nom: 'Photo 2025', note: 'ortho-express 2025 là où elle existe : plus récente, moins soignée', calques: ['ortho', 'orthorecent', 'orthothr'], estompe: 0.12, photo: true },
       scan25: { groupe: 'activite', nom: 'Carte 25', note: 'carte de randonnée au 1/25 000 (SCAN 25)', calques: ['scan25'], estompe: 0, sansNoms: true },
       pentes: { groupe: 'activite', nom: 'Pentes', note: 'pentes de plus de 30° sur la carte au 1/25 000 : jaune 30°, orange 35°, rouge 40°, violet 45°', calques: ['scan25', 'pentes'], estompe: 0, sansNoms: true, enPlus: true },
       littoral: { groupe: 'activite', nom: 'Carte marine', note: 'carte littorale Shom-IGN : sondes, dangers, balisage, estran', calques: ['littoral'], estompe: 0, sansNoms: true, enPlus: true },
@@ -918,7 +932,7 @@
     const surGris = () => fond === 'gris' || !!FONDS[fond].gris;   // le fond gris, ou un fond dessiné sur lui (« En breton »)
     const surFond = [];   // fonctions prévenues à chaque changement de fond
     function mettreFond(f) {
-      if (!FONDS[f]) f = 'plan';
+      if (!FONDS[f]) f = 'gris';
       fond = f; bFond.setAttribute('aria-label', 'Fond de carte : ' + FONDS[f].nom); bFond.title = 'Fond : ' + FONDS[f].nom;
       if (surGris() !== grisAllume) { grisAllume = surGris(); for (const id of dessinGris) map.setLayoutProperty(id, 'visibility', grisAllume ? 'visible' : 'none'); }
       for (const id of IMAGES) map.setLayoutProperty(id, 'visibility', FONDS[f].calques.includes(id) ? 'visible' : 'none');
@@ -986,7 +1000,7 @@
       }
       const b = e.target.closest('button[data-f]'); if (b) { mettreFond(b.dataset.f); listeFonds.hidden = true; } };
     bBati.onclick = e => {
-      e.stopPropagation(); batiments = bBati.getAttribute('aria-pressed') !== 'true'; volume('batiments', batiments);
+      e.stopPropagation(); const batiments = bBati.getAttribute('aria-pressed') !== 'true'; volume('batiments', batiments);
       if (batiments && !relief3d) mettre3d(true);
       if (batiments && map.getZoom() < 15) map.easeTo({ zoom: cfg.lod2 ? 16.1 : 15.3, duration: 900 });   // volumes dès le zoom 15, toits en pente dès le 16
       poserRelief(); majBatiments();
@@ -1000,7 +1014,7 @@
     let coucheArbres = null;
     const chargerArbres = () => window.Socle.arbres ? Promise.resolve() : charger('arbres.js');
     const semantique = () => !!(app._arbres && app._arbres.actif);
-    const majArbres = () => { bArbres.hidden = !surPhoto(); bArbres.setAttribute('aria-pressed', arbres && !semantique()); bSem.setAttribute('aria-pressed', String(semantique() && map.getZoom() >= 15.4)); };
+    const majArbres = () => { bArbres.hidden = !surPhoto(); bArbres.setAttribute('aria-pressed', arbres && !semantique()); bSem.setAttribute('aria-pressed', String(semantique() && map.getZoom() >= app._arbres.zmin)); };
     bArbres.onclick = () => mettreArbres(!arbres);
     /* « Survol » : un mode de lecture de la carte, pas un réglage d'un thème. Le bouton apparaît dès qu'un thème propose
        un tracé à suivre (une rando choisie, un itinéraire dessiné) : app.survol.proposer(cle, () => ({ pts, suivre, fin }) ou null).
@@ -1021,7 +1035,7 @@
       bSurvol.setAttribute('aria-pressed', 'true');
       volEnCours = window.Socle.survol.lancer(app, t.pts, { suivre: t.suivre, fin(alafin) { volEnCours = null; bSurvol.setAttribute('aria-pressed', 'false'); survol.maj(); if (t.fin) t.fin(alafin); } });
     };
-    /* Les arbres : d'office en vue 3D sur les fonds de tous les jours (voir dOffice), retirés ou remis sur tous les fonds par ce
+    /* Les arbres : d'office en vue 3D sur le Plan HD et la photo (voir dOffice), retirés ou mis sur le fond en cours par ce
        bouton, sous « Ma position », qui reste en carte libre, ou par le thème « Arbres ». Ils suivent la carte. D'un peu loin
        ils ne sont pas dessinés (socle/arbres.js, ZMIN) et rien n'est chargé : le bouton est éteint, et le toucher rapproche la
        carte, comme pour les bâtiments. Un thème qui colore le sol (champignons, neige, terrain, lumière) les rend plus légers. */
@@ -1036,16 +1050,17 @@
     };
     // D'office : dressés quand on s'approche en vue 3D, sans message ni mouvement de carte ; retirés sur un fond qui n'en veut pas.
     const veillerArbres = async () => {
-      const oui = () => { const v = volume('arbres'); return cfg.arbres !== false && (v == null ? dOffice() : v); }, theme = app.active && app.active.theme === 'Arbres';
+      const oui = () => cfg.arbres !== false && voulu('arbres'), theme = app.active && app.active.theme === 'Arbres';
       if (!oui()) { if (semantique() && !theme) app._arbres.activer(false); }
       else if (!semantique() && relief3d && map.getZoom() >= 15.2) { try { const c = await coucheA(); if (oui() && !c.actif) { c.discret = true; await c.activer(true, true); } } catch (e) { console.warn('Arbres', e); } }
-      if (app._arbres) app._arbres.voiler(app.active && ['Champignons', 'Neige', 'Terrain', 'Lumière'].includes(app.active.famille) ? 0.38 : undefined);
+      if (app._arbres && !theme) app._arbres.voiler(app.active && ['Champignons', 'Neige', 'Terrain', 'Lumière'].includes(app.active.famille) ? 0.38 : undefined);
       majArbres();
     };
     map.on('zoomend', veillerArbres); map.on('terrain', veillerArbres); surFond.push(veillerArbres);
     bNord.onclick = () => map.easeTo({ bearing: 0, duration: 600 });
     // La boussole tourne avec la carte : sa pointe rouge reste tournée vers le nord.
-    const tournerBoussole = () => { const b = map.getBearing(); bNord.querySelector('svg').style.transform = `rotate(${-b}deg)`; bNord.classList.toggle('tournee', Math.abs(b) > 1); };
+    // En carte libre et en plein écran d'un thème, elle n'apparaît que si la carte n'a plus le nord en haut : c'est là qu'elle sert.
+    const tournerBoussole = () => { const b = map.getBearing(); bNord.querySelector('svg').style.transform = `rotate(${-b}deg)`; bNord.classList.toggle('tournee', Math.abs(b) > 2); };
     map.on('rotate', tournerBoussole); tournerBoussole();
 
     /* L'ordre des thèmes raconte une sortie, le même sur toutes les cartes : le temps qu'il fait, l'état du milieu (mer, neige),
@@ -1061,7 +1076,7 @@
       get fond() { return fond; }, get surGris() { return surGris(); }, mettreFond, mettre3d, surFond, enDirect, altitudeMonde,
       // Marges d'un cadrage (fitBounds) : celles du téléphone, où le panneau occupe le bas ; sur ordinateur la colonne est déjà comptée par la marge de la carte.
       marges(telephone) { return bureau() ? { top: 80, bottom: 50, left: 50, right: 90 } : telephone; }, get bureau() { return bureau(); }, ecran,
-      get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, approcherArbres: () => { if (volume('arbres') === false || !dOffice()) volume('arbres', true); approcherArbres(); }, oublierArbres: () => volume('arbres', false), saisonsArbres: () => map.getCenter().lat > 0 ? SAISONS_ARBRES : null, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
+      get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, approcherArbres: () => { if (!voulu('arbres')) volume('arbres', true); approcherArbres(); }, oublierArbres: () => volume('arbres', false), saisonsArbres: () => map.getCenter().lat > 0 ? SAISONS_ARBRES : null, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
       occupe(oui, texte) { attente.textContent = texte || 'Calcul…'; attente.hidden = !oui; },
       // Remplace le sous-titre sous le nom de la carte (la mer du moment, par exemple) ; rien : le sous-titre d'origine.
       // Le grand écran garde le sous-titre d'origine ; la carte libre n'en montre aucun.
@@ -1833,8 +1848,8 @@
     // Les dernières cartes ouvertes sur cet appareil, pour la page d'accueil.
     garde.ecrire('cartes.recentes', [cfg.id, ...garde.lire('cartes.recentes', []).filter(x => x !== cfg.id)].slice(0, 4));
     caler(false);
-    // Fond d'ouverture : celui de la carte, sinon le Plan IGN HD. Le dernier fond choisi n'est pas repris.
-    mettreFond(fonds.includes(params.get('fond')) ? params.get('fond') : fonds.includes(cfg.fond) ? cfg.fond : 'plan');
+    // Fond d'ouverture : celui de la carte, sinon le gris, sobre et léger ; le Plan IGN HD vient en second dans la liste. Le dernier fond choisi n'est pas repris.
+    mettreFond(fonds.includes(params.get('fond')) ? params.get('fond') : fonds.includes(cfg.fond) ? cfg.fond : 'gris');
     if (params.has('ecran')) ecran(true, false);
     if (cfg.lod2 && window.Socle.lod2) app._lod2(window.Socle.lod2.creer(app, cfg.lod2));
     window.carteApp = app;

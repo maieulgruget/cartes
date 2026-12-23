@@ -34,7 +34,6 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .outils .groupe button:not([hidden]) ~ button:not([hidden])::before { content: ''; position: absolute; top: 0; left: 11px; right: 11px; height: 1px; background: var(--trait); }
 .outils button[aria-pressed="true"] { background: var(--voile-or); color: var(--gold); }
 .outils button.boussole svg { transition: transform .12s linear; }
-.outils button.boussole span { display: none; }
 .menu .rech .go { display: flex; align-items: center; padding: 8px 12px; }
 /* Fonds de carte : des vignettes du lieu affiché, puis les interrupteurs de ce que la carte montre du moment. */
 .listefonds { position: fixed; right: calc(var(--d) + 52px); top: var(--h); z-index: 6; width: min(312px, calc(100% - 72px - var(--g))); max-height: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain;
@@ -61,8 +60,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .inter::after { content: ''; flex: none; width: 40px; height: 24px; border-radius: 999px; background: radial-gradient(circle at 12px 50%, #fff 0 8px, transparent 8.6px), rgba(255, 255, 255, 0.2); transition: background-color .15s; }
 .inter[aria-checked="true"]::after { background: radial-gradient(circle at 28px 50%, #fff 0 8px, transparent 8.6px), var(--gold); }
 /* Carte libre : tout est rangé sauf le bouton des fonds et le repère. */
-body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici):not(.arbres):not(.bati), body.libre .outils .groupe:not(:has(.fond, .ici)) { display: none; }   /* carte libre et plein écran d'un thème : le fond, « Ma position », les arbres et les bâtiments restent */
-body.libre .outils .groupe button:not(.arbres):not(.bati)::before { display: none; }
+body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici):not(.arbres):not(.bati):not(.boussole.tournee), body.libre .outils .groupe:not(:has(.fond, .ici)) { display: none; }   /* carte libre et plein écran d'un thème : le fond, « Ma position », les arbres et les bâtiments restent */
+body.libre .outils .groupe button:not(.arbres):not(.bati):not(.ici)::before, body.libre .outils .groupe:not(:has(.boussole.tournee)) button.ici::before { display: none; }
 .repere { position: fixed; left: var(--g); bottom: var(--b); z-index: 3; padding: 10px 17px 10px 14px; font-size: 15px; font-weight: 600; box-shadow: var(--ombre); }
 .repere span { color: var(--gold); margin-right: 5px; }
 .repere[hidden] { display: none; }
@@ -191,6 +190,13 @@ details.aide p { color: var(--muted); font-size: 12.5px; margin: 6px 0 0; }
 .vignettes { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .vignettes::-webkit-scrollbar { display: none; }
 .vignettes button { flex: none; width: 78px; border-radius: 12px; padding: 6px 4px 5px; font-size: 11px; line-height: 1.15; display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: normal; background: #16233a; }
+/* Sortes d'arbres : une vignette tirée des modèles, le nom avec sa couleur sur la carte, la part. */
+.vignettes.essences button { width: 98px; justify-content: flex-start; font-size: 12px; padding: 6px 5px 7px; }
+.es-v { display: block; flex: none; width: 48px; height: 48px; background-size: 720px 48px; background-repeat: no-repeat; }
+.es-v.tous { background: radial-gradient(circle at 34% 62%, #93b843 0 10px, transparent 11px), radial-gradient(circle at 66% 62%, #1f5c93 0 10px, transparent 11px), radial-gradient(circle at 50% 36%, #a8742a 0 10px, transparent 11px); }
+.vignettes.essences b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -0.5px; }
+.vignettes.essences small { color: var(--muted); font-size: 11px; font-weight: 400; margin-top: auto; }
+.vignettes.essences button[aria-pressed="true"] small { color: inherit; }
 .vignettes button svg { width: 40px; height: 40px; display: block; }
 .vignettes button[aria-pressed="true"] { background: #23344f; color: var(--ink); border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; font-weight: 600; }
 .jours .picto { font-size: 20px; line-height: 1.1; display: block; }

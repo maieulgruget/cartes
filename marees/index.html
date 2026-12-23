@@ -42,7 +42,6 @@
     centre: [-2.6500, 48.5350], zoom: 11.8, pitch: 45, bearing: -10, pitch3d: 50, exageration: 2,
     limites: [[-3.75, 48.20], [-1.65, 49.25]],   // la vue ne quitte pas la côte, de Bréhat au cap Fréhel
     couvert: false,   // ville et côte : la photo drapée sur les bâtiments du modèle de surface se déforme ; le couvert reste à un toucher
-    fond: 'gris',   // fond sobre d'ouverture : le Plan HD de l'IGN n'est pas encore produit au sud de la baie ; il reste dans la liste
     breton: 'noms-bretons.json',   // « En breton » : un fond de carte, avec les noms bretons
     lod2: '../baie/lod2/', toitDefaut: 'ardoise',   // les bâtiments reconstruits de Saint-Brieuc, à la demande
     fondsEnPlus: ['littoral', 'photo1950'],   // la carte littorale (estran, roches, balisage) et la côte photographiée dans les années 1950
@@ -139,8 +138,12 @@
   const memo = {}, masquesEstran = new Set();
   async function estran() {
     const b = app.emprise(0), cle = b.map(v => v.toFixed(4)).join();
-    if (memo.cle !== cle) { app.occupe(true, 'Lecture de l\'estran…'); memo.g = await app.grille(b, 520, { couche: Socle.RGEALTI }); memo.cle = cle; app.occupe(false); }
-    return memo.g;
+    // Une seule lecture par vue, même si deux demandes se croisent (le thème qui se dessine et un point touché) ; ratée, elle est refaite à la demande suivante.
+    if (memo.cle !== cle) {
+      app.occupe(true, 'Lecture de l\'estran…'); memo.cle = cle; const p = memo.p = app.grille(b, 520, { couche: Socle.RGEALTI });
+      p.catch(() => { if (memo.p === p) memo.cle = null; }).finally(() => { if (memo.p === p) app.occupe(false); });
+    }
+    return memo.p;
   }
   /* La mer des thèmes de marée est celle de la carte (socle/mer.js) : même fond, même eau, à toutes les échelles. Elle glisse
      d'un niveau à l'autre ; « haut », la pleine mer du jour, dit jusqu'où le sable vient d'être mouillé. */
@@ -222,7 +225,7 @@
     aide: 'Part du temps où chaque point de l\'estran est découvert sur les deux prochaines marées. C\'est ce qui sépare les vasières, les herbiers et le haut de plage.',
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q3.libelle, sansMaree); return; }
-      const c = app.repondre(q3.libelle, champJour() + `<p class="etat"></p>
+      const c = app.repondre(q3.libelle, champJour() + `<p class="etat"></p><div class="courbe"></div>
         <div class="legende"></div>
         <p class="petit">Part du temps où chaque point de l'estran est découvert sur les deux prochaines marées (environ 25 heures). C'est ce qui sépare les vasières, les herbiers et le haut de plage. Touche un point pour ses heures de passage.</p>`);
       const R = [[0, 29, 78, 137], [0.25, 79, 157, 142], [0.5, 233, 196, 106], [0.75, 244, 162, 97], [1, 241, 227, 192]];
@@ -245,8 +248,9 @@
       brancherJour(c, dessiner);
       app.suivre(q3, dessiner); await dessiner();
     },
-    toucher(app, ll) { passage(ll, document.querySelector('.reponse .etat')); },
-    fermer(app) { app.retirer('mer', 'pointmer'); }
+    toucher(app, ll) { passage(ll); },
+    plein: () => ({ bloc: '.courbe' }),
+    fermer(app) { tourPassage++; app.retirer('mer', 'pointmer'); }
   };
 
   // ---------- 4. Heures de passage en un point ----------
@@ -275,20 +279,28 @@
       <path d="${d}" fill="none" stroke="#6fb3e0" stroke-width="2" stroke-linejoin="round"/>${ici}</svg>
       <p class="petit2" style="margin:0">Une seule courbe : la hauteur de la mer. Quand elle passe sous le trait en tirets, le point est à sec (bandes vertes).</p>`;
   }
-  async function passage(ll, cible) {
-    const s = await maree(), g = memo.g; if (!s || !g || !cible) return;
-    const k = app.indice(g, ll.lng, ll.lat); if (k < 0) return;
-    const z = g.z[k], d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
+  /* La réponse au point touché : en bref dans une bulle et en tête, la courbe dessous (.courbe, reprise en plein écran). Le
+     relevé de l'estran est lu ici, sans compter sur le dessin du thème : le point se marque aussitôt, la réponse suit. */
+  let tourPassage = 0;
+  async function passage(ll) {
+    const c = document.querySelector('.reponse .corps'), cible = c && c.querySelector('.etat'), graphe = c && c.querySelector('.courbe'), q = app.active, moi = ++tourPassage; if (!cible) return;
+    const d = { type: 'Feature', geometry: { type: 'Point', coordinates: [ll.lng, ll.lat] } };
     if (map.getSource('pointmer')) map.getSource('pointmer').setData(d);
     else { map.addSource('pointmer', { type: 'geojson', data: d }); map.addLayer({ id: 'pointmer', type: 'circle', source: 'pointmer', paint: { 'circle-radius': 7, 'circle-color': '#b8963e', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } }); }
-    if (!(z === z)) { cible.innerHTML = 'Ce point est au large : le relevé n\'y donne pas de hauteur.'; app.bulle(ll, 'Au large : le relevé n\'y donne pas de hauteur.'); return; }
+    app.bulle(ll, 'Lecture du point…');
+    const dire = t => { cible.innerHTML = t; if (graphe) graphe.innerHTML = ''; app.bulle(ll, t); };
+    let s = null, g = null; try { [s, g] = await Promise.all([maree(), estran()]); } catch (e) { console.warn('Passage', e); }
+    if (moi !== tourPassage || app.active !== q) return;
+    if (!s) { dire('Le modèle de marée ne répond pas pour l\'instant.'); return; }
+    if (!g) { dire('Le relevé de l\'estran ne répond pas pour l\'instant : touche à nouveau.'); return; }
+    const k = app.indice(g, ll.lng, ll.lat), z = k < 0 ? NaN : g.z[k];
+    if (!(z === z)) { dire('Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
     for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
     const suiv = plages.find(p => p[1] > Date.now()) || plages[0];
-    cible.innerHTML = `Ce point est à <span class="fort">${m(z)}</span>. ` + (plages.length
-      ? `Prochain créneau à sec : ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>.` + courbe(s, t0, z, MARGE)
-      : (niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures.' : 'Il reste sous l\'eau dans les 48 heures.'))
+    cible.innerHTML = (plages.length ? `À sec ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>` : niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures' : 'Il reste sous l\'eau dans les 48 heures') + `, sol à <span class="fort">${m(z)}</span>.`;
+    if (graphe) graphe.innerHTML = courbe(s, t0, z, MARGE)
       + ' <span class="petit">Un point à sec peut être coupé de la côte par un chenal plus bas : regarde tout le trajet, et vérifie les horaires officiels.</span>' + mention(s, t0);
     // La même réponse en bref dans une bulle sur le point, comme les thèmes Niveau et Profondeur ; le détail reste au panneau.
     app.bulle(ll, `<span class="fort">${plages.length ? `À sec ${jour(suiv[0])} de ${hhmm(suiv[0])} à ${hhmm(suiv[1])}` : niveau(s, t0) < z ? 'Hors d\'eau pendant 48 h' : 'Sous l\'eau pendant 48 h'}</span><small>sol à ${m(z)}, avec 50 cm de marge</small>`);
@@ -298,13 +310,14 @@
     aide: 'Heures où le point touché est à sec, avec 50 cm de marge. Un point à sec peut être coupé de la côte par un chenal plus bas : le thème Traversée regarde tout un trajet. À vérifier avec les horaires officiels.',
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q4.libelle, sansMaree); return; }
-      const c = app.repondre(q4.libelle, champJour() + '<p class="etat">Touche un point de l\'estran : un rocher, un banc de sable, un passage à gué.</p>');
+      const c = app.repondre(q4.libelle, champJour() + '<p class="etat">Touche un point de l\'estran : un rocher, un banc de sable, un passage à gué.</p><div class="courbe"></div>');
       const suivre = () => { if (app.active === q4) peindreMer(niveau(s, depart())); };
-      brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier, c.querySelector('.etat')); });
+      brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier); });
       app.suivre(q4, suivre); await suivre();
     },
-    toucher(app, ll) { q4.dernier = ll; passage(ll, document.querySelector('.reponse .etat')); },
-    fermer(app) { q4.dernier = null; laMer.rendre(); app.retirer('pointmer'); }
+    toucher(app, ll) { q4.dernier = ll; passage(ll); },
+    plein: () => ({ bloc: '.courbe' }),
+    fermer(app) { tourPassage++; q4.dernier = null; laMer.rendre(); app.retirer('pointmer'); }
   };
   // ---------- 5. Traversée : c'est le point le plus bas du trajet qui fixe la fenêtre ----------
   const T = Socle.traceOutils;

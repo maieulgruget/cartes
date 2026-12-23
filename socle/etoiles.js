@@ -315,6 +315,7 @@
     function marquer(app) {
       const map = app.map, geo = { type: 'FeatureCollection', features: opts.lieux.map(l => ({ type: 'Feature', properties: { nom: l.nom, ici: l.nom === e.nom ? 1 : 0, rang: e.rang ? e.rang.findIndex(x => x.l === l) : 9 }, geometry: { type: 'Point', coordinates: l.ll } })) };
       if (e.point && !e.nom) geo.features.push({ type: 'Feature', properties: { nom: '', ici: 1, rang: 0 }, geometry: { type: 'Point', coordinates: [e.point.lng, e.point.lat] } });
+      if (app.active !== q) return;   // le thème a été fermé pendant une lecture : ne rien reposer
       if (map.getSource('etoiles-lieux')) { map.getSource('etoiles-lieux').setData(geo); return; }
       map.addSource('etoiles-lieux', { type: 'geojson', data: geo });
       map.addLayer({ id: 'etoiles-lieux', type: 'circle', source: 'etoiles-lieux', paint: { 'circle-radius': ['case', ['==', ['get', 'ici'], 1], 8, 5.5], 'circle-color': ['case', ['==', ['get', 'ici'], 1], '#ffd95e', '#fff6d6'], 'circle-stroke-color': '#10192a', 'circle-stroke-width': 2 } });
