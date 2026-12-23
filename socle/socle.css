@@ -761,4 +761,15 @@ body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pil
 .geolegende.reduite { right: auto; padding: 0; border-radius: 999px; }
 .geolegende.reduite .ge-liste, .geolegende.reduite .ge-dire, .geolegende.reduite .ge-tete span { display: none; }
 .geolegende.reduite .ge-pli { color: var(--ink); font-size: 13.5px; padding: 10px 15px; }
+.ge-noms { margin-left: auto; font-size: 12.5px; font-weight: 400; padding: 5px 11px; background: var(--creux); border-color: transparent; color: var(--ink); } .ge-noms[aria-pressed="true"] { background: var(--creux); border-color: var(--gold); color: var(--ink); font-weight: 400; }
+.geolegende.reduite .ge-noms { display: none; }
+/* Les étiquettes posées sur la carte géologique : un point, un trait de rappel, un nom. */
+.geonoms { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.geonoms svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.geonoms path { fill: none; stroke-linecap: round; } .geonoms .gn-b { stroke: #fff; stroke-width: 4; } .geonoms .gn-t { stroke: #1a2e4a; stroke-width: 1.6; }
+.geonoms circle { fill: #1a2e4a; stroke: #fff; stroke-width: 1.8; }
+.geonoms button { position: absolute; left: 0; top: 0; pointer-events: auto; display: flex; align-items: center; gap: 6px; white-space: nowrap; font-family: var(--body); padding: 4px 9px 5px 6px; border-radius: 9px; border: 1px solid rgba(26, 46, 74, 0.35); background: rgba(255, 255, 255, 0.94); color: #1a2e4a; font-size: 13.5px; font-weight: 650; line-height: 1.15; text-align: left; box-shadow: 0 1px 5px rgba(0, 0, 0, 0.28); }
+.geonoms small { display: block; font-size: 11.5px; font-weight: 400; color: #44546c; margin-top: 1px; }
+.geonoms i { flex: none; width: 15px; height: 15px; border-radius: 4px; border: 1px solid rgba(26, 46, 74, 0.4); }
+.geonoms i.ge-l { display: grid; place-items: center; width: 17px; height: 17px; font: italic 600 13.5px/1 Georgia, serif; color: #7a5f1c; border-color: transparent; }
 body.bureau .geolegende { left: auto; right: 66px; width: 440px; bottom: 16px; }

@@ -265,9 +265,10 @@ Les tuiles vectorielles de l'IGN ne dessinent plus la mer au large passé le zoo
 Le fond « Géologie » arrive en images : le BRGM n'en donne ni légende ni données à toucher par la Géoplateforme. Mais sa carte au millionième a une couleur fixe par époque : la carte lit cette couleur.
 
 - **La légende**, au-dessus des thèmes : les époques et les roches de la vue, avec leur part. Une époque touchée se raconte (âge, roches). De loin, une couleur ; de près, sur la carte au 1/50 000 dont chaque feuille a ses propres couleurs, la lettre écrite sur la carte (`j` Jurassique, `γ` granite…). La croix la réduit ; l'appareil s'en souvient.
+- **Les étiquettes** (« Noms sur la carte », allumé d'office) : sur chaque grande zone d'une même époque, un point, un trait de rappel, le nom et la roche ; cinq au plus sur un téléphone, neuf sur ordinateur, deux par époque. Le point est à l'endroit de la zone le plus loin de ses bords, à 800 m au moins, jamais sur l'eau (altitudes de l'IGN : la mer est sans relevé, un lac est plat). Elles suivent la carte, évitent l'interface et se rangent quand un thème s'ouvre. Touchée, une étiquette se raconte dans la légende.
 - **Un point touché** : l'époque, dans la bulle, par un vote des pixels du millionième à moins d'un kilomètre.
 - **Justesse**, mesurée le 23/12/2026 en comparant à une lecture à l'œil de la même carte : 46 points sur 48 tirés au hasard, 89 sur 93 lieux connus. Les erreurs : alluvions hachurées de bleu, petites taches. Un âge et une famille de roches, pas la formation exacte.
-- **Limites** : métropole seulement ; un affleurement de moins d'un kilomètre n'y est pas. Pour la formation exacte au point, il faudrait les cartes vectorisées du BRGM (BD Charm-50, Licence Ouverte, par département).
+- **Limites** : métropole seulement ; un affleurement de moins d'un kilomètre n'y est pas. Pour la formation exacte au point, il faudrait les cartes vectorisées du BRGM (BD Charm-50, Licence Ouverte, par département). InfoTerre, qui les distribue, est fermé depuis le 21 octobre 2026 pour raison de sécurité ; une version bêta du nouveau site est annoncée pour fin décembre 2026.
 - **Échelles** : millionième jusqu'au zoom 10,5, puis 1/50 000. La carte au 1/250 000, publiée par endroits seulement, laissait la Bretagne en blanc entre les deux ; elle n'est plus utilisée.
 
 ### La recherche (`socle/recherche.js`)
