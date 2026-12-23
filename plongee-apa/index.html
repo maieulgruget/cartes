@@ -36,6 +36,7 @@
   const club = await fetch('club.json').then(r => r.json()).catch(() => ({ depart: { nom: 'port de la Salis', c: [7.13185, 43.57035] }, sites: [] }));
   const app = await Socle.creer({
     id: 'plongee-apa', racine: '../', vigilance: ['06'], titre: 'Plongée APA', sousTitre: 'Cap d\'Antibes, golfe Juan, Lérins',
+    arbres: 'bouton',   // carte de la mer : le bouton des arbres, sans leur thème
     chercher: 'Chercher un cap, une île, une plage, un port',
     centre: [7.1330, 43.5600], zoom: 12.9, pitch: 0, bearing: 0, pitch3d: 55,
     limites: [[6.80, 43.37], [7.28, 43.67]],

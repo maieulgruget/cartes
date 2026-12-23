@@ -45,7 +45,12 @@
       }
       return { u, v, z, s, c, cu, idx };
     };
-    return { toits: lire(nvt, nit, 10, false), murs: lire(nvm, nim, 12, true) };
+    const r = { toits: lire(nvt, nit, 10, false), murs: lire(nvm, nim, 12, true) };
+    /* La vraie couleur de chaque toit, lue sur la photo aérienne (relais/teinte_toits.py) : une par bâtiment, en fin de fichier.
+       Un peu ravivée et assombrie (l'éclairage de la scène la pâlit d'autant) ; à défaut, la teinte du matériau. */
+    const vraie = buf.byteLength >= o + nvt * 3 ? new Uint8Array(buf, o, nvt * 3) : null, cv = new Uint8Array(nvt * 3), src = vraie || r.toits.cu;
+    for (let i = 0; i < cv.length; i += 3) { const g = src[i] * 0.3 + src[i + 1] * 0.59 + src[i + 2] * 0.11; for (let k = 0; k < 3; k++) cv[i + k] = Math.max(0, Math.min(255, (g + (src[i + k] - g) * 1.7) * 0.58 + [8, 11, 19][k])); }
+    r.toits.cv = cv; return r;
   }
 
   // Positions en mètres dans le repère de la dalle (x vers l'est, y vers le nord depuis son coin sud-ouest, z altitude).
@@ -80,7 +85,7 @@
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(positions(p, exag), 3));
     if (avecUV) { const n = p.u.length, uv = new Float32Array(n * 2); for (let i = 0; i < n; i++) { uv[i * 2] = p.u[i] / 1000; uv[i * 2 + 1] = p.v[i] / 1000; } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); }
-    g.setAttribute('color', new THREE.BufferAttribute(p.c || p.cu, 3, true));
+    g.setAttribute('color', new THREE.BufferAttribute(Uint8Array.from(p.c || p.cu), 3, true));
     g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.computeVertexNormals();
     if (!avecUV) uvMurs(g, p);
@@ -89,7 +94,7 @@
 
   function creer(app, base, opts) {
     const { map } = app;
-    let index = null, actif = false, couche = null, renderer = null, camera = null, mode = 'reel';   // mode : 'reel' (photo, matériaux) ou 'usage'
+    let index = null, actif = false, couche = null, renderer = null, camera = null, mode = 'reel';   // mode : 'reel' (photo, matériaux), 'plan' et 'gris' (fonds dessinés : la vraie couleur des toits, des murs clairs) ou 'usage'
     const charges = new Map();
     if (/[?&]debug/.test(location.search)) window.__lod2 = { charges };   // nom → { scene, matrice, exag, parties, ids } ou { attente: true }
     const lumieres = () => { const a = new THREE.AmbientLight(0xffffff, 1.55), d = new THREE.DirectionalLight(0xffffff, 1.6); d.position.set(-0.45, -0.6, 1); return [a, d]; };
@@ -114,17 +119,17 @@
         const opt = { side: THREE.DoubleSide, transparent: true, opacity: OPACITE };
         const mt = new THREE.MeshLambertMaterial({ ...opt }), mtu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
         const mm = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true, map: texFacade() }), mmu = new THREE.MeshLambertMaterial({ ...opt, vertexColors: true });
-        // Style « plan » (sur le Plan IGN HD) : les toits de la couleur des bâtiments du plan, les murs crème, plus transparents.
-        const mtp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.85, color: 0xd68a8b }), mmp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.55, color: 0xf1e6c8 });
+        // Fonds dessinés (Plan HD, gris) : chaque toit de sa vraie couleur, les murs crème et plus transparents sur le plan, ivoire sur le gris.
+        const mtp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.94, vertexColors: true }), mmg = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.9, color: 0xf3efe6 }), mmp = new THREE.MeshLambertMaterial({ ...opt, opacity: 0.55, color: 0xf1e6c8 });
         const meshes = [maillage(parties.toits, mt, exag, true), maillage(parties.murs, mm, exag, false)];
         scene.add(...meshes, ...lumieres());
-        const c = { nom, scene, matrice: matrice(dl), exag, parties, meshes, mt, mtu, mm, mmu, mtp, mmp, mode: null, photo: null, ids: dl.batiments };
+        const c = { nom, scene, matrice: matrice(dl), exag, parties, meshes, mt, mtu, mm, mmu, mtp, mmp, mmg, mode: null, photo: null, ids: dl.batiments };
         charges.set(nom, c); teinter(c);
         masquer(); map.triggerRepaint();
       } catch (e) { console.warn('LoD2', nom, e); charges.delete(nom); }
       finally { attendre(-1); }
     }
-    // Réaliste : toits photo, murs selon leur matériau sous une façade commune. Par usage : murs selon l'usage, toits selon leur matériau. Plan : deux teintes.
+    // Réaliste : toits photo, murs selon leur matériau sous une façade commune. Par usage : murs selon l'usage, toits selon leur matériau. Plan et gris : la vraie couleur des toits, des murs clairs.
     // La photo des toits ne se charge qu'en style réaliste ; en l'attendant, le toit garde la teinte de son matériau.
     function teinter(c) {
       if (mode === 'reel' && !c.photo) c.photo = new THREE.TextureLoader().loadAsync(base + c.nom + '.webp' + suffixe()).then(tex => {
@@ -132,13 +137,14 @@
         tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4; c.mt.map = tex; c.mt.needsUpdate = true; c.photoPrete = true; c.mode = null; teinter(c); map.triggerRepaint();
       }).catch(() => {});
       if (c.mode === mode) return; c.mode = mode;
-      if (mode === 'plan') { c.meshes[0].material = c.mtp; c.meshes[1].material = c.mmp; return; }
+      const ct = c.meshes[0].geometry.attributes.color, peu = mode === 'plan' || mode === 'gris'; ct.array.set(peu ? c.parties.toits.cv : c.parties.toits.cu); ct.needsUpdate = true;
+      if (peu) { c.meshes[0].material = c.mtp; c.meshes[1].material = mode === 'gris' ? c.mmg : c.mmp; return; }
       c.meshes[0].material = mode === 'usage' || !c.photoPrete ? c.mtu : c.mt; c.meshes[1].material = mode === 'usage' ? c.mmu : c.mm;
       const col = c.meshes[1].geometry.attributes.color; col.array.set(mode === 'usage' ? c.parties.murs.cu : c.parties.murs.c); col.needsUpdate = true;
     }
     function liberer(nom) {
       const c = charges.get(nom); charges.delete(nom); if (!c || c.attente) return;
-      c.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (c.mt.map) c.mt.map.dispose(); for (const m of [c.mt, c.mtu, c.mm, c.mmu, c.mtp, c.mmp]) m.dispose();
+      c.scene.traverse(o => { if (o.geometry) o.geometry.dispose(); }); if (c.mt.map) c.mt.map.dispose(); for (const m of [c.mt, c.mtu, c.mm, c.mmu, c.mtp, c.mmp, c.mmg]) m.dispose();
     }
     const suffixe = () => '?v=' + encodeURIComponent((index && index.fait) || FORMAT);
     const exagActuelle = () => (map.getTerrain() || {}).exaggeration || 1;
@@ -187,7 +193,7 @@
     }
 
     const api = {
-      couleurs(m) { mode = ['usage', 'plan'].includes(m) ? m : 'reel'; for (const c of charges.values()) if (!c.attente) teinter(c); map.triggerRepaint(); },
+      couleurs(m) { mode = ['usage', 'plan', 'gris'].includes(m) ? m : 'reel'; for (const c of charges.values()) if (!c.attente) teinter(c); map.triggerRepaint(); },
       async maj(oui) {
         oui = !!oui && map.getZoom() >= ZMIN - 0.5;
         if (oui === actif && (!oui || index)) { if (oui) choisir(); return; }

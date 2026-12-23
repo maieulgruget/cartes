@@ -4,8 +4,9 @@
      les averses arriver sur la baie, pas la rue où il pleut.
      L'image s'estompe en zoomant et disparaît à l'échelle d'une baie (zoom 11,5) : étirée au-delà, elle n'était plus
      qu'un voile bleu uniforme sur toute la carte.
-   - Le vent sur la mer : de petites flèches blanches, là où il souffle, plus grandes quand il forcit (modèle
-     Open-Meteo, l'heure en cours, sur une grille de 6 × 6 points autour de la vue). Rien sur la terre.
+   - Le vent sur la mer : de fines traînées qui filent dans son sens, d'autant plus longues qu'il est fort (modèle
+     Open-Meteo, l'heure en cours, sur une grille de 6 × 6 points autour de la vue). Rien sur la terre. Éteint au départ :
+     « Vent », dans la liste des fonds. Sa force au centre de la vue va au sous-titre.
    - La lumière du moment : l'ombrage du relief est éclairé depuis la position réelle du soleil (azimut et hauteur),
      et non plus depuis le nord-ouest conventionnel ; sur le Plan HD, qui n'a pas d'ombrage, un ombrage léger est
      ajouté de jour. La nuit, l'ombrage reprend sa lumière habituelle.
@@ -23,9 +24,7 @@
    - ombres : un nombre entre 0 et 1 au lieu de true les rend plus légères (0,7 à La Réunion).
    La neige et la lumière (ombres portées, voile de nuit) s'éteignent chacune d'un toucher en tête de la liste des
    fonds (app.enDirect) ; allumées au départ, le choix est gardé.
-   - vent : 'discret' pose le vent partout, terre comprise, mais seulement de près (zoom 12,5 et plus), en flèches
-     blanches cernées de sombre, une tous les 110 points de l'écran environ, avec la vitesse en km/h (les chiffres qui se
-     gêneraient sont omis). Pour les cartes de terre. Elles s'éteignent avec « Vent » dans la liste des fonds.
+   - vent : 'discret' pose les mêmes traînées partout, terre comprise. unite: 'noeuds' pour la carte de voile.
    La pluie (radar et signe) ne se montre que sur le fond gris, allumée d'office, et s'éteint d'un toucher.
    - pluie : de près, là où le radar n'a plus la finesse, un signe discret au lieu d'un dessin : « Il pleut ici »,
      « Il neige ici » ou « Pluie vers 14 h 30 » (prévision d'Open-Meteo au centre de la vue, par quarts d'heure, deux
@@ -45,7 +44,7 @@
   function installer(app, opts) {
     opts = Object.assign({ radar: true, vent: true, soleil: true, gel: false, ombres: false, houle: false, neige: null, nuit: false, pluie: false }, opts || {});
     // Ce que le direct a à dire (altitude du 0 °C, houle et eau) va au sous-titre ; en « carte seule », il se tait.
-    const titres = {}, titrer = () => { const t = ['pluie', 'gel', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
+    const titres = {}, titrer = () => { const t = ['pluie', 'gel', 'vent', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
     const map = app.map, avant = map.getLayer('analyses') ? 'analyses' : undefined;
     let libre = !app.active;
     // Les réglages « En ce moment » de la liste des fonds : la neige du jour, la lumière de l'heure.
@@ -59,7 +58,9 @@
       else { cacher('direct-radar'); direPluie(null); }
     }
     if (app.surFond) app.surFond.push(() => majPluie());
-    const ventOn = opts.vent && app.enDirect ? app.enDirect('vent', 'Vent', opts.vent === 'discret' ? 'petites flèches, de près' : 'flèches sur la mer', a => { if (a) { vent(true); if (map.getLayer('direct-vent')) map.setLayoutProperty('direct-vent', 'visibility', libre ? 'visible' : 'none'); } else cacher('direct-vent', 'direct-houle'); if (a) houle(true); }) : oui;
+    // Le vent s'éteint au départ : des traînées qui bougent sans cesse se demandent (« Vent », dans la liste des fonds).
+    const ventOn = opts.vent && app.enDirect ? app.enDirect('trainees', 'Vent', opts.vent === 'discret' ? 'traînées, plus longues quand il forcit' : 'traînées sur la mer, plus longues quand il forcit', a => { if (a) vent(true); else { calmer(); titres.vent = null; titrer(); } }, false) : oui;
+    const houleOn = opts.houle && opts.houle !== 'titre' && app.enDirect ? app.enDirect('houle', 'Houle', 'sens et hauteur des vagues', a => { if (a) houle(true); else cacher('direct-houle'); if (a && map.getLayer('direct-houle')) map.setLayoutProperty('direct-houle', 'visibility', libre ? 'visible' : 'none'); }) : oui;
     const neigeOn = opts.neige && app.enDirect ? app.enDirect('neige', 'Neige du jour', 'sur le Plan HD, manteau estimé', a => { if (a) relief(true); else cacher('direct-neige'); }) : oui;
     const lumiereOn = (opts.ombres || opts.nuit) && app.enDirect ? app.enDirect('lumiere', 'Lumière du moment', opts.nuit ? 'ombres de l\'heure, voile de nuit' : 'ombres de l\'heure', a => { if (a) { relief(true); soleil(); } else cacher('direct-ombres', 'direct-nuit'); }) : oui;
 
@@ -108,53 +109,60 @@
       pluieLue = { t: Date.now(), ll: [c.lng, c.lat], texte }; direPluie(texte);
     }
 
-    // ---------- Vent sur la mer ----------
-    let grilleVent = null, tVent = null;
-    function imageFleche() {
-      if (map.hasImage('direct-fleche')) return;
-      const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d');
-      x.translate(24, 24); x.lineCap = 'round'; x.lineJoin = 'round';
-      const trait = (l, coul) => { x.strokeStyle = coul; x.lineWidth = l; x.beginPath(); x.moveTo(0, 16); x.lineTo(0, -14); x.moveTo(-7, -6); x.lineTo(0, -15); x.lineTo(7, -6); x.stroke(); };
-      trait(7, 'rgba(16,25,42,0.55)'); trait(3.2, '#ffffff');
-      map.addImage('direct-fleche', x.getImageData(0, 0, 48, 48), { pixelRatio: 2 });
-    }
+    // ---------- Vent ----------
+    /* Des traînées qui filent dans le sens du vent, sans teinte de fond ni chiffres : la longueur de chacune est proportionnelle
+       à la force (20 km/h : une trentaine de points d'écran), et elle avance d'autant plus vite. Une toile posée sur la carte,
+       redessinée en entier trente fois par seconde au plus : rien ne bave quand la carte bouge. Encre sombre sur un fond clair,
+       blanche sur la photo. Vent d'Open-Meteo, l'heure en cours, lu en quelques points autour de la vue et interpolé.
+       Sur la mer seulement (vent: true), ou partout (vent: 'discret'). */
+    const partout = opts.vent === 'discret', fixe = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let grilleVent = null, tVent = null, champ = null, toile = null, imageVent = 0, avantVent = 0; const brins = [];
     const dedans = (g, b) => g && b[0] >= g.b[0] && b[1] >= g.b[1] && b[2] <= g.b[2] && b[3] <= g.b[3] && (b[2] - b[0]) > (g.b[2] - g.b[0]) * 0.3;
     async function vent(force) {
       if (!opts.vent || !ventOn()) return;
-      const discret = opts.vent === 'discret'; if (discret && map.getZoom() < 12.5) return;
-      const vue = app.emprise(0); if (!force && dedans(grilleVent, vue)) return;
-      // En discret, les flèches suivent l'écran et non la vue : une tous les 110 points environ, quel que soit le zoom.
-      const b = app.emprise(0.25), cv = map.getCanvas(), la = [], lo = [], n = discret ? 4 : 6;
-      const place = (i, j, nx, ny) => [b[0] + (b[2] - b[0]) * (i + 0.5) / nx, b[3] - (b[3] - b[1]) * (j + 0.5) / ny];
-      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const p = place(i, j, n, n); lo.push(p[0].toFixed(3)); la.push(p[1].toFixed(3)); }
+      const vue = app.emprise(0); if (!force && dedans(grilleVent, vue)) { souffler(); return; }
+      const b = app.emprise(0.3), la = [], lo = [], n = partout ? 4 : 6;
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { lo.push((b[0] + (b[2] - b[0]) * i / (n - 1)).toFixed(3)); la.push((b[3] - (b[3] - b[1]) * j / (n - 1)).toFixed(3)); }
       const r = await app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la.join(',')}&longitude=${lo.join(',')}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=Europe%2FParis`);
-      const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length || !ventOn()) return;
-      const point = (p, v, d) => ({ type: 'Feature', properties: { v: Math.round(v), d: (d + 180) % 360 }, geometry: { type: 'Point', coordinates: p } });
-      let feats;
-      if (!discret) {
-        // Seulement sur la mer : le point du modèle est à l'altitude zéro (son relief de 90 m ne connaît pas l'estran).
-        feats = l.map((p, k) => p && p.current && (p.elevation == null || p.elevation <= 0.5) ? point([+lo[k], +la[k]], p.current.wind_speed_10m, p.current.wind_direction_10m) : null).filter(Boolean);
-      } else {
-        /* Seize points lus, et les flèches de l'écran interpolées entre eux (par composantes est et nord). Demander un point
-           par flèche en lisait jusqu'à 126 à chaque déplacement, pour des mailles du modèle qui se répétaient, d'un service
-           gratuit mais compté (10 000 appels par jour). */
-        if (l.some(p => !p || !p.current)) return;
-        const U = l.map(p => -p.current.wind_speed_10m * Math.sin(p.current.wind_direction_10m * RAD)), V = l.map(p => -p.current.wind_speed_10m * Math.cos(p.current.wind_direction_10m * RAD));
-        const nx = Math.min(9, Math.max(4, Math.round(cv.clientWidth * 1.5 / 110))), ny = Math.min(14, Math.max(4, Math.round(cv.clientHeight * 1.5 / 110)));
-        const lire = (T, x, y) => { const i = Math.min(n - 2, Math.max(0, Math.floor(x))), j = Math.min(n - 2, Math.max(0, Math.floor(y))), u = Math.min(1, Math.max(0, x - i)), v = Math.min(1, Math.max(0, y - j)), k = j * n + i; return (T[k] * (1 - u) + T[k + 1] * u) * (1 - v) + (T[k + n] * (1 - u) + T[k + n + 1] * u) * v; };
-        feats = [];
-        for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = (i + 0.5) / nx * n - 0.5, y = (j + 0.5) / ny * n - 0.5, e = lire(U, x, y), o = lire(V, x, y); feats.push(point(place(i, j, nx, ny), Math.hypot(e, o), (Math.atan2(-e, -o) / RAD + 360) % 360)); }
-      }
-      grilleVent = { b };
-      const data = { type: 'FeatureCollection', features: feats };
-      imageFleche();
-      if (map.getSource('direct-vent')) map.getSource('direct-vent').setData(data);
-      else {
-        map.addSource('direct-vent', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-vent', type: 'symbol', source: 'direct-vent', minzoom: discret ? 12.5 : 0, layout: { visibility: libre ? 'visible' : 'none', 'icon-image': 'direct-fleche', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-          'icon-size': discret ? ['interpolate', ['linear'], ['get', 'v'], 0, 0.6, 20, 0.85, 45, 1.1] : ['interpolate', ['linear'], ['get', 'v'], 0, 0.45, 20, 0.75, 45, 1.15],
-          'text-field': ['concat', ['to-string', ['get', 'v']], ''], 'text-size': discret ? 11 : 10, 'text-offset': [0, discret ? 1.5 : 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true, 'text-padding': discret ? 6 : 2 },
-          paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(16,25,42,0.75)', 'text-halo-width': 1.3, 'icon-opacity': discret ? 0.92 : 0.9, 'text-opacity': discret ? 0.95 : 1 } });
+      const l = Array.isArray(r) ? r : r ? [r] : []; if (l.length !== la.length || l.some(p => !p || !p.current) || !ventOn()) return;
+      const f = (p, g) => -p.current.wind_speed_10m * g(p.current.wind_direction_10m * RAD);
+      // La mer se reconnaît à l'altitude du point du modèle, zéro (son relief de 90 m ne connaît pas l'estran).
+      champ = { b, n, u: l.map(p => f(p, Math.sin)), v: l.map(p => f(p, Math.cos)), mer: l.map(p => partout || p.elevation == null || p.elevation <= 0.5 ? 1 : 0) }; grilleVent = { b };
+      const c = map.getCenter(), w = au(c.lng, c.lat);
+      titres.vent = w ? `vent ${Math.round(Math.hypot(w[0], w[1]) / (opts.unite === 'noeuds' ? 1.852 : 1))} ${opts.unite === 'noeuds' ? 'nœuds' : 'km/h'} de ${ROSE[Math.round((Math.atan2(-w[0], -w[1]) / RAD + 360) % 360 / 45) % 8]}` : null; titrer();
+      souffler();
+    }
+    // Vent en un point : [vers l'est, vers le nord] en km/h ; rien hors du champ, ni sur la terre quand il ne va que sur la mer.
+    function au(lon, lat) {
+      const { b, n, u, v, mer } = champ, x = (lon - b[0]) / (b[2] - b[0]) * (n - 1), y = (b[3] - lat) / (b[3] - b[1]) * (n - 1); if (!(x >= 0 && y >= 0 && x <= n - 1 && y <= n - 1)) return null;
+      const i = Math.min(n - 2, x | 0), j = Math.min(n - 2, y | 0), p = x - i, q = y - j, k = j * n + i, lire = T => (T[k] * (1 - p) + T[k + 1] * p) * (1 - q) + (T[k + n] * (1 - p) + T[k + n + 1] * p) * q;
+      return lire(mer) < 0.5 ? null : [lire(u), lire(v)];
+    }
+    function souffler() {
+      if (toile || !champ || !libre || !ventOn()) return;
+      toile = document.createElement('canvas'); toile.className = 'direct-vent'; toile.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none'; map.getCanvasContainer().append(toile); brins.length = 0;
+      imageVent = requestAnimationFrame(passer);
+    }
+    function calmer() { cancelAnimationFrame(imageVent); if (toile) toile.remove(); toile = null; }
+    function passer(t) {
+      if (!toile) return; if (!fixe) imageVent = requestAnimationFrame(passer);
+      if (t - avantVent < 31) return; const dt = Math.min(0.1, (t - avantVent) / 1000); avantVent = t;
+      const cv = map.getCanvas(), W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1); if (toile.width !== Math.round(W * dpr) || toile.height !== Math.round(H * dpr)) { toile.width = Math.round(W * dpr); toile.height = Math.round(H * dpr); }
+      const x = toile.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H); x.lineCap = 'round';
+      const voulu = Math.min(150, Math.round(W * H / 5200)); while (brins.length < voulu) brins.push({ t: 1, d: 0 }); brins.length = voulu;
+      const clair = !['ortho', 'recent', 'infrarouge', 'photo1950'].includes(app.fond), encre = clair ? '26,46,74' : '255,255,255', fort = clair ? 0.55 : 0.8;
+      const pas = 360 / (512 * Math.pow(2, map.getZoom()));   // degrés de longitude par point d'écran
+      // Semis : au hasard dans l'écran, sous l'horizon quand la carte est très inclinée.
+      const semer = p => { const e = map.unproject([Math.random() * W, H * (map.getPitch() > 60 ? 0.3 + 0.7 * Math.random() : Math.random())]); p.lon = e.lng; p.lat = e.lat; p.t = 0; p.d = 2.2 + Math.random() * 2.6; };
+      for (const p of brins) {
+        if (p.t >= p.d) { const neuf = !p.d; semer(p); if (neuf || fixe) p.t = fixe ? p.d / 2 : Math.random() * p.d; }
+        p.t += dt; const w = au(p.lon, p.lat); if (!w) { p.t = p.d; continue; }
+        const cs = Math.cos(p.lat * RAD), av = 1.5 * dt; p.lon += w[0] * av * pas; p.lat += w[1] * av * pas * cs;   // 20 km/h : 30 points par seconde
+        const a = map.project([p.lon, p.lat]); if (a.x < -60 || a.y < -60 || a.x > W + 60 || a.y > H + 60) { p.t = p.d; continue; }
+        // La traînée : ce que le vent parcourt en une seconde, qui s'efface vers l'arrière ; elle naît et meurt en fondu.
+        const vie = Math.min(1, p.t / 0.6, (p.d - p.t) / 0.6), L = 1.5 * Math.min(1, p.t / 0.8 + 0.25), q = map.project([p.lon - w[0] * L * pas, p.lat - w[1] * L * pas * cs]), dx = a.x - q.x, dy = a.y - q.y; if (!(vie > 0) || Math.hypot(dx, dy) > 160) continue;
+        const g = x.createLinearGradient(q.x, q.y, a.x, a.y); g.addColorStop(0, `rgba(${encre},0)`); g.addColorStop(1, `rgba(${encre},${(fort * vie).toFixed(3)})`);
+        x.strokeStyle = g; x.lineWidth = 1.7; x.beginPath(); x.moveTo(q.x, q.y); x.lineTo(a.x, a.y); x.stroke();
       }
     }
 
@@ -299,7 +307,7 @@
         titres.houle = `houle ${fr(k.wave_height, 1)} m de ${ROSE[Math.round(k.wave_direction / 45) % 8]}, ${Math.round(k.wave_period)} s` + (k.sea_surface_temperature != null ? ` · eau à ${Math.round(k.sea_surface_temperature)} °C` : '');
         titrer(); return;
       }
-      if (!ventOn()) return;   // les chevrons de houle s'éteignent avec le vent
+      if (!houleOn()) return;
       const vue = app.emprise(0); if (!force && dedans(grilleHoule, vue)) return;
       const b = app.emprise(0.25), n = 5, la = [], lo = [];
       for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { lo.push((b[0] + (b[2] - b[0]) * (i + 0.5) / n).toFixed(3)); la.push((b[3] - (b[3] - b[1]) * (j + 0.5) / n).toFixed(3)); }
@@ -312,7 +320,7 @@
       if (map.getSource('direct-houle')) map.getSource('direct-houle').setData(data);
       else {
         map.addSource('direct-houle', { type: 'geojson', data });
-        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre && ventOn() ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
+        map.addLayer({ id: 'direct-houle', type: 'symbol', source: 'direct-houle', layout: { visibility: libre && houleOn() ? 'visible' : 'none', 'icon-image': 'direct-chevron', 'icon-rotate': ['get', 'd'], 'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'viewport', 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'icon-size': 0.8,
           'text-field': ['get', 'h'], 'text-size': 10, 'text-offset': [0, 1.6], 'text-font': ['Source Sans Pro Regular'], 'text-optional': true },
           paint: { 'text-color': '#cfeeff', 'text-halo-color': 'rgba(16,25,42,0.7)', 'text-halo-width': 1.2, 'icon-opacity': 0.9 } });
       }
@@ -347,7 +355,7 @@
     }
 
     // ---------- Montrer, cacher, rafraîchir ----------
-    const montrer = oui => { libre = oui; for (const id of ['direct-radar', 'direct-vent', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui && !(id === 'direct-radar' && !pluieOn()) && !((id === 'direct-vent' || id === 'direct-houle') && !ventOn()) && !(id === 'direct-neige' && !neigeIci()) && !((id === 'direct-ombres' || id === 'direct-nuit') && !lumiereOn()) ? 'visible' : 'none'); titrer(); if (pastillePluie) pastillePluie.hidden = !(oui && titres.pluie); if (oui) { vent(); houle(); relief(true); pluie(); } };
+    const montrer = oui => { libre = oui; if (!oui) calmer(); for (const id of ['direct-radar', 'direct-houle', 'direct-neige', 'direct-ombres', 'direct-nuit', 'direct-gel', 'direct-gel-halo', 'direct-gel-nom']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui && !(id === 'direct-radar' && !pluieOn()) && !(id === 'direct-houle' && !houleOn()) && !(id === 'direct-neige' && !neigeIci()) && !((id === 'direct-ombres' || id === 'direct-nuit') && !lumiereOn()) ? 'visible' : 'none'); titrer(); if (pastillePluie) pastillePluie.hidden = !(oui && titres.pluie); if (oui) { vent(); houle(); relief(true); pluie(); } };
     app.auChoix(q => montrer(!q));
     if (opts.neige && app.surFond) app.surFond.push(() => { if (libre) relief(true); });   // la neige ne va qu'avec le Plan IGN HD
     map.on('moveend', () => { clearTimeout(tVent); tVent = setTimeout(() => { if (libre) { vent(); houle(); pluie(); } }, 600); clearTimeout(tRelief); tRelief = setTimeout(() => { if (libre) relief(); }, 800); });

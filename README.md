@@ -31,8 +31,8 @@ choisi.
 `socle/` porte ce qui est commun : Plan IGN HD (fond d'ouverture ; son blanc du large est repeint en mer, son blanc de
 terre, là où l'IGN ne l'a pas encore produit, reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
 panneau de thème ouvert ou réduit, carte libre par appui long, boussole, liste de fonds (cartes anciennes comprises) ;
-relief LiDAR HD lu à la volée (à l'échelle réelle, accentué sur demande), arbres en volume sur la photo aérienne (en 3D rapprochée, le relief
-prend le modèle de surface adouci ; le bouton « Couvert » les retire), arbres dressés un par un, d'office sur le Plan HD en 3D rapprochée, sauf à La Réunion où ils se demandent (bouton « Arbres » pour les retirer, ou les ajouter sur les autres fonds), bâtiments en volume, thèmes regroupés en
+relief LiDAR HD lu à la volée (à l'échelle réelle, accentué sur demande), photo aérienne posée sur le sol nu (le bouton « Couvert » la
+drape sur le modèle de surface, où les maisons font des bosses), arbres dressés un par un et bâtiments en volume, à la demande et sur tous les fonds (deux boutons sous « Ma position », gardés en carte libre ; l'appareil se souvient du choix), thèmes regroupés en
 familles (une puce par famille, une rangée de sous-thèmes), signets, recherche, calculs (pentes, soleil, ombres portées).
 
 Sur ordinateur (fenêtre de plus de 900 × 560 points), le socle passe en disposition « bureau » : thèmes et réponse en
@@ -136,9 +136,11 @@ dans les bouquets serrés, et rien qui ne soit vert sur la photo infrarouge (mâ
 vient, dans l'ordre : de l'essence de la forêt (BD Forêt), du genre du bois (BD TOPO), de la forme mesurée, du conifère ou
 feuillu lu sur l'infrarouge (78 % de justes sur 10 200 arbres de peuplements purs, chaque secteur jugé avec une règle
 apprise sur les autres), et pour finir des arbres courants du pays à cette altitude. **Hors forêt, l'espèce est une
-supposition** : la bulle du thème « Cimes » le dit. Sur le Plan HD les arbres sont là d'office en 3D rapprochée (sauf La
-Réunion, où ils se demandent) ; ailleurs, bouton « Arbres ». Feuillage de saison au choix dans la liste des fonds : été
-(d'origine), du jour, printemps, automne, hiver ; les persistants ne changent pas.
+supposition** : la bulle du thème « Arbres » le dit. Ils se demandent, sur n'importe quel fond : par le bouton sous « Ma
+position », ou par le thème « Arbres », en bout de rangée, qui donne aussi leurs hauteurs, leurs sortes et le feuillage de
+saison (été d'origine, du jour, printemps, automne, hiver ; les persistants ne changent pas ; réglable aussi dans la liste
+des fonds). Ils arrivent en fondu entre les zooms 15,4 et 16,1, un peu transparents (`ZMIN`, `PLEIN`, `VOILE`).
+`arbres: false` les retire d'une carte du large ou du ciel, `arbres: 'bouton'` garde le bouton sans le thème.
 
 `socle/arbres3d.js` : le dessin de ces arbres, sans bibliothèque. Un modèle par type (dix-huit), envoyé une fois, et une
 ligne de huit nombres par arbre ; trois niveaux de détail d'après la taille à l'écran, le dernier étant une image que
@@ -171,7 +173,7 @@ Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions
 - **Pas de fondu sur les tuiles en image** : en 3D, la carte garde une image de chaque morceau de terrain ; une tuile saisie au début de son fondu y restait transparente, d'où des carrés noirs jusqu'au prochain mouvement.
 - **Altitude de la caméra** : après un déplacement animé sur le relief, MapLibre 5.24 garde figée l'altitude du centre ; elle vaut zéro si le relief n'était pas arrivé, et la caméra passe sous la montagne (carte noire). Le socle la libère à chaque arrêt (`_elevationFreeze`, réglage interne de la bibliothèque : à relire en changeant de version).
 - **Noms** : le style gris de l'IGN cerne ses noms de blanc à moitié transparent, jusqu'à 5 px ; le socle les ramène à un contour fin et opaque, lisible sur la photo et le relief. `style-gris.json` n'est pas modifié.
-- **Météo** : une même demande n'est faite qu'une fois en dix minutes (`app.meteo`) ; le vent discret lit seize points et interpole les flèches.
+- **Météo** : une même demande n'est faite qu'une fois en dix minutes (`app.meteo`) ; le vent discret lit seize points et interpole entre eux.
 - **Interface** : trois dispositions, posées par le socle sur `body` : téléphone debout (rien), téléphone couché (`couche` : tout à gauche, la carte à droite), ordinateur (`bureau`). `--sous-titre` donne le bas du bloc titre, qui grandit avec la vigilance. Pas de `backdrop-filter` : recalculé à chaque image sur une carte qui bouge.
 - **Frises** : un curseur de thème devient une frise en plein écran ; il dit ses graduations par `range.graduer = v => '14 h'`, ou par `range.reperes = () => [{ v, texte }]` quand elles ne sont pas régulières.
 - **Champignons** : `socle/champignons.js` est commun aux trois cartes (Annecy, Gréolières, La baie), qui ne portent plus que leurs espèces, leurs forêts et leur altitude. Forêts au format compact (`relais/foret_compacte.py`), lues après l'ouverture.
@@ -225,9 +227,9 @@ Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont
 
 - **Un style par fond**, commun à toutes les cartes, sans réglage :
   - *réaliste* sur la photo aérienne : toits texturés par la photo (50 cm), murs teintés selon leur matériau (fichiers fonciers via la BD TOPO : granit, enduit, brique, bois…) sous un enduit clair commun, sans fenêtres inventées ;
-  - *par usage* sur le gris et les autres fonds : murs selon l'usage BD TOPO, toits dissociés, teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne) ;
-  - *plan* sur le Plan IGN HD : toits de la couleur des bâtiments du plan, murs crème très transparents.
-- **Quand** : à la demande, par le bouton rond « Bâtiments » sous ceux des arbres, dans l'interface complète seulement (ni en carte libre ni en plein écran, où il brouillerait la carte) ; jamais d'office, car ils pèsent et ne servent que par moments. Allumés, ils restent d'un fond à l'autre, dans le style du fond. Volumes simples (BD TOPO) dès le zoom 15, toits en pente LoD2 dès le zoom 16 ; « Chargement des bâtiments… » s'affiche pendant le téléchargement. Chaque bâtiment reconstruit remplace son bloc ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
+  - *gris* et *plan*, sur les fonds dessinés : chaque toit de sa vraie couleur, lue sur la photo (la médiane de ses points éclairés, une par bâtiment, écrite d'avance dans les dalles par `relais/teinte_toits.py` : quelques Ko au lieu de la photo), murs ivoire sur le gris, crème et plus transparents sur le plan ;
+  - *par usage* sur les autres fonds : murs selon l'usage BD TOPO, toits teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne).
+- **Quand** : à la demande, par le bouton « Bâtiments » sous celui des arbres, gardé en carte libre ; pas d'office, car ils pèsent et ne servent que par moments. Allumés, ils restent d'un fond à l'autre, dans le style du fond, et l'appareil s'en souvient. Volumes simples (BD TOPO) dès le zoom 15, toits en pente LoD2 dès le zoom 16 ; « Chargement des bâtiments… » s'affiche pendant le téléchargement. Chaque bâtiment reconstruit remplace son bloc ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
 - **Poids** : par dalle, 0,05 à 1,5 Mo de maillage (gzip) et 0,2 à 0,6 Mo de photo (WebP, 2 048 px, chargée seulement en style réaliste). Seules les dalles à moins de 1,5 km du centre de la vue sont chargées (six au plus), avec three.js (chargé à ce moment-là seulement).
 - **Préparer** : `LOD2_COMMUNE=22278 LOD2_AUTOUR=500 LOD2_PHOTO=1 python3 relais/lod2.py baie -2.85 48.47 -2.69 48.55` (code INSEE, couronne en mètres, photo des toits, emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté, `LOD2_RECONVERTIR=1` refait les fichiers sans relancer Roofer. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
 - **Tarentaise** : les villages des Chapelles (Montgirod, Picolard, Couverclaz…) et le centre de Bourg-Saint-Maurice, 29 dalles, 4 564 bâtiments, 2 Mo ; affichés d'office de près (`batiments: 'office'`). `LOD2_MIN_BATI=15 python3 relais/lod2.py tarentaise 6.712 45.578 6.758 45.607` puis `… 6.752 45.605 6.790 45.630` (`LOD2_MIN_BATI` laisse de côté les dalles d'alpage ou de forêt avant de télécharger leur nuage). Roofer 1.1.0-beta.2.
@@ -312,21 +314,21 @@ Sur les deux cartes de la côte, le vent rejoint la famille Météo, avec des pr
 Chaque carte déclare ses départements (`vigilance: ['22']` dans sa configuration). Quand Météo-France y met une vigilance jaune, orange ou rouge, aujourd'hui ou demain, une ligne de la couleur s'affiche sous le titre, ou en pastille en haut à gauche en « carte seule » ; le menu en donne le détail par phénomène et renvoie à la carte de vigilance de Météo-France. En vert, rien ne s'affiche. Le relais `relais/vigilance.py` lit l'API « Données publiques Vigilance » toutes les deux heures (`.github/workflows/vigilance.yml`, clé dans le secret `METEOFRANCE_CLE`) et dépose `socle/vigilance.json`, qui ne garde que les départements en couleur. Un fichier dont les périodes sont passées ne dit plus rien. La Réunion relève d'un autre bulletin et n'est pas branchée.
 
 ### Le fond en direct (`socle/direct.js`, La baie)
-Sans thème ouvert, deux choses du moment, discrètes (le module sait aussi poser le vent sur la mer, en petites flèches, mais La baie s'en passe : le thème « Vent au sol » le donne quand on le cherche) : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Le radar se rafraîchit toutes les 10 minutes et s'efface pendant les thèmes.
+Sans thème ouvert, deux choses du moment, discrètes : la pluie au radar (dernière image de RainViewer, radars de Météo-France assemblés toutes les 10 minutes, gratuite pour un usage personnel, jusqu'au zoom 7 puis agrandie), et la lumière du moment (l'ombrage du relief éclairé depuis la position réelle du soleil ; un ombrage léger ajouté de jour sur le Plan HD). Le radar se rafraîchit toutes les 10 minutes et s'efface pendant les thèmes.
 
 
 **La pluie de près (`pluie: true`, La baie et la Tarentaise).** Le radar s'efface au zoom 11,5 ; plus près, un signe discret le remplace : « Il pleut ici », « Il neige ici » ou « Pluie vers 14 h 30 », d'après la prévision d'Open-Meteo au centre de la vue (quarts d'heure, deux heures devant). Dans le sous-titre, et en carte seule dans une pastille en haut à gauche ; rien par temps sec. « Pluie », dans la rubrique « En ce moment », éteint le radar et le signe. Le radar et le signe ne se montrent que sur le fond gris (allumés d'office) : sur le Plan HD et les autres fonds, ils restent cachés.
 
-**Le vent de près (`vent: 'discret'`, La baie et la Tarentaise).** À partir du zoom 12,5, de petites flèches pâles avec la vitesse en km/h, terre comprise (4 × 4 points du modèle Open-Meteo). « Vent » l'éteint.
+**Le vent (`vent: 'discret'` partout, `vent: true` sur la mer seulement).** Éteint au départ ; « Vent », en tête de la liste des fonds, l'allume. De fines traînées filent dans son sens, sans teinte de fond, d'une longueur proportionnelle à sa force ; sa vitesse au centre de la vue s'écrit sous le titre, en km/h (en nœuds sur la carte de voile). Seize points du modèle Open-Meteo, interpolés.
 
-**Le bouton « En ce moment »** (horloge, dans la rangée d'outils, sous le bouton des fonds) éteint d'un toucher tout ce que la carte pose du moment et rend le fond nu ; un second toucher rallume tout. Il n'apparaît que sur les cartes qui posent quelque chose.
+**Le bouton « En ce moment »** (horloge, dans la rangée d'outils, sous le bouton des fonds) éteint d'un toucher tout ce que la carte pose du moment et rend le fond nu ; un second toucher rallume ce qui l'était. Il n'apparaît que sur les cartes qui posent quelque chose.
 
-**Allumer, éteindre.** La neige du jour, la lumière du moment (ombres portées, voile de nuit) et, sur Marées, la mer du moment s'éteignent d'un toucher en tête de la liste des fonds, rubrique « En ce moment » (`app.enDirect(cle, nom, note, fn)`). Allumés au départ ; le choix est gardé par carte.
+**Allumer, éteindre.** La neige du jour, la lumière du moment (ombres portées, voile de nuit) et, sur Marées, la mer du moment s'éteignent d'un toucher en tête de la liste des fonds, rubrique « En ce moment » (`app.enDirect(cle, nom, note, fn, defaut)`). Allumés au départ, sauf le vent ; le choix est gardé par carte.
 
 **Sur d'autres cartes** (`Socle.direct.installer(app, { … })`) :
 - **La Tarentaise** (`neige`) : sur le Plan IGN HD seulement (ni le gris, ni la photo), le manteau neigeux du jour en couvert sur le relief (l'estimation du thème « Épaisseur » : bulletin d'avalanche, sinon modèle météo), blanc au soleil et bleuté à l'ombre, à demi caché sous la forêt (écart entre surface et sol du LiDAR HD), absent des parois raides ; la bulle du point touché donne la neige probable. Ni l'isotherme 0 °C (`gel`, à lire dans le thème « Gel ») ni les ombres portées (`ombres`, thème « À une heure ») ne sont posés d'office. Le relief est lu un peu plus large que la vue et gardé tant qu'elle reste dedans : glisser la carte ne relit rien.
 - **La Réunion** (`ombres: 0.7`, `nuit`) : la lumière du moment, sans radar ni vent : l'ombrage éclairé depuis le vrai soleil, les ombres portées des remparts plus légères que dans le thème « Ombres », et un voile bleu nuit qui monte au crépuscule.
-- **Voile** (`houle: 'fleches'`) : le vent sur la mer et, en chevrons bleus, la houle dans le sens où elle va, avec sa hauteur (Open-Meteo Marine, 5 × 5 points).
+- **Voile** (`houle: 'fleches'`) : en chevrons bleus, la houle dans le sens où elle va, avec sa hauteur (Open-Meteo Marine, 5 × 5 points).
 - **Plongée à Antibes** (`houle: 'titre'`) : la houle et la température de l'eau au centre de la vue.
 
 Ce que le direct a à dire en texte (0 °C, houle, eau) va au sous-titre, visible quand les boutons sont affichés ; en « carte seule », rien ne s'ajoute à l'écran (l'option `gel` écrit l'altitude le long de la courbe du 0 °C).
