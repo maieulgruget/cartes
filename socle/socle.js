@@ -716,7 +716,6 @@
       etranger: { type: 'raster', tiles: ['ignetranger://{z}/{x}/{y}'], tileSize: 256, minzoom: 5, maxzoom: 17, attribution: 'Hors de France : © swisstopo, © IGN España (CC BY 4.0), © OpenTopoMap (CC BY-SA), © contributeurs OpenStreetMap ; frontières Natural Earth' },
       ombrage: { type: 'raster', tiles: [wmts('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW', 'image/png')], tileSize: 256, maxzoom: 18, attribution: 'LiDAR HD © IGN' },
       geologie: { type: 'raster', tiles: [wmts('BRGM_SCAN_D_GEOL50', 'image/jpeg')], tileSize: 256, maxzoom: 15, attribution: 'Carte géologique © BRGM' },
-      geol250: { type: 'raster', tiles: [wmts('BRGM_SCAN_F_GEOL250', 'image/jpeg')], tileSize: 256, maxzoom: 14, attribution: 'Carte géologique © BRGM' },
       geol1m: { type: 'raster', tiles: [wmts('BRGM_SCAN_F_GEOL1M', 'image/jpeg')], tileSize: 256, maxzoom: 11, attribution: 'Carte géologique © BRGM' },
       etatmajor: { type: 'raster', tiles: [wmts('GEOGRAPHICALGRIDSYSTEMS.ETATMAJOR40', 'image/jpeg')], tileSize: 256, minzoom: 6, maxzoom: 15, attribution: 'Carte de l\'état-major © IGN' },
       cassini: { type: 'raster', tiles: [wmts('BNF-IGNF_GEOGRAPHICALGRIDSYSTEMS.CASSINI', 'image/png')], tileSize: 256, minzoom: 6, maxzoom: 14, attribution: 'Carte de Cassini © BnF, IGN' },
@@ -748,8 +747,7 @@
       { id: 'photo1950', type: 'raster', source: 'photo1950', layout: { visibility: 'none' } },
       { id: 'ombrage', type: 'raster', source: 'ombrage', layout: { visibility: 'none' } },
       // Géologie à trois échelles, enchaînées selon le zoom : le million de loin, le 1/250 000, puis le 1/50 000.
-      { id: 'geol1m', type: 'raster', source: 'geol1m', maxzoom: 7.5, layout: { visibility: 'none' } },
-      { id: 'geol250', type: 'raster', source: 'geol250', minzoom: 7.5, maxzoom: 10.5, layout: { visibility: 'none' } },
+      { id: 'geol1m', type: 'raster', source: 'geol1m', maxzoom: 10.5, layout: { visibility: 'none' } },   // jusqu'au 1/50 000 : la carte au 1/250 000 n'existe que par endroits (rien en Bretagne)
       { id: 'geologie', type: 'raster', source: 'geologie', minzoom: 10.5, layout: { visibility: 'none' } },
       { id: 'etatmajor', type: 'raster', source: 'etatmajor', layout: { visibility: 'none' } },
       { id: 'cassini', type: 'raster', source: 'cassini', layout: { visibility: 'none' } },
@@ -916,7 +914,7 @@
       pentes: { groupe: 'activite', nom: 'Pentes', note: 'pentes de plus de 30° sur la carte au 1/25 000 : jaune 30°, orange 35°, rouge 40°, violet 45°', calques: ['scan25', 'pentes'], estompe: 0, sansNoms: true, enPlus: true },
       littoral: { groupe: 'activite', nom: 'Carte marine', note: 'carte littorale Shom-IGN : sondes, dangers, balisage, estran', calques: ['littoral'], estompe: 0, sansNoms: true, enPlus: true },
       ombrage: { groupe: 'terrain', nom: 'Relief', note: 'ombrage du LiDAR HD', calques: ['ombrage'], estompe: 0 },
-      geologie: { groupe: 'terrain', nom: 'Géologie', note: 'cartes géologiques du BRGM, trois échelles', calques: ['geol1m', 'geol250', 'geologie'], estompe: 0.25 },
+      geologie: { groupe: 'terrain', nom: 'Géologie', note: 'cartes géologiques du BRGM : au millionième de loin, au 1/50 000 de près ; touche un point pour son âge', calques: ['geol1m', 'geologie'], estompe: 0.25 },
       infrarouge: { groupe: 'terrain', nom: 'Infrarouge', note: 'photo en infrarouge : feuillus rouge vif, résineux rouge sombre, sol nu et roche gris-bleu', calques: ['infrarouge'], estompe: 0.12, enPlus: true },
       photo1950: { nom: 'Photo 1950', note: 'photographies aériennes de 1950 à 1965', calques: ['photo1950'], estompe: 0.12, ancien: true, enPlus: true },
       carte1950: { nom: 'Carte 1950', note: 'carte topographique des années 1950', calques: ['carte1950'], estompe: 0.12, ancien: true },
@@ -1481,6 +1479,10 @@
        géocodage inverse de l'IGN. Tout est lu à la demande, et ce qui ne répond pas est simplement omis. */
     app.bullePoint = ll => bullePoint(ll);   // pour un thème qui n'a rien sous le doigt et veut rendre la bulle du fond
     const BOUSSOLE = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+    let lecteurGeol = null; const geologie = async () => { if (!window.Socle.geologie) await charger('geologie.js'); return lecteurGeol || (lecteurGeol = window.Socle.geologie(app)); };
+    // Sa légende : tant que ce fond est choisi et qu'aucun thème n'occupe l'écran.
+    const majGeologie = () => { if (fond === 'geologie') geologie().then(g => g.montrer(fond === 'geologie')).catch(e => console.warn('Géologie', e)); else if (lecteurGeol) lecteurGeol.montrer(false); };
+    surFond.push(majGeologie); app.auChoix(majGeologie);
     let tourPoint = 0;
     async function bullePoint(ll) {
       const moi = ++tourPoint, th = app.active, geo = 'https://data.geopf.fr/geocodage/reverse?lon=' + ll.lng.toFixed(6) + '&lat=' + ll.lat.toFixed(6);
@@ -1508,6 +1510,8 @@
         lignes.push(txt);
       }
       if (FONDS[fond] && FONDS[fond].ancien) lignes.push(propre(FONDS[fond].nom + ' : ' + FONDS[fond].note));
+      // Sur la carte géologique, l'époque lue dans l'image (socle/geologie.js).
+      if (fond === 'geologie') { try { const l = await (await geologie()).point(ll); if (moi !== tourPoint || app.active !== th) return; if (l) lignes.unshift(l); } catch (e) { console.warn('Géologie', e); } }
       const pointCarte = app.point || cfg.point;
       // La carte peut rendre une ligne, ou { ligne, altitude } : sur l'estran, l'altitude du relevé de la carte remplace celle du service.
       if (pointCarte) { try { const l = await pointCarte(ll); if (moi !== tourPoint || app.active !== th) return; if (l && typeof l === 'object') { if (l.altitude != null) { const i = lignes.findIndex(x => x.startsWith('altitude')); if (i >= 0) lignes.splice(i, 1, l.altitude); else lignes.push(l.altitude); } if (l.ligne) lignes.push(l.ligne); } else if (l) lignes.push(l); } catch (e) { /* la carte ne sait rien de ce point */ } }

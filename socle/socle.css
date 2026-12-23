@@ -695,3 +695,21 @@ body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pil
 .so-l b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12.5px; }
 .so-l small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .so-l[aria-pressed="true"] { background: var(--voile-or, rgba(184, 150, 62, .18)); box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--ink); }
+/* Légende de la carte géologique : une rangée d'époques, au-dessus des thèmes. */
+.geolegende { position: fixed; left: var(--g); right: var(--d); bottom: calc(var(--b) + 56px); z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--ombre); padding: 8px 12px 10px; font-size: 13px; line-height: 1.35; }
+.geolegende[hidden], body.ecran .geolegende, body.cherche:not(.bureau) .geolegende { display: none; }
+.ge-tete { display: flex; justify-content: space-between; align-items: center; color: var(--gold); font-weight: 600; }
+.ge-pli { border: 0; background: none; color: var(--muted); padding: 4px 6px; min-width: 34px; min-height: 30px; font-size: 20px; line-height: 1; }
+.ge-liste { display: flex; gap: 6px; overflow-x: auto; margin: 4px -12px 0; padding: 0 12px 2px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.ge-liste::-webkit-scrollbar { display: none; }
+.ge-liste button { flex: none; display: flex; align-items: center; gap: 7px; padding: 8px 12px 8px 8px; font-size: 13px; background: var(--creux); border-color: transparent; }
+.ge-liste button[aria-pressed="true"] { border-color: var(--gold); color: var(--ink); }
+.ge-liste i { flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.ge-liste i.ge-l { display: grid; place-items: center; font: italic 600 14px/1 Georgia, serif; color: var(--gold); background: none; border-color: var(--line); }
+.ge-liste small { color: var(--muted); font-size: 11.5px; }
+.ge-liste p, .ge-dire { margin: 7px 0 0; color: var(--muted); }
+.ge-dire b { color: var(--ink); }
+.geolegende.reduite { right: auto; padding: 0; border-radius: 999px; }
+.geolegende.reduite .ge-liste, .geolegende.reduite .ge-dire, .geolegende.reduite .ge-tete span { display: none; }
+.geolegende.reduite .ge-pli { color: var(--ink); font-size: 13.5px; padding: 10px 15px; }
+body.bureau .geolegende { left: auto; right: 66px; width: 440px; bottom: 16px; }
