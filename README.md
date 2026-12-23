@@ -32,7 +32,7 @@ choisi.
 terre, là où l'IGN ne l'a pas encore produit, reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
 panneau de thème ouvert ou réduit, carte libre par appui long, boussole, liste de fonds (cartes anciennes comprises) ;
 relief LiDAR HD lu à la volée (à l'échelle réelle, accentué sur demande), arbres en volume sur la photo aérienne (en 3D rapprochée, le relief
-prend le modèle de surface adouci ; le bouton « Couvert » les retire), arbres dressés un par un, d'office et en discret sur le Plan HD en 3D rapprochée, sauf à La Réunion où ils se demandent (bouton « Arbres » pour les retirer, ou les ajouter sur les autres fonds), bâtiments en volume, thèmes regroupés en
+prend le modèle de surface adouci ; le bouton « Couvert » les retire), arbres dressés un par un, d'office sur le Plan HD en 3D rapprochée, sauf à La Réunion où ils se demandent (bouton « Arbres » pour les retirer, ou les ajouter sur les autres fonds), bâtiments en volume, thèmes regroupés en
 familles (une puce par famille, une rangée de sous-thèmes), signets, recherche, calculs (pentes, soleil, ombres portées).
 
 Sur ordinateur (fenêtre de plus de 900 × 560 points), le socle passe en disposition « bureau » : thèmes et réponse en
@@ -129,9 +129,22 @@ milieux des poissons) se font sous ce niveau. Au bord du secteur, le fond relev�
 Dans « Conditions », la mer devient claire et unie sous les quatre teintes d'abri, et des crêtes avancent dans le sens
 des vagues (plus serrées quand la période est courte, effacées à l'abri).
 
-`socle/arbres.js` : autour du centre de la vue, il repère chaque cime dans la hauteur du couvert (surface moins sol du
-LiDAR HD) et dresse un arbre à sa hauteur ; le relevé suit la carte. Sur toutes les cartes et tous les fonds par le bouton
-« Arbres » ; sur la carte de La Réunion aussi par le thème « Cimes » (famille Drone : hauteurs en couleurs, légende).
+`socle/arbres.js` : les arbres un par un, sur toutes les cartes. Par carrés de 400 m autour du centre de la vue, la carte
+lit la hauteur de végétation du LiDAR HD de l'IGN, repère chaque cime, mesure son houppier et dresse un arbre à cette
+hauteur et à cette largeur. Reprend les corrections du jumeau de Mandelieu : pied au milieu du houppier, houppiers oubliés
+dans les bouquets serrés, et rien qui ne soit vert sur la photo infrarouge (mâts, grues, tentes, façades). Le type d'arbre
+vient, dans l'ordre : de l'essence de la forêt (BD Forêt), du genre du bois (BD TOPO), de la forme mesurée, du conifère ou
+feuillu lu sur l'infrarouge (78 % de justes sur 10 200 arbres de peuplements purs, chaque secteur jugé avec une règle
+apprise sur les autres), et pour finir des arbres courants du pays à cette altitude. **Hors forêt, l'espèce est une
+supposition** : la bulle du thème « Cimes » le dit. Sur le Plan HD les arbres sont là d'office en 3D rapprochée (sauf La
+Réunion, où ils se demandent) ; ailleurs, bouton « Arbres ». Feuillage de saison au choix dans la liste des fonds : été
+(d'origine), du jour, printemps, automne, hiver ; les persistants ne changent pas.
+
+`socle/arbres3d.js` : le dessin de ces arbres, sans bibliothèque. Un modèle par type (dix-huit), envoyé une fois, et une
+ligne de huit nombres par arbre ; trois niveaux de détail d'après la taille à l'écran, le dernier étant une image que
+l'appareil fabrique lui-même. Les modèles (`socle/arbres3d.bin`, `socle/arbres3d.webp`, environ 610 Ko en tout) sont faits maison :
+`python3 relais/arbres3d.py`, à relancer pour ajouter un type ou en changer l'allure. La bibliothèque d'arbres d'Esri n'est
+utilisable que dans ArcGIS. Sans WebGL 2, la carte garde les anciennes silhouettes en blocs.
 
 `socle/survol.js` : survol d'un tracé, la caméra suit le chemin et fait halte au départ, aux points hauts (nommés d'après
 les lieux-dits de l'IGN) et à l'arrivée. Bouton « Survol » des outils de la carte, dès qu'une rando est choisie ou

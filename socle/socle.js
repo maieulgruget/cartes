@@ -956,10 +956,15 @@
       const GROUPES = [['reperer', 'Fond de carte'], ['activite', 'Pour l\'activité'], ['terrain', 'Lire le terrain'], ['ancien', 'Cartes anciennes']];
       listeFonds.innerHTML = GROUPES.map(([g, t]) => { const l = fonds.filter(f => g === 'ancien' ? FONDS[f].ancien : FONDS[f].groupe === g); return l.length ? `<p>${t}</p><div class="vfs">${l.map(carre).join('')}</div>` : ''; }).join('')
         + `<p class="note">${propre(FONDS[fond].nom)} : ${propre(FONDS[fond].note)}.</p>`
+        + (semantique() && map.getCenter().lat > 0 ? `<p>Feuillage des arbres</p><div class="saisons" role="group" aria-label="Feuillage des arbres">${SAISONS_ARBRES.map(([k, n, coul]) => `<button data-s="${k}" aria-pressed="${app._arbres.saison === k}"><i style="background:${coul}"></i>${n}</button>`).join('')}</div>` : '')
         + (directs.length ? '<p>En ce moment</p>' + directs.map(d => `<button class="inter" role="switch" data-d="${d.cle}" aria-checked="${d.actif}"><span>${d.nom}<small>${d.note}</small></span></button>`).join('') : '');
       listeFonds.hidden = false;
     }
+    // Saison du feuillage, quand les arbres sont dressés (socle/arbres.js) : l'été par défaut.
+    const SAISONS_ARBRES = [['ete', 'Été', '#6c8f4c'], ['jour', 'Du jour', 'conic-gradient(#a3c25c 0 25%, #6c8f4c 0 50%, #c8772f 0 75%, #a39a90 0)'], ['printemps', 'Printemps', '#a3c25c'], ['automne', 'Automne', '#c8772f'], ['hiver', 'Hiver', '#a39a90']];
     listeFonds.onclick = e => {
+      const bs = e.target.closest('button[data-s]');
+      if (bs) { e.stopPropagation(); app._arbres.saisonner(bs.dataset.s); listeFonds.querySelectorAll('button[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b === bs))); return; }
       const bd = e.target.closest('button[data-d]');
       if (bd) {   // la liste reste ouverte : on voit le réglage changer, et la carte derrière
         e.stopPropagation(); const d = directs.find(x => x.cle === bd.dataset.d); if (!d) return;
@@ -1002,17 +1007,17 @@
       bSurvol.setAttribute('aria-pressed', 'true');
       volEnCours = window.Socle.survol.lancer(app, t.pts, { suivre: t.suivre, fin(alafin) { volEnCours = null; bSurvol.setAttribute('aria-pressed', 'false'); survol.maj(); if (t.fin) t.fin(alafin); } });
     };
-    /* Sur le Plan HD, les arbres sont là d'office, en discret (un peu transparents) : dès que la vue est en 3D et assez
+    /* Sur le Plan HD (et sur le fond d'ouverture de la carte, s'il est autre), les arbres sont là d'office : dès que la vue est en 3D et assez
        proche (zoom 14,7, un peu avant les bâtiments en volume), ils se dressent sans qu'on le demande, et s'effacent
        quand on quitte ce fond ou la 3D. Le bouton « Arbres » les retire (et s'en souvient jusqu'au prochain toucher).
-       Sur les autres fonds, et sur une carte qui le demande (cfg.arbres = 'option'), ils restent un choix : éteints au
-       départ, pleins une fois allumés à la main. */
+       Sur les autres fonds, et sur une carte qui le demande (cfg.arbres = 'option'), ils restent un choix, éteints au
+       départ. */
     let prefArbres = true, autoArbres = false, tourArbres = 0;
-    const fondArbres = () => fond === 'plan' && cfg.arbres !== 'option';
+    const fondArbres = () => (fond === 'plan' || fond === cfg.fond) && cfg.arbres !== 'option';   // le Plan HD, et le fond d'ouverture d'une carte qui en a choisi un autre (le gris à Saint-Brieuc)
     const coucheA = async () => { await chargerArbres(); if (!coucheArbres) coucheArbres = window.Socle.arbres.couche(app); if (!coucheArbres.surChange.includes(majArbres)) coucheArbres.surChange.push(majArbres); return coucheArbres; };
     async function majAuto() {
       const moi = ++tourArbres, veut = prefArbres && fondArbres() && relief3d;
-      if (veut && !semantique() && map.getZoom() >= 14.7) { try { const c = await coucheA(); if (moi !== tourArbres || c.actif) return; autoArbres = true; c.voiler(0.7); await c.activer(true, true); } catch (e) { /* sans arbres */ } }
+      if (veut && !semantique() && map.getZoom() >= 14.7) { try { const c = await coucheA(); if (moi !== tourArbres || c.actif) return; autoArbres = true; c.voiler(1); await c.activer(true, true); } catch (e) { /* sans arbres */ } }
       else if (!veut && semantique() && autoArbres) { autoArbres = false; await coucheArbres.activer(false); }
       majArbres();
     }
@@ -1021,7 +1026,7 @@
       let c; try { c = await coucheA(); } catch (e) { app.occupe(true, 'Les arbres ne se chargent pas pour l\'instant'); setTimeout(() => app.occupe(false), 2500); return; }
       const allumer = !c.actif;
       if (fondArbres()) prefArbres = allumer;
-      autoArbres = allumer && fondArbres(); c.voiler(autoArbres ? 0.7 : 1);
+      autoArbres = allumer && fondArbres(); c.voiler(1);
       await c.activer(allumer);
       if (allumer && c.message) { app.occupe(true, c.message); setTimeout(() => app.occupe(false), 3200); }
       majArbres();
