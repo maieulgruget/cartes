@@ -55,16 +55,8 @@
   }
 
   // ---------- L'eau : une règle de couleur sur le relief ----------
-  // Teinte de l'eau selon son épaisseur (m) : transparente sur le bord, turquoise, puis bleu de plus en plus dense.
-  const EAU = [[0, 124, 220, 216, 0], [1.2, 108, 214, 214, 0.14], [4, 74, 192, 208, 0.32], [10, 46, 150, 194, 0.5], [20, 32, 112, 170, 0.66], [35, 23, 80, 138, 0.78], [60, 15, 54, 104, 0.87], [120, 11, 35, 73, 0.92], [400, 8, 22, 50, 0.95]];
-  const rgba = (c, a) => `rgba(${c[1]},${c[2]},${c[3]},${a == null ? c[4] : a})`;
-  // Règle de couleur de l'eau pour un niveau de la mer N (0 ou négatif) : écume au bord, puis l'eau sous ce niveau.
-  function regleEau(N, clarte) {
-    const k = clarte || 1, st = [];
-    for (let i = EAU.length - 1; i >= 1; i--) st.push(N - EAU[i][0] * k, rgba(EAU[i]));
-    st.push(N - 0.9, rgba(EAU[1], 0.12), N - 0.4, 'rgba(236,248,250,0.62)', N - 0.05, 'rgba(236,248,250,0.62)', N, 'rgba(236,248,250,0)', 9000, 'rgba(236,248,250,0)');
-    return ['interpolate', ['linear'], ['elevation'], -12000, rgba(EAU[EAU.length - 1]), ...st];
-  }
+  // Teintes et règle de l'eau : celles de socle/mer.js, communes à toutes les cartes.
+  const { EAU, rgba } = S.mer;
   // Une mer unie, sans le fond : pour les thèmes qui posent leurs propres couleurs sur l'eau.
   const regleUnie = M => ['interpolate', ['linear'], ['elevation'], -12000, 'rgb(208,224,232)', M - 0.4, 'rgb(208,224,232)', M - 0.05, 'rgb(236,244,247)', M, 'rgba(236,244,247,0)', 9000, 'rgba(236,244,247,0)'];
   // Une règle écrite pour une mer à zéro, décalée au niveau M : seuls les repères d'altitude bougent.
@@ -256,7 +248,7 @@
     const candidats = h => ESPECES.filter(e => (!filtre || filtre === e.id) && e.mil.includes(h[3] === 4 ? 'h' : (h[3] || 2)) && h[2] + MER >= Math.max(1.2, e.p[0]) && h[2] + MER <= e.p[1] && (e.forme !== 'gros' || h[3] === 1 || h[4] > 12));
     // Étage de chaque point : le plus grand n pour lequel il est le point retenu de son carré de 70 m × 2ⁿ.
     function trier() {
-      if (etagesDe === filtre && etages) return; etagesDe = filtre;
+      if (etagesDe === filtre && etages && etages.length === D.habitats.length) return; etagesDe = filtre;
       const H = D.habitats, n = H.length; etages = new Int8Array(n).fill(-1);
       let vivants = []; for (let i = 0; i < n; i++) if (candidats(H[i]).length) { vivants.push(i); etages[i] = 0; }
       for (let L = 1; L <= 6 && vivants.length; L++) {
@@ -270,7 +262,7 @@
     const large = new Map();
     function versTerre(i) {
       if (!large.has(i)) large.set(i, (async () => {
-        const h = D.habitats[i], kx = 1 / (111200 * Math.cos(h[1] * RAD)), ky = 1 / 111200;
+        const h = D.habitats[i], kx = 1 / (111200 * Math.cos(h[1] * RAD)), ky = 1 / 111200; if (h[5]) return h[5];   // au-delà du secteur : la distance à la terre est écrite avec le point
         for (const r of [15, 30, 50, 75, 105, 150]) for (let a = 0; a < 8; a++) {
           const z = await altitude(h[0] + r * Math.cos(a * Math.PI / 4) * kx, h[1] + r * Math.sin(a * Math.PI / 4) * ky);
           if (!(z < -0.8)) return r;
@@ -581,19 +573,12 @@
     MER = NV.moyen;
     const de = k => fonds.features.filter(f => f.properties.k === k);
     D.natures = de('nature'); D.lidar = de('lidar').map(f => f.geometry);
-    // Adresse complète du dossier : l'atelier ne lit pas les chemins comme la page.
-    tuiles = await S.module('plongee', 'plongee-tuiles.js', { racine: new URL(racine, location.href).href, index, indexFond, zt: D.zt, zMonde: D.zMonde });
-    // Le relief du socle devient celui du secteur : terre et fonds marins. Le modèle de surface (arbres) n'a pas de sens ici.
+    // Le modèle de surface (arbres) n'a pas de sens ici : le relief devient celui du secteur, terre et fonds marins (socle/mer.js).
     app.forcerSolNu(true);
-    // Relief déjà affiché (carte ouverte en 3D) : le retirer le temps du changement, sinon MapLibre recoud les tuiles
-    // anciennes et nouvelles (« dem dimension mismatch »).
-    const terrain = map.getTerrain(); if (terrain) map.setTerrain(null);
-    map.getSource('relief').setTiles(['plongee://{z}/{x}/{y}']);
-    if (terrain) map.once('idle', () => { if (!map.getTerrain()) map.setTerrain(terrain); });
-    const e = index.emprise;
-    // Avec l'index des tuiles du fond, les zooms plus fins sont calculés dans la page (« le fond vu de près ») ; sans lui, la carte étire la dernière tuile, comme avant.
-    map.addSource('pl-fond', { type: 'raster', tiles: [indexFond ? 'plfond://{z}/{x}/{y}' : racine + 'fond/{z}/{x}/{y}.webp'], tileSize: 512, minzoom: 10, maxzoom: indexFond ? Math.min(17, D.zt + 3) : D.zt, bounds: e, attribution: TX.credit });
-    map.addLayer({ id: 'pl-fond', type: 'raster', source: 'pl-fond', paint: { 'raster-fade-duration': 0, 'raster-resampling': 'linear' } }, 'analyses');
+    const nos = new Set();   // les thèmes de ce module, qui gardent leur eau quel que soit le fond
+    const eau = await S.mer.installer(app, { donnees: racine, index, indexFond, large: opts.large ? undefined : false, zoomMonde: D.zMonde, credit: TX.credit, niveau: MER, themes: q => nos.has(q), dessus: coucheSecteur });
+    tuiles = eau.tuiles;
+    function coucheSecteur() {
     map.addSource('pl-vect', { type: 'geojson', data: fonds });
     if (herbiers) {
       map.addSource('pl-herbiers', { type: 'geojson', data: herbiers });
@@ -606,13 +591,8 @@
       map.addLayer({ id: 'pl-herbiers-aplat', type: 'fill', source: 'pl-herbiers', layout: { visibility: 'none' }, paint: { 'fill-color': ['match', ['get', 'k'], 'herbier', '#2f9a4a', '#b98a5e'], 'fill-opacity': 0.78, 'fill-outline-color': 'rgba(20,50,25,0.5)' } }, 'analyses');
     }
     map.addLayer({ id: 'pl-nature', type: 'fill', source: 'pl-vect', filter: ['==', ['get', 'k'], 'nature'], layout: { visibility: 'none' }, paint: { 'fill-color': ['match', ['get', 'm'], 'roche', '#6b4a3a', 'sable', '#f2d27a', 'vase', '#8fa3b5', '#cccccc'], 'fill-opacity': 0.78, 'fill-antialias': false } }, 'analyses');
-    // L'eau lit le relief dans sa propre source (les mêmes tuiles, déjà en mémoire du navigateur) : la carte dessine mieux
-    // une teinte et un relief 3D qui ne partagent pas la même source.
-    // Au-delà du zoom des tuiles, le relief est recalculé (adouci) jusqu'au zoom 17 plutôt qu'étiré par la carte graphique :
-    // très grossie, une maille du relevé laissait voir ses carrés, et sur certains téléphones des anneaux parasites.
-    map.addSource('pl-relief', { type: 'raster-dem', tiles: ['plongee://{z}/{x}/{y}'], tileSize: 512, maxzoom: Math.max(D.zt, 17), encoding: 'terrarium' });
+    }
     map.setMaxZoom(Math.min(map.getMaxZoom(), 19));   // une maille du relevé fait 3 à 6 m : plus près, il n'y a plus rien à voir
-    map.addLayer({ id: 'pl-eau', type: 'color-relief', source: 'pl-relief', paint: { 'color-relief-color': regleEau(MER), 'color-relief-opacity': 1 } }, 'analyses');
     if (herbiers) map.moveLayer('pl-herbiers-aplat', 'pl-eau');   // l'herbier se lit par-dessus le sédiment
     /* Généralisation des isobathes : de loin, les courbes maîtresses seulement (10, 20, 50, 100 m…) ; les intermédiaires
        arrivent à l'échelle d'une baie (5, 30, 40, 60 m), les plus fines (3, 15, 25 m) à celle d'un site. */
@@ -692,7 +672,7 @@
       const [lo, la] = opts.centreMeteo, F = encodeURIComponent(opts.fuseau);
       const [mer, air] = await Promise.all([
         app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&hourly=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction&timezone=${F}&forecast_days=4`),
-        app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,cloud_cover&daily=sunrise,sunset&wind_speed_unit=kn&timezone=${F}&forecast_days=4`)]);
+        app.meteo(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,cloud_cover&daily=sunrise,sunset&timezone=${F}&forecast_days=4`)]);
       if (!mer && !air) return null;
       meteo = { mer, air }; meteoT = Date.now(); return meteo;
     }
@@ -738,7 +718,7 @@
           if (r.vague != null) {
             const ab = abri(dir), mm = lireMasque(), i = Math.floor((lon - mm.b[0]) / (mm.b[2] - mm.b[0]) * mm.w), yM = l => Math.log(Math.tan((90 + l) * RAD / 2)), j = Math.floor((yM(mm.b[3]) - yM(lat)) / (yM(mm.b[3]) - yM(mm.b[1])) * mm.h);
             const f = i >= 0 && j >= 0 && i < mm.w && j < mm.h ? ab.fetch[j * mm.w + i] : NaN;
-            cond = `Maintenant : vagues ${fr(r.vague, 1)} m venant ${duCap(dir)}${r.vent != null ? `, vent ${Math.round(r.vent)} nœuds ${duCap(r.dirVent)}` : ''}${r.eau != null ? `, eau à ${Math.round(r.eau)} °C` : ''}${f === f ? ` : site <span class="fort">${exposition(f, r.vague)}</span>` : ''}.`;
+            cond = `Maintenant : vagues ${fr(r.vague, 1)} m venant ${duCap(dir)}${r.vent != null ? `, vent ${Math.round(r.vent)} km/h ${duCap(r.dirVent)}` : ''}${r.eau != null ? `, eau à ${Math.round(r.eau)} °C` : ''}${f === f ? ` : site <span class="fort">${exposition(f, r.vague)}</span>` : ''}.`;
           }
         }
         c.querySelector('.pl-detail').innerHTML = `<h3 class="pl-h">${propre(s.nom)}</h3>${lignes.map(l => `<p>${l}</p>`).join('')}${cond ? `<p>${cond}</p>` : ''}
@@ -760,7 +740,7 @@
     };
     aide.sortie = 'Pour l\'heure choisie, la carte classe les sites : d\'abord ceux que le niveau choisi permet, puis les plus abrités, puis les plus proches. L\'abri est le même calcul que dans « Conditions » : la longueur d\'eau libre dans la direction d\'où viennent les vagues, pour la mer prévue au point marqué. La distance est le plus court chemin sur l\'eau depuis le départ, en contournant la côte sur un masque terre-mer à mailles de 60 m ; le temps vaut pour la vitesse choisie, mer plate. Les profondeurs sont celles du relevé au point du site (ou celles que le club a notées). Ce classement aide à préparer : le directeur de plongée décide, sur place, avec la météo marine officielle.';
     aide.secours = 'En mer, l\'alerte passe par le CROSS (centre régional opérationnel de surveillance et de sauvetage) : canal 16 de la VHF, ou le 196 depuis un téléphone. C\'est lui qui coordonne les secours et l\'évacuation, avec l\'avis d\'un médecin, vers un caisson hyperbare s\'il le faut. La position est donnée en degrés et minutes décimales, comme sur un GPS de bord ; celle du téléphone est précise à quelques mètres en mer, à condition d\'avoir autorisé la localisation. Cette page ne remplace ni la formation aux premiers secours en plongée, ni le plan de secours du club, ni la fiche d\'évacuation à bord.';
-    const poserEau = (N, k) => map.setPaintProperty('pl-eau', 'color-relief-color', regleEau(N, k));
+    const poserEau = N => eau.direct(N);   // sans effet tant qu'un thème de marée de la carte tient la mer
     Object.assign(aide, opts.aide || {});
     const ouvrir3d = () => { if (!app.relief3d) app.mettre3d(true); };
     /* Marée (cartes de la Manche et de l'Atlantique) : le niveau de la mer est celui de l'instant. Il est relu à
@@ -898,12 +878,24 @@
       /* Milieu d'une espèce : une tache dorée aux bords fondus sur les points où la carte peut la placer (nature du fond,
          profondeur avec la mer du moment, pente), visible de loin comme de près. La carte des fonds est généralisée (des
          limites décalées de plus de cent mètres) : un contour net prétendrait une précision qu'elle n'a pas. */
+      /* Au-delà du secteur, les milieux de toute la côte bretonne : un point par kilomètre, lu à l'ouverture du thème
+         (plongee-baie/large/habitats.json, relais/mer_bretagne.py). Les poissons s'y placent comme dans la baie ; le voile doré
+         y est plus lâche, à la mesure de la donnée. */
+      let loin = null;
+      async function lireLoin() {
+        if (loin || !opts.large) return; loin = { n: D.habitats.length }; const j = await siPresent('large/habitats.json', null); if (!j) return;
+        const oct = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)), P = oct(j.p), N = oct(j.m), l = [];
+        for (let k = 0; k < P.length; k++) if (P[k] < 255) { const i = k % j.w, x = (k - i) / j.w; l.push([+(j.o + (i + 0.5) * j.pasLon).toFixed(5), +(j.n - (x + 0.5) * j.pasLat).toFixed(5), P[k], N[k] & 3, N[k] & 8 ? 14 : 0, N[k] & 4 ? 450 : 1400]); }
+        D.habitats = D.habitats.concat(l); Object.assign(loin, j, { P, N });
+      }
+      // Profondeur (zéro des cartes) et nature en un point du large ; null à terre ou hors de la donnée.
+      const loinEn = (lon, lat) => { if (!loin || !loin.P) return null; const i = Math.floor((lon - loin.o) / loin.pasLon), k = Math.floor((loin.n - lat) / loin.pasLat) * loin.w + i; return i >= 0 && i < loin.w && loin.P[k] < 255 && loin.P[k] !== undefined ? { p: loin.P[k], m: loin.N[k] & 3 } : null; };
       const pasHab = (() => { const la = [...new Set(D.habitats.slice(0, 4000).map(h => h[1]))].sort((x, y) => x - y); let d = 1; for (let i = 1; i < la.length; i++) d = Math.min(d, la[i] - la[i - 1] || 1); return d * 111200; })();
       /* Contour du milieu : les points d'habitat sont sur une grille régulière ; on y marque ceux qui conviennent, on adoucit
          d'un flou de 3 × 3, et la courbe du demi-niveau, interpolée entre les mailles, donne un contour sans marches.
          Courbes mises bout à bout en lignes, comme les isohyètes de la pluie. */
       const pasLon = (() => { const lo = [...new Set(D.habitats.slice(0, 4000).map(h => h[0]))].sort((x, y) => x - y); let d = 1; for (let i = 1; i < lo.length; i++) d = Math.min(d, lo[i] - lo[i - 1] || 1); return d; })(), pasLat = pasHab / 111200;
-      function contour(feats) {
+      function contour(feats, pasLon, pasLat) {
         let o = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
         for (const f of feats) { const [x, y] = f.geometry.coordinates; if (x < o) o = x; if (x > e) e = x; if (y < s) s = y; if (y > n) n = y; }
         o -= 2 * pasLon; s -= 2 * pasLat; e += 2 * pasLon; n += 2 * pasLat;
@@ -931,19 +923,20 @@
       }
       function milieu(id) {
         milieuDe = id || null;
-        const ids = ['pl-milieu', 'pl-milieu-halo', 'pl-milieu-bord'];
+        const ids = ['pl-milieu', 'pl-milieu-loin', 'pl-milieu-halo', 'pl-milieu-bord'];
         if (!id) { ids.forEach(k => { if (map.getLayer(k)) map.setLayoutProperty(k, 'visibility', 'none'); }); return; }
-        const e = espece(id), feats = [];
-        for (const h of D.habitats) if (e.mil.includes(h[3] === 4 ? 'h' : (h[3] || 2)) && h[2] + MER >= Math.max(1.2, e.p[0]) && h[2] + MER <= e.p[1] && (e.forme !== 'gros' || h[3] === 1 || h[4] > 12)) feats.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [h[0], h[1]] } });
-        const data = { type: 'FeatureCollection', features: feats }, bord = { type: 'FeatureCollection', features: contour(feats) };
+        const e = espece(id), feats = [], auLoin = [];
+        for (const h of D.habitats) if (e.mil.includes(h[3] === 4 ? 'h' : (h[3] || 2)) && h[2] + MER >= Math.max(1.2, e.p[0]) && h[2] + MER <= e.p[1] && (e.forme !== 'gros' || h[3] === 1 || h[4] > 12)) (h[5] ? auLoin : feats).push({ type: 'Feature', properties: { l: h[5] ? 1 : 0 }, geometry: { type: 'Point', coordinates: [h[0], h[1]] } });
+        const data = { type: 'FeatureCollection', features: feats.concat(auLoin) }, bord = { type: 'FeatureCollection', features: contour(feats, pasLon, pasLat).concat(auLoin.length ? contour(auLoin, loin.pasLon, loin.pasLat) : []) };
         if (map.getSource('pl-milieu')) { map.getSource('pl-milieu').setData(data); map.getSource('pl-milieu-bord').setData(bord); }
         else { map.addSource('pl-milieu', { type: 'geojson', data }); map.addSource('pl-milieu-bord', { type: 'geojson', data: bord }); }
         if (!map.getLayer('pl-milieu')) {
           // Dedans : un voile ambre très léger (le fond se lit dessous). Le bord : un trait ambre, doublé d'un trait sombre qui
           // le détache du bleu de la mer. Rayon du voile : deux fois l'écart entre les points (tuiles de 512 px).
           const lat = D.habitats[0][1], px10 = 2 * pasHab / (78271.5 * Math.cos(lat * RAD) / 1024), avant = map.getLayer('pl-poissons') ? 'pl-poissons' : 'analyses';
-          map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 3, 'heatmap-opacity': 1,
+          map.addLayer({ id: 'pl-milieu', type: 'heatmap', source: 'pl-milieu', filter: ['==', ['get', 'l'], 0], paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 10, px10, 18, px10 * 256], 'heatmap-intensity': 3, 'heatmap-opacity': 1,
             'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,176,0,0)', 0.3, 'rgba(255,180,10,0.14)', 1, 'rgba(255,184,20,0.18)'] } }, avant);
+          map.addLayer({ id: 'pl-milieu-loin', type: 'heatmap', source: 'pl-milieu', filter: ['==', ['get', 'l'], 1], paint: { 'heatmap-radius': ['interpolate', ['exponential', 2], ['zoom'], 7, px10 * 1.05, 15, px10 * 1.05 * 256], 'heatmap-intensity': 2.4, 'heatmap-opacity': 1, 'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(255,176,0,0)', 0.35, 'rgba(255,180,10,0.12)', 1, 'rgba(255,184,20,0.17)'] } }, avant);
           map.addLayer({ id: 'pl-milieu-halo', type: 'line', source: 'pl-milieu-bord', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#10192a', 'line-opacity': 0.35, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3, 14, 5] } }, avant);
           map.addLayer({ id: 'pl-milieu-bord', type: 'line', source: 'pl-milieu-bord', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#ffbe2e', 'line-opacity': 0.95, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.3, 14, 2.4] } }, avant);
         }
@@ -959,6 +952,7 @@
           <div class="pl-detail"></div>`);
         const etat = () => { c.querySelector('.etat').innerHTML = map.getZoom() < D.zPoissons ? 'Rapproche-toi d\'un fond (zoom plus fort) : les poissons apparaissent près du fond, là où vit leur espèce. Touche un poisson, ou un endroit, pour savoir qui on y croise.' : !sim.nb ? (filtre ? `Pas de milieu pour ${espece(filtre).nom.toLowerCase()} dans cette vue. Essaie plus près du bord, ou une autre espèce.` : 'Pas de poissons à montrer ici : la carte les place sur le plateau relevé au lidar, jusqu\'à 70 m de fond. Reviens vers les îles ou la côte.') : (filtre ? `${espece(filtre).nom} : là où son milieu existe dans la vue.` : 'Touche un poisson pour sa fiche, ou un endroit pour savoir qui on y croise.'); };
         c.querySelector('.pl-esp').onclick = ev => { const b = ev.target.closest('button[data-e]'); if (!b) return; filtre = b.dataset.e || null; c.querySelectorAll('.pl-esp button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); sim.filtrer(filtre); etat(); milieu(filtre); c.querySelector('.pl-detail').innerHTML = filtre ? fiche(espece(filtre)) + noteMilieu : ''; };
+        await lireLoin(); if (app.active !== q) return;
         sim.allumer(true, filtre); etat(); app.suivre(q, etat); milieu(filtre);
         if (map.getZoom() < D.zPoissons) map.easeTo({ zoom: D.zPoissons + 0.9, pitch: Math.max(map.getPitch(), 50), duration: 1200 });
       };
@@ -966,13 +960,18 @@
         const p = map.project(ll), f = map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: ['pl-poissons'] })[0];
         const c = q._c; if (!c) return;
         if (f) { const e = espece(f.properties.e); milieu(e.id); c.querySelector('.pl-detail').innerHTML = fiche(e) + noteMilieu; app.bulle(ll, `<span class="fort">${e.nom}</span><small>${e.latin}</small><small>son milieu possible en doré</small>`); return; }
-        const z = await altitude(ll.lng, ll.lat); if (z !== z || z >= 0) { app.bulle(ll, z >= 0 ? horsEau(z) : 'Hors du secteur'); return; }
+        let z = await altitude(ll.lng, ll.lat); const au = z !== z ? loinEn(ll.lng, ll.lat) : null;
+        if (au) {   // hors de la baie : la profondeur et la nature du fond de la maille d'un kilomètre
+          const p2 = au.p + MER, t = { 1: 'roche', 2: 'sable', 3: 'vase' }[au.m], l2 = liste(p2, au.m || 2); app.bulle(ll, `<span class="fort">environ ${m(p2)}</span>, ${t || 'fond mal connu'}<small>${l2.length ? l2.length + (l2.length > 1 ? ' espèces qu\'on peut y croiser' : ' espèce qu\'on peut y croiser') : 'trop profond pour les espèces de cette carte'}</small>`);
+          c.querySelector('.pl-detail').innerHTML = `<p class="petit2" style="margin-top:8px">Ici, sur ${t || 'ce fond'}, vers ${m(p2)} (maille d'un kilomètre) : ${l2.length ? '' : 'plus profond que là où vivent d\'ordinaire les espèces de cette carte.'}</p>` + l2.map(fiche).join(''); return;
+        }
+        if (z !== z || z >= 0) { app.bulle(ll, z >= 0 ? horsEau(z) : 'Hors du secteur'); return; }
         const n = natureEn(ll.lng, ll.lat), mil = n ? { roche: 1, sable: 2, vase: 3, herbier: 'h', matte: 2 }[n.m] : 2, l = liste(-z, mil);
         app.bulle(ll, `<span class="fort">${m(-z)}</span>, ${n ? n.t.toLowerCase() : 'fond mal connu'}<small>${l.length} espèces qu'on peut y croiser</small>`);
         c.querySelector('.pl-detail').innerHTML = `<p class="petit2" style="margin-top:8px">Ici, sur ${n ? n.t.toLowerCase() : 'ce fond'} à ${m(-z)} :</p>` + l.map(fiche).join('');
       };
       q.plein = () => ({ bloc: '.pl-detail', rangees: ['.pl-esp'] });
-      q.fermer = () => { sim.allumer(false); milieuDe = null; ['pl-milieu', 'pl-milieu-halo', 'pl-milieu-bord'].forEach(k => { if (map.getLayer(k)) map.setLayoutProperty(k, 'visibility', 'none'); }); };
+      q.fermer = () => { sim.allumer(false); milieuDe = null; ['pl-milieu', 'pl-milieu-loin', 'pl-milieu-halo', 'pl-milieu-bord'].forEach(k => { if (map.getLayer(k)) map.setLayoutProperty(k, 'visibility', 'none'); }); };
       return q;
     })();
 
@@ -1143,7 +1142,7 @@
       const poserAbri = () => { const ab = q._ab, r = derniere; if (!ab || !r || r.vague == null) return; app.poser('pl-abri', { x0: S.versMerc(ab.b[0], ab.b[1])[0], y0: S.versMerc(ab.b[0], ab.b[1])[1], x1: S.versMerc(ab.b[2], ab.b[3])[0], y1: S.versMerc(ab.b[2], ab.b[3])[1] }, peindreAbri(ab, r.vague, masquesAbri), 0.8); };
       function pointVent(r) {
         if (!map.hasImage('pl-fleche-vent')) { const k = 2, cv = document.createElement('canvas'); cv.width = cv.height = 44 * k; const x = cv.getContext('2d'); x.scale(k, k); x.beginPath(); x.moveTo(22, 3); x.lineTo(33, 20); x.lineTo(26, 20); x.lineTo(26, 41); x.lineTo(18, 41); x.lineTo(18, 20); x.lineTo(11, 20); x.closePath(); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 2.4; x.strokeStyle = '#1a2e4a'; x.lineJoin = 'round'; x.stroke(); map.addImage('pl-fleche-vent', x.getImageData(0, 0, 44 * k, 44 * k), { pixelRatio: k }); }
-        const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { rot: r.dirVent != null ? (r.dirVent + 180) % 360 : 0, vent: r.vent != null && r.dirVent != null ? 1 : 0, t: r.vent != null ? `vent ${Math.round(r.vent)} nd` : 'point des prévisions' }, geometry: { type: 'Point', coordinates: opts.centreMeteo } }] };
+        const fc = { type: 'FeatureCollection', features: [{ type: 'Feature', properties: { rot: r.dirVent != null ? (r.dirVent + 180) % 360 : 0, vent: r.vent != null && r.dirVent != null ? 1 : 0, t: r.vent != null ? `vent ${Math.round(r.vent)} km/h` : 'point des prévisions' }, geometry: { type: 'Point', coordinates: opts.centreMeteo } }] };
         if (map.getSource('pl-vent')) { map.getSource('pl-vent').setData(fc); return; }
         map.addSource('pl-vent', { type: 'geojson', data: fc });
         map.addLayer({ id: 'pl-vent-rond', type: 'circle', source: 'pl-vent', paint: { 'circle-radius': 5, 'circle-color': '#1a2e4a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
@@ -1220,12 +1219,12 @@
         if (!M) { c.querySelector('.etat').textContent = 'Lecture des prévisions…'; M = await conditions(); if (moi !== tour) return; }
         if (!M) { c.querySelector('.etat').textContent = 'Les prévisions ne répondent pas pour l\'instant.'; majMaree(c, d.getTime()); return; }
         const r = lireHeure(M, isoHeure(d)); derniere = r; if (r.vague == null && r.vent == null) { c.querySelector('.etat').textContent = 'Pas de prévision pour cette heure.'; return; }
-        const dir = dirMer(r), calme = r.vague != null && r.vague < 0.5 && (r.vent == null || r.vent < 12), agite = (r.vague != null && r.vague >= 1.2) || (r.vent != null && r.vent >= 20);
-        c.querySelector('.etat').innerHTML = `${calme ? 'Mer calme' : agite ? 'Mer agitée' : 'Mer peu agitée'} : vagues <span class="fort">${r.vague != null ? fr(r.vague, 1) + ' m' : '?'}</span>${dir != null ? ' ' + duCap(dir) : ''}${r.vent != null ? `, vent <span class="fort">${Math.round(r.vent)} nœuds</span> ${duCap(r.dirVent)}` : ''}. En vert, les eaux abritées ; les crêtes avancent comme les vagues.`;
+        const dir = dirMer(r), calme = r.vague != null && r.vague < 0.5 && (r.vent == null || r.vent < 22), agite = (r.vague != null && r.vague >= 1.2) || (r.vent != null && r.vent >= 37);
+        c.querySelector('.etat').innerHTML = `${calme ? 'Mer calme' : agite ? 'Mer agitée' : 'Mer peu agitée'} : vagues <span class="fort">${r.vague != null ? fr(r.vague, 1) + ' m' : '?'}</span>${dir != null ? ' ' + duCap(dir) : ''}${r.vent != null ? `, vent <span class="fort">${Math.round(r.vent)} km/h</span> ${duCap(r.dirVent)}` : ''}. En vert, les eaux abritées ; les crêtes avancent comme les vagues.`;
         c.querySelector('.pl-cond').innerHTML = `<div class="jours">${[
           ['Vagues', r.vague != null ? fr(r.vague, 1) + ' m' : '—', r.periode ? Math.round(r.periode) + ' s' : ''],
           ['Houle', r.houle != null ? fr(r.houle, 1) + ' m' : '—', r.dirHoule != null ? cardinal(r.dirHoule) : ''],
-          ['Vent', r.vent != null ? Math.round(r.vent) + ' nd' : '—', r.rafales != null ? 'rafales ' + Math.round(r.rafales) : ''],
+          ['Vent', r.vent != null ? Math.round(r.vent) + ' km/h' : '—', r.rafales != null ? 'rafales ' + Math.round(r.rafales) : ''],
           ['Eau', r.eau != null ? Math.round(r.eau) + ' °C' : '—', r.courant != null ? 'courant ' + fr(r.courant / 1.852, 1) + ' nd' : '']].map(x => `<div><b>${x[0]}</b>${x[1]}<small style="display:block;color:var(--muted)">${x[2] || '&nbsp;'}</small></div>`).join('')}</div>
           <p class="petit2" style="margin:4px 0 0">Prévisions au point marqué sur la carte, ${propre(OU)} ; la flèche y donne le sens du vent.</p>`;
         pointVent(r);
@@ -1248,7 +1247,7 @@
         const ab = q._ab, r = derniere; if (!ab || !r) return;
         const k = caseMasque(ll.lng, ll.lat), f = k >= 0 ? ab.fetch[k] : NaN;
         if (f !== f) { app.bulle(ll, 'À terre ou hors du secteur'); return; }
-        app.bulle(ll, `<span class="fort">${exposition(f, r.vague)}</span><small>${f >= 12000 ? 'mer libre sur plus de 12 km' : 'eau libre sur ' + (f < 1000 ? Math.round(f / 10) * 10 + ' m' : fr(f / 1000, 1) + ' km')} ${versCap(dirMer(r))}</small>${r.vent != null ? `<small>vent ${Math.round(r.vent)} nœuds (${Math.round(r.vent * 1.852)} km/h) ${duCap(r.dirVent)}${r.rafales != null ? ', rafales ' + Math.round(r.rafales) : ''}</small>` : ''}${r.vague != null ? `<small>vagues du large ${fr(r.vague, 1)} m</small>` : ''}`);
+        app.bulle(ll, `<span class="fort">${exposition(f, r.vague)}</span><small>${f >= 12000 ? 'mer libre sur plus de 12 km' : 'eau libre sur ' + (f < 1000 ? Math.round(f / 10) * 10 + ' m' : fr(f / 1000, 1) + ' km')} ${versCap(dirMer(r))}</small>${r.vent != null ? `<small>vent ${Math.round(r.vent)} km/h ${duCap(r.dirVent)}${r.rafales != null ? ', rafales ' + Math.round(r.rafales) : ''}</small>` : ''}${r.vague != null ? `<small>vagues du large ${fr(r.vague, 1)} m</small>` : ''}`);
       };
       q.plein = () => ({ bloc: T ? ['.pl-cond', '.pl-maree'] : '.pl-cond' });
       q.fermer = (app) => { tour++; toile(false); app.retirer('pl-abri', 'pl-vent-rond', 'pl-vent'); poserEau(MER); if (T) majMer(); };
@@ -1328,8 +1327,8 @@
         mer = r.vague != null ? r.vague : null; ab = dir != null ? abri(dir) : null;
         if (!M || (r.vague == null && r.vent == null)) c.querySelector('.etat').innerHTML = (M ? 'Pas de prévision pour cette heure' : 'Les prévisions ne répondent pas') + ' : sites classés par distance. <span class="pl-bilan"></span>';
         else {
-          const calme = r.vague != null && r.vague < 0.5 && (r.vent == null || r.vent < 12), agite = (r.vague != null && r.vague >= 1.2) || (r.vent != null && r.vent >= 20);
-          c.querySelector('.etat').innerHTML = `Vagues <span class="fort">${r.vague != null ? fr(r.vague, 1) + ' m' : '?'}</span>${dir != null ? ' ' + duCap(dir) : ''}${r.vent != null ? `, vent <span class="fort">${Math.round(r.vent)} nœuds</span>` : ''} : <span class="pl-bilan"></span> ${calme ? 'Mer calme' : agite ? 'Mer agitée' : 'Mer peu agitée'}${r.vent != null ? `, vent ${duCap(r.dirVent)}${r.rafales != null ? `, rafales ${Math.round(r.rafales)} nœuds` : ''}` : ''}${r.eau != null ? `, eau à ${Math.round(r.eau)} °C` : ''}.`;
+          const calme = r.vague != null && r.vague < 0.5 && (r.vent == null || r.vent < 22), agite = (r.vague != null && r.vague >= 1.2) || (r.vent != null && r.vent >= 37);
+          c.querySelector('.etat').innerHTML = `Vagues <span class="fort">${r.vague != null ? fr(r.vague, 1) + ' m' : '?'}</span>${dir != null ? ' ' + duCap(dir) : ''}${r.vent != null ? `, vent <span class="fort">${Math.round(r.vent)} km/h</span>` : ''} : <span class="pl-bilan"></span> ${calme ? 'Mer calme' : agite ? 'Mer agitée' : 'Mer peu agitée'}${r.vent != null ? `, vent ${duCap(r.dirVent)}${r.rafales != null ? `, rafales ${Math.round(r.rafales)} km/h` : ''}` : ''}${r.eau != null ? `, eau à ${Math.round(r.eau)} °C` : ''}.`;
         }
         if (ab && mer != null) { const v = S.versMerc(ab.b[0], ab.b[1]), w = S.versMerc(ab.b[2], ab.b[3]); app.poser('pl-abri', { x0: v[0], y0: v[1], x1: w[0], y1: w[1] }, peindreAbri(ab, mer, null), 0.8); if (map.getLayer('pl-route-bord')) { map.moveLayer('pl-route-bord', 'pl-epaves'); map.moveLayer('pl-route', 'pl-epaves'); } } else app.retirer('pl-abri');
         await classer(c);
@@ -1397,13 +1396,13 @@
       return q;
     })();
 
+    for (const k in themes) nos.add(themes[k]);
     if (T) {
       for (const k in themes) { const q = themes[k], o = q.ouvrir; q.ouvrir = async function (a) { await majMer(); return o.call(q, a); }; }
       majMer().then(direct);   // sans attendre : la carte s'ouvre au niveau moyen, puis prend la marée du moment
       /* La mer en direct : hors des thèmes de plongée (qui ont leur propre niveau, au curseur), le niveau de l'eau suit
          la marée toutes les cinq minutes, et le sous-titre de la carte le dit. En vive-eau, la mer monte ici de plus
          d'un mètre par heure : en cinq minutes, le trait de côte avance de quelques mètres sur une plage plate. */
-      const nos = new Set(Object.values(themes));
       function direct() {
         if (!serie || marePanne) { app.sousTitre(null); return; }
         const t = Date.now(), monte = T.niveau(serie, t + 6e5) > T.niveau(serie, t), ex = T.extremes(serie, t, t + 14 * 36e5)[0];
@@ -1412,7 +1411,7 @@
       setInterval(async () => { if (document.hidden || nos.has(app.active)) return; await majMer(); direct(); }, 3e5);
       document.addEventListener('visibilitychange', async () => { if (!document.hidden && !nos.has(app.active)) { await majMer(); direct(); } });
     }
-    return { themes, altitude, especes: ESPECES };
+    return { themes, altitude, especes: ESPECES, mer: eau };
   }
 
   window.Socle.plongee = { installer, especes: ESPECES, especesManche: ESPECES_MANCHE };

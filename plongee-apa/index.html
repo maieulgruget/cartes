@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/mer.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/direct.js"></script>
 <script src="../socle/bus.js"></script>
@@ -58,13 +59,13 @@
   const P = await Socle.plongee.installer(app, { id: 'plongee-apa', donnees: '../plongee/', fuseau: F, centreMeteo: [7.1600, 43.5550], nomMeteo: 'à l\'est du cap d\'Antibes', club, departSansNom: true });   // le repère « maison » de la carte porte déjà le nom du port
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   // La sortie d'abord : où aller à cette heure, ce que dit la mer, les sites, le parcours, la limite du groupe, les secours.
-  famille('Sortir', P.themes.sortie);
-  famille('Sortir', P.themes.conditions);
-  famille('Sortir', P.themes.sites);
-  famille('Sortir', P.themes.parcours);
-  famille('Sortir', P.themes.niveaux);
-  famille('Sortir', P.themes.secours);
-  famille('Sortir', Socle.bus.theme({ url: '../transports/azur.json', reseaux: "Envibus (Antibes, Sophia Antipolis), Palmbus (Cannes), Sillages, Lignes d'Azur et les cars Zou !" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
+  famille('Plonger', P.themes.sortie);
+  famille('Plonger', P.themes.conditions);
+  famille('Plonger', P.themes.sites);
+  famille('Plonger', P.themes.parcours);
+  famille('Plonger', P.themes.niveaux);
+  famille('Plonger', P.themes.secours);
+  famille('Plonger', Socle.bus.theme({ url: '../transports/azur.json', reseaux: "Envibus (Antibes, Sophia Antipolis), Palmbus (Cannes), Sillages, Lignes d'Azur et les cars Zou !" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
   famille('Mer', P.themes.profondeurs);
   famille('Mer', P.themes.lumiere);
   famille('Vie', P.themes.poissons);

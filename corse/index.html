@@ -205,7 +205,8 @@
     },
     fermer() { suivreVol = null; montrerPres = null; etat.repere = null; dessiner(); }
   };
-  app.question(qRandos);
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  famille('Sortir', qRandos);
   app.survol.proposer('randos', () => {
     const f = randos[etat.choisie]; if (!f) return null;
     return { pts: f.geometry.coordinates, suivre(i) { if (suivreVol && app.active === qRandos) suivreVol(i); else { const q = f.geometry.coordinates[i]; etat.repere = [q[0], q[1]]; dessiner(); } }, fin() { etat.repere = null; dessiner(); } };
@@ -224,15 +225,14 @@
   map.on('click', 'randos-loin', e => prendre(e, true));   // de loin, toucher le point d'une rando y conduit
 
   // ---------- La lumière sur le relief, le ciel, et un itinéraire à préparer ----------
-  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   famille('Lumière', Socle.lumiere.lumiere({ fuseau: F, theme: 'Ombres' }));
   famille('Lumière', Socle.lumiere.rasante({ fuseau: F }));
   famille('Lumière', Socle.lumiere.anneau({ fuseau: F }));
   famille('Lumière', Socle.lumiere.nuages({ fuseau: F, theme: 'Ciel' }));   // le ciel avec la lumière : pour la photo, ils vont ensemble
-  app.question(Socle.trace({ cle: 'corse', bus: '../transports/corse.json', nom: 'Itinéraire en Corse', theme: 'Préparer', libelle: 'Par où passer la prochaine fois ?', sentiers: true, seuilPente: false,
+  famille('Sortir', Socle.trace({ cle: 'corse', bus: '../transports/corse.json', nom: 'Itinéraire en Corse', theme: 'Itinéraire', libelle: 'Par où passer la prochaine fois ?', sentiers: true, seuilPente: false,
     intro: 'Touche la carte pour poser le départ, puis chaque étape : le tracé suit les sentiers. Le fond « Carte 25 » les montre le mieux.', pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
-  app.question(Socle.bus.theme({ url: '../transports/corse.json', reseaux: "Les cars interurbains de Corse, le train (Chemins de fer de la Corse) et la navette de la Restonica" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
-  app.question(Socle.refuges.theme());   // après le tracé : où dormir sur l'itinéraire
+  famille('Sortir', Socle.bus.theme({ url: '../transports/corse.json', reseaux: "Les cars interurbains de Corse, le train (Chemins de fer de la Corse) et la navette de la Restonica" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
+  famille('Sortir', Socle.refuges.theme());   // après le tracé : où dormir sur l'itinéraire
 
   if (randos.length) { app.choisir(qRandos); if (!avaitVue) cadrer(randos[etat.choisie]); }
 })();

@@ -2,6 +2,7 @@
 """Éclairage nocturne d'une zone vu du satellite, pour le thème « Étoiles » (socle/etoiles.js).
 
     python3 relais/lueur.py reunion          (écrit reunion/lueur.json ; une à deux minutes)
+    python3 relais/lueur.py baie             (écrit baie/lueur.json ; quelques minutes)
 
  1. Lumière mesurée : la radiance nocturne de l'instrument VIIRS (satellite NOAA-20), publiée chaque nuit par la NASA
     (service GIBS, tuiles de zoom 8, environ 600 m). On lit un an de nuits, on garde les nuits sans Lune (fond de la scène
@@ -23,6 +24,8 @@ from PIL import Image
 
 ZONES = {
     'reunion': dict(bornes=(55.21, -21.40, 55.85, -20.86), population=889679, annee='Insee, 1er janvier 2023'),
+    # marge : largeur, en degrés, de la bande autour de la zone dont on compte aussi les lumières (Saint-Malo, Rennes). population : celle de la zone et de sa marge.
+    'baie': dict(bornes=(-3.15, 48.25, -2.15, 48.80), marge=0.55, population=1990179, annee='IGN, ADMIN EXPRESS'),
 }
 GIBS = 'https://gibs.earthdata.nasa.gov'
 COUCHE = 'VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance'
@@ -44,6 +47,7 @@ def main():
     nom = sys.argv[1]
     z = ZONES[nom]
     o, s, e, n = z['bornes']
+    mg = z.get('marge', 0.3)
     cosl = math.cos(math.radians((s + n) / 2))
     # Palette de la couche : couleur -> radiance (nW/cm²/sr), milieu de chaque tranche ; la dernière tranche est ouverte.
     pal = {}
@@ -53,8 +57,8 @@ def main():
     N = 2 ** Z
     tx = lambda lon: (lon + 180) / 360 * N
     ty = lambda lat: (1 - math.asinh(math.tan(math.radians(lat))) / math.pi) / 2 * N
-    # Une marge de 0,3 degré : de la mer autour, pour juger du fond de la scène.
-    x0, x1, y0, y1 = int(tx(o - 0.3)), int(tx(e + 0.3)), int(ty(n + 0.3)), int(ty(s - 0.3))
+    # Une marge (0,3 degré d'ordinaire) : de la mer autour, pour juger du fond de la scène.
+    x0, x1, y0, y1 = int(tx(o - mg)), int(tx(e + mg)), int(ty(n + mg)), int(ty(s - mg))
     jours = [dt.date.today() - dt.timedelta(days=i) for i in range(2, 367)]
 
     def nuit(d):
@@ -76,7 +80,7 @@ def main():
     with ThreadPoolExecutor(6) as ex:
         nuits = [i for i in ex.map(nuit, jours) if i is not None]
     # Découpe sur la zone élargie, puis tri des nuits : sans Lune, le quart le plus sombre de la scène est presque noir.
-    c0, c1, l0, l1 = int((tx(o - 0.3) - x0) * 256), int((tx(e + 0.3) - x0) * 256) + 1, int((ty(n + 0.3) - y0) * 256), int((ty(s - 0.3) - y0) * 256) + 1
+    c0, c1, l0, l1 = int((tx(o - mg) - x0) * 256), int((tx(e + mg) - x0) * 256) + 1, int((ty(n + mg) - y0) * 256), int((ty(s - mg) - y0) * 256) + 1
     A = np.array(nuits)[:, l0:l1, c0:c1]
     A = A[np.isnan(A).mean((1, 2)) < 0.2]
     fond = np.nanpercentile(A.reshape(len(A), -1), 25, 1)
@@ -87,8 +91,11 @@ def main():
     plancher = float(np.nanpercentile(M, 20))          # ce que le capteur lit au-dessus d'une mer sans lumière
     L = np.clip(np.nan_to_num(M) - plancher - 0.15, 0, None)   # 0,15 : le bruit du capteur, pour ne pas additionner du vide
     h, w = L.shape
-    lon = o - 0.3 + (np.arange(w) + 0.5) / w * (e - o + 0.6)
-    lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (ty(n + 0.3) + (np.arange(h) + 0.5) / 256) / N))))
+    aire = (40075 / (256 * N)) ** 2 * math.cos(math.radians((s + n) / 2)) ** 2   # km² par maille
+    lumiere = float(L.sum()) * aire
+    np.savez_compressed(f'/tmp/lueur_{nom}.npz', L=L); print('lumière totale', round(lumiere), 'nW/cm²/sr x km² ; soit', round(lumiere / z['population'], 5), 'par habitant')
+    lon = o - mg + (np.arange(w) + 0.5) / w * (e - o + 2 * mg)
+    lat = np.degrees(np.arctan(np.sinh(math.pi * (1 - 2 * (ty(n + mg) + (np.arange(h) + 0.5) / 256) / N))))
     jj, ii = np.nonzero(L)
     pds = L[jj, ii] / L.sum() * z['population']
     S = np.column_stack([(lon[ii] - o) * KM * cosl, (lat[jj] - s) * KM, pds])

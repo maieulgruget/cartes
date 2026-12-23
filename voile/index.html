@@ -26,6 +26,7 @@
 <script src="../socle/vent.js"></script>
 <script src="../socle/direct.js"></script>
 <script src="../socle/fonds.js"></script>
+<script src="../socle/houle.js"></script>
 <script src="../socle/cetaces.js"></script>
 </head>
 <body>
@@ -34,6 +35,7 @@
   const F = 'Europe/Paris', V = Socle.vent, FM = Socle.fonds, RAD = Math.PI / 180;
   const app = await Socle.creer({
     id: 'voile', racine: '../', vigilance: ['13'], titre: 'Sous voile', sousTitre: 'Méditerranée',
+    recit: ['Conditions', 'Carte marine', 'Naviguer', 'Cétacés', '', 'Arbres'],   // le vent et la mer, la carte, la route, ce qu'on croise
     chercher: 'Chercher un port, un cap, une île, un mouillage',   // ce que la recherche invite à trouver sur cette carte
     centre: [5.3300, 43.2700], zoom: 11.2, pitch: 45, bearing: 0, pitch3d: 50,
     limites: [[-4, 35.5], [17, 49]],
@@ -229,19 +231,27 @@
   function oterBateau() { bateau.p = null; if (bateau.pose) { map.off('zoom', dessinerBateau); bateau.pose = false; } app.retirer('bateau3d'); }
 
   // ---------- 1. Vent ----------
-  app.question(V.theme({ fuseau: F }));
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  famille('Conditions', V.theme({ fuseau: F, unite: 'noeuds' }));
 
   // ---------- 2. Mer : vagues, houle, température ----------
-  /* Les vagues sont dessinées sur la carte : un signe par point du modèle, tourné dans le sens où elles vont, d'autant
-     plus grand que la mer est forte, avec la hauteur en mètres. */
+  /* À l'échelle d'un golfe et de plus près, la mer du large est propagée jusqu'à la côte sur le relief sous-marin
+     (socle/houle.js, d'après la maquette de houle de Mandelieu) : on voit les crêtes tourner autour des îles et des caps, et les
+     abris. De plus loin, ou hors du relief du Shom : un signe par point du modèle, tourné dans le sens où vont les vagues,
+     d'autant plus grand que la mer est forte. La hauteur est écrite de loin en loin. */
+  const houle = Socle.houle.creer(app);
   const qMer = {
     plein: () => ({ bloc: '.tab' }),
     theme: 'Mer', libelle: 'Comment est la mer ?', h: 0, champ: null,
-    aide: 'Hauteur, direction et période des vagues, houle et température de surface, heure par heure, d\'après le modèle de vagues d\'Open-Meteo. Sur la carte, la mer est couverte de petites crêtes qui avancent dans le sens des vagues : leur largeur suit la hauteur, leur cadence la période, et la hauteur est écrite de loin en loin. Les valeurs sont interpolées entre les points du modèle, et les crêtes ne sont dessinées qu\'en mer (d\'après le relief mondial, à cent mètres près : le fond d\'un port peut rester vide). Leur semis se resserre ou s\'éclaircit avec le zoom, pour garder la même densité à l\'écran. La hauteur est la hauteur significative : la moyenne du tiers des vagues les plus hautes, certaines vagues la dépassent nettement. La maille est de plusieurs kilomètres : près de la côte, dans une calanque ou à l\'abri d\'une île, la mer réelle peut être très différente.',
+    aide: 'Hauteur, direction et période des vagues, houle et température de surface, heure par heure, d\'après le modèle de vagues d\'Open-Meteo. À l\'échelle d\'un golfe et de plus près, la mer du large est propagée jusqu\'à la côte sur le relief sous-marin du Shom : les crêtes tournent autour des caps et des îles, se resserrent et blanchissent sur les petits fonds, et l\'on voit où elle ne rentre pas. C\'est un calcul simple (réfraction et déferlement), sans vent local, sans courant ni ressac sur les quais, sur une maille de 100 m : un ordre de grandeur pour choisir un abri, pas une garantie de mouillage. Les crêtes sont espacées pour rester lisibles ; leur courbure est celle du calcul, leur cadence celle de la vraie période. De plus loin, de petites crêtes avancent dans le sens des vagues, d\'autant plus larges que la mer est forte.',
     async ouvrir(app) {
       const c = qMer._c = app.repondre(qMer.libelle, `<p class="etat">Lecture de l'état de la mer…</p>
         <div class="ligne"><button class="now">Maintenant</button><input type="range" class="hm" min="0" max="23" value="${qMer.h}" style="flex:1;min-width:120px"><span class="fort v-hm" style="min-width:74px;text-align:right"></span></div>
+        <div class="puces"><button class="teintes" aria-pressed="${!!qMer.teintes}">Où s'abriter</button></div>
+        <div class="legende hauteurs"></div>
         <p class="pt petit2">Touche la mer pour le détail en un point.</p><div class="tab"></div>`);
+      const teinter = () => { c.querySelector('.teintes').setAttribute('aria-pressed', String(!!qMer.teintes)); c.querySelector('.hauteurs').innerHTML = qMer.teintes ? '<span class="unite">vagues :</span>' + [['#6bb8db', 'calme'], ['#54a88f', '0,5 m'], ['#edc75c', '1 m'], ['#e37a40', '2 m'], ['#ad2e3d', '4 m et plus']].map(([k, t]) => `<span><i style="background:${k}"></i>${t}</span>`).join('') : ''; if (qMer.propagee) houle.montrer({ hauteurs: qMer.teintes }); };
+      c.querySelector('.teintes').onclick = () => { qMer.teintes = !qMer.teintes; teinter(); }; teinter();
       qMer.toile(app);
       c.querySelector('.hm').graduer = v => qMer.champ && qMer.champ.heures[v] ? hh(qMer.champ.heures[v]) : '';
       c.querySelector('.hm').oninput = e => { qMer.h = +e.target.value; qMer.dessiner(app); if (qMer.dernier) qMer.detail(app); };
@@ -267,7 +277,7 @@
       const ch = qMer.champ, c = qMer._c; if (!ch) return;
       const i = qMer.i = Math.min(ch.heures.length - 1, maintenant(ch.heures) + qMer.h);
       c.querySelector('.v-hm').textContent = qMer.h === 0 ? 'maintenant' : hh(ch.heures[i]);
-      qMer.semer();
+      qMer.semer(); qMer.propager();
       const hs = ch.liste.map(p => p.h.wave_height[i]).filter(v => v != null);
       c.querySelector('.etat').innerHTML = hs.length ? `Dans la vue, à ${hh(ch.heures[i])} : vagues de <span class="fort">${fr(Math.min(...hs).toFixed(1))} à ${fr(Math.max(...hs).toFixed(1))} m</span>.` : 'Pas de mer dans cette vue pour le modèle : déplace la carte vers le large.';
     },
@@ -283,6 +293,13 @@
         sw += w; sm += w * m; sx += w * Math.sin(a); sy += w * Math.cos(a); sp += w * (p.h.wave_period[i] || 5);
       }
       return sw ? { m: sm / sw, dir: (Math.atan2(sx, sy) / RAD + 360) % 360, per: sp / sw } : null;
+    },
+    // La mer du large de la vue : le point du modèle où elle est la plus forte. Le calcul prend moins d'une seconde.
+    async propager() {
+      const ch = qMer.champ, i = qMer.i; if (!ch || map.getZoom() < 8.6) { qMer.propagee = false; houle.cacher(); return; }
+      let p = null; for (const x of ch.liste) if (x.h.wave_height[i] != null && (!p || x.h.wave_height[i] > p.h.wave_height[i])) p = x; if (!p) { qMer.propagee = false; houle.cacher(); return; }
+      const ok = await houle.calculer({ H: p.h.wave_height[i], T: p.h.wave_period[i] || 5, dir: p.h.wave_direction[i] }); if (app.active !== qMer) return;
+      if (ok) { qMer.propagee = true; houle.montrer({ hauteurs: qMer.teintes }); } else if (!houle.sc) qMer.propagee = false;
     },
     semer() {
       if (!qMer.champ || qMer.i == null) return;
@@ -307,7 +324,7 @@
       const cv = qMer.cv = document.createElement('canvas'); cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none'; document.body.append(cv);
       const caler = () => { const dpr = Math.min(2, window.devicePixelRatio || 1); qMer.dpr = dpr; cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); };
       caler(); qMer.caler = caler; addEventListener('resize', caler);
-      qMer.surBouge = () => qMer.semer(); map.on('moveend', qMer.surBouge);
+      qMer.surBouge = () => { qMer.semer(); clearTimeout(qMer.tProp); qMer.tProp = setTimeout(() => qMer.propager(), 250); }; map.on('moveend', qMer.surBouge);
       let avant = 0;
       const image = t => {
         qMer.anim = requestAnimationFrame(image); if (t - avant < 40) return; avant = t;
@@ -320,6 +337,7 @@
           // Sens de marche à l'écran : on projette un point un peu plus loin dans le sens où vont les vagues.
           const cap = (p.f.dir + 180) * RAD, d = 0.002, b = map.project([p.lon + d * Math.sin(cap) / Math.cos(p.lat * RAD), p.lat + d * Math.cos(cap)]);
           let vx = b.x - a.x, vy = b.y - a.y; const n = Math.hypot(vx, vy) || 1; vx /= n; vy /= n;
+          if (qMer.propagee) { if (p.ecrit) { const f = houle.lire(p.lon, p.lat); if (f) { const tx = fr(f.H.toFixed(1)) + ' m'; x.lineWidth = 3; x.strokeStyle = 'rgba(255,255,255,0.9)'; x.strokeText(tx, a.x, a.y); x.fillStyle = '#16324f'; x.fillText(tx, a.x, a.y); } } continue; }
           const larg = 9 + 8 * Math.min(4, p.f.m), course = 34, T = Math.max(2.4, Math.min(7, p.f.per * 0.55)) * 1000;
           for (let k = 0; k < 2; k++) {
             const f = ((t / T + p.ph + k * 0.5) % 1), cx = a.x + vx * (f - 0.5) * course, cy = a.y + vy * (f - 0.5) * course, al = Math.sin(Math.PI * f);
@@ -343,15 +361,16 @@
       c.querySelector('.pt').innerHTML = `Au point touché, à ${hh(hr.time[i0])} : vagues de <span class="fort">${m(hr.wave_height[i0])}</span> venant de ${V.rose(hr.wave_direction[i0])}, période ${Math.round(hr.wave_period[i0])} s${hr.swell_wave_height[i0] != null ? ` ; houle ${m(hr.swell_wave_height[i0])} de ${V.rose(hr.swell_wave_direction[i0])}` : ''}${hr.sea_surface_temperature[i0] != null ? ` ; eau à <span class="fort">${Math.round(hr.sea_surface_temperature[i0])} °C</span>` : ''}.`;
       const cases = []; for (let i = maintenant(hr.time); i < hr.time.length && cases.length < 8; i += 3) cases.push(`<div><b>${hh(hr.time[i])}</b>${m(hr.wave_height[i])}<br><small>${V.rose(hr.wave_direction[i])} · ${Math.round(hr.wave_period[i])} s</small></div>`);
       c.querySelector('.tab').innerHTML = `<div class="jours">${cases.join('')}</div>`;
-      app.bulle(ll, `Vagues <span class="fort">${m(hr.wave_height[i0])}</span><small>de ${V.rose(hr.wave_direction[i0])}, toutes les ${Math.round(hr.wave_period[i0])} s</small>`);
+      const ici = qMer.propagee ? houle.lire(ll.lng, ll.lat) : null;   // à l'abri d'un cap, bien moins que ce que dit la maille du modèle
+      app.bulle(ll, `Vagues <span class="fort">${ici ? 'environ ' + m(ici.H) : m(hr.wave_height[i0])}</span>${ici && houle.sc && ici.H < 0.55 * houle.sc.H ? '<small>à l\'abri : ' + m(houle.sc.H) + ' au large</small>' : ''}<small>de ${V.rose(hr.wave_direction[i0])}, toutes les ${Math.round(hr.wave_period[i0])} s</small>`);
     },
     toucher(app, ll) { qMer.dernier = ll; qMer._c.querySelector('.pt').textContent = 'Lecture du point…'; qMer.detail(app); },
-    fermer(app) { qMer.tour = (qMer.tour || 0) + 1; qMer.dernier = null; cancelAnimationFrame(qMer.anim); if (qMer.cv) { qMer.cv.remove(); qMer.cv = null; } if (qMer.surBouge) map.off('moveend', qMer.surBouge); removeEventListener('resize', qMer.caler); qMer.semis = null; }
+    fermer(app) { qMer.tour = (qMer.tour || 0) + 1; qMer.dernier = null; clearTimeout(qMer.tProp); houle.cacher(); qMer.propagee = false; cancelAnimationFrame(qMer.anim); if (qMer.cv) { qMer.cv.remove(); qMer.cv = null; } if (qMer.surBouge) map.off('moveend', qMer.surBouge); removeEventListener('resize', qMer.caler); qMer.semis = null; }
   };
-  app.question(qMer);
+  famille('Conditions', qMer);
 
   // ---------- 3. Fonds marins ----------
-  app.question(FM.theme());
+  famille('Carte marine', FM.theme());
 
   // ---------- 4. Ports et abris ----------
   const qPorts = {
@@ -384,7 +403,7 @@
       c.querySelector('.liste').innerHTML = '<div class="jours" style="grid-template-columns:repeat(2,1fr)">' + ports.concat(anses).map(t => `<div style="text-align:left"><b>${app.propre(t.l.nom)}</b>${mi(t.d)} · cap ${Math.round(t.cap)}°${t.l.type === 'anse' ? '<br><small>anse</small>' : ''}</div>`).join('') + '</div>';
     }
   };
-  app.question(qPorts);
+  famille('Carte marine', qPorts);
 
   // ---------- 5. Balises ----------
   const qBal = {
@@ -414,7 +433,7 @@
     },
     fermer() { oterBalises(); }
   };
-  app.question(qBal);
+  famille('Carte marine', qBal);
 
   // ---------- 6. Route : distance, cap et allure de chaque tronçon ----------
   let route = []; try { route = JSON.parse(localStorage.getItem('cartes.voile.route')) || []; } catch (e) { route = []; }
@@ -578,7 +597,7 @@
     },
     fermer(app) { qRoute.passage = false; if (qRoute._ed) { qRoute._ed.detacher(); qRoute._ed = null; } app.retirer('routevent', 'route-noms', 'route-num', 'route-num-rond', 'route-points', 'route-debout', 'route-ligne', 'route-bord'); if (map.getSource('route')) map.removeSource('route'); }
   };
-  app.question(qRoute);
+  famille('Naviguer', qRoute);
 
   // ---------- 7. En mer : la carte suit le bateau ----------
   let veille = null, verrou = null, rejeu = null;
@@ -643,7 +662,7 @@
       oterBateau(); app.retirer('sillage');
     }
   };
-  app.question(qMer2);
+  famille('Naviguer', qMer2);
 
   // Baleines et dauphins : signalements ouverts rassemblés par GBIF (relevés scientifiques, lignes de ferries, observations
   // naturalistes), sans les échouages ni les synthèses par maille. Sans effort connu, la carte compare les espèces entre elles.

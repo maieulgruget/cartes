@@ -46,6 +46,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .vfs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .listefonds .vf { border: 0; background: none; padding: 0; border-radius: 10px; font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--ink); }
 .listefonds .vf i { display: block; aspect-ratio: 4 / 3; border-radius: 10px; margin-bottom: 4px; background: #24344e center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--trait); }
+.listefonds .vf i.uni { font: italic 600 15px 'Source Serif 4', serif; color: #1a2e4a; display: flex; align-items: center; justify-content: center; }
+.br-racine { border: 0; background: none; padding: 4px 2px; min-height: 0; color: var(--gold); font-size: 12.5px; text-decoration: underline; }
 .listefonds .vf i.uni { background: linear-gradient(135deg, #eceeef 0 52%, #d9dddf 52% 60%, #f7f8f8 60%); }
 .listefonds .vf[aria-pressed="true"] { background: none; color: var(--gold); font-weight: 600; }
 .listefonds .vf[aria-pressed="true"] i { box-shadow: 0 0 0 2px var(--plein), 0 0 0 4px var(--gold); }
@@ -669,3 +671,10 @@ body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pil
 /* Tablette debout : le panneau garde la largeur d'une lecture, la carte respire à côté. */
 @media (min-width: 600px) { body:not(.bureau):not(.couche) .reponse { max-width: 540px; } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: .01ms !important; } }
+/* Sorties oiseaux : une ligne par sortie, numérotée comme sur la carte. */
+.so-liste { display: grid; gap: 5px; margin: 8px 0 2px; }
+.so-l { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.055); color: var(--ink); min-height: 46px; }
+.so-retour { border: 0; background: none; color: var(--gold); font-size: 13px; font-weight: 600; padding: 8px 10px 4px 0; min-height: 34px; }
+.so-l b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12.5px; }
+.so-l small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.so-l[aria-pressed="true"] { background: var(--voile-or, rgba(184, 150, 62, .18)); box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--ink); }

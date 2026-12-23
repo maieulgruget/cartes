@@ -25,15 +25,17 @@
 <script src="../socle/socle.js"></script>
 <script src="../socle/foret.js"></script>
 <script src="../socle/champignons.js"></script>
-<script src="../socle/breton.js"></script>
 <script src="../socle/pluie.js"></script>
 <script src="../socle/lod2.js?v=4"></script>   <!-- ?v= : le format des dalles ; à changer avec lui, pour que le navigateur ne garde pas l'ancien module -->
 <script src="../socle/maree.js"></script>
+<script src="../socle/mer.js"></script>
+<script src="../socle/sorties-oiseaux.js"></script>
 <script src="../socle/plongee.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/direct.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
+<script src="../socle/etoiles.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/bus.js"></script>
 </head>
@@ -48,7 +50,8 @@
     chercher: 'Chercher une plage, une pointe, un bois, une adresse',   // ce que la recherche invite à trouver sur cette carte
     centre: [-2.7300, 48.5150], zoom: 11.6, pitch: 40, bearing: -10, pitch3d: 50, exageration: 2,
     limites: [[-4.80, 47.52], [-0.60, 49.83]],   // l'emprise de la carte des marées, élargie d'un niveau de zoom
-    fondsEnPlus: ['littoral', 'photo1950', 'infrarouge'],
+    fond: 'gris',   // fond sobre d'ouverture : le Plan HD de l'IGN n'est pas encore produit au sud de la baie ; il reste dans la liste
+    fondsEnPlus: ['littoral', 'photo1950', 'infrarouge'], breton: '../marees/noms-bretons.json',   // « En breton » : un fond de carte, avec les noms bretons
     toitDefaut: 'ardoise',   // un toit au matériau inconnu : l'ardoise, de règle en Bretagne
     lod2: 'lod2/',   // bâtiments reconstruits en LoD2 sur Saint-Brieuc (relais/lod2.py), sur le fond gris en vue 3D
     recherche: { centre: [-2.76, 48.51], rayonKm: 60 },
@@ -72,12 +75,13 @@
   const F = 'Europe/Paris';
 
   /* La mer en entier : fonds marins Litto3D et natures de fond, repris de la carte de plongée Bretagne (même baie, mêmes
-     fichiers). Le module change le relief de la carte (terre et fonds), et ses poissons vivent dans « Vie de la baie ». */
+     fichiers). Le module change le relief de la carte (terre et fonds), et ses poissons vivent dans « Nature ». */
   const P = await Socle.plongee.installer(app, {
     id: 'plongee-baie', donnees: '../plongee-baie/',   // les fonds de la carte de plongée Bretagne, qui couvre la même baie fuseau: F, centreMeteo: [-2.62, 48.66], nomMeteo: 'au milieu de la baie',
     // Marée : points de référence au large, et niveau moyen de la mer au-dessus du zéro des cartes terrestres (les mêmes que la carte Marées).
     maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.45 },
     especes: Socle.plongee.especesManche,
+    large: true,        // la mer de toute la Bretagne autour du secteur, dans le même style (socle/mer.js)
     zoomMonde: 10,      // au-delà du secteur, la mer prend ses fonds dans le relief mondial du zoom 10
     zoomPoissons: 8.5, zoomBancs: 11, echellePoissons: 1.5, bancsMax: 40,   // carte pédagogique : un poisson par endroit dès l'échelle de la baie, les bancs dès le zoom 11 ; les animaux de plus loin, plus gros et plus nombreux
     nordFerme: false,   // au nord du secteur, c'est le large (à Antibes, la terre)
@@ -93,6 +97,7 @@
       conditions: 'Marée : modèle de niveau de la mer d\'Open-Meteo, prolongé par un calcul d\'ondes de marée (20 cm près le plus souvent ; pour l\'heure exacte d\'une étale, l\'annuaire du Shom fait foi). L\'étale de courant ne tombe pas toujours à l\'heure de la pleine ou de la basse mer : elle peut s\'en écarter d\'une heure selon l\'endroit. Vagues, houle, température de l\'eau, courant et vent : prévision Open-Meteo. L\'abri compare, pour chaque endroit de la mer, la longueur d\'eau libre dans la direction d\'où viennent les vagues ; les crêtes dessinées avancent comme elles et s\'effacent à l\'abri ; la diffraction autour des pointes et le ressac ne sont pas calculés. La visibilité sous l\'eau n\'est prévue par personne.'
     }
   });
+  const laMer = P.mer;
 
   // ====================== La mer et les oiseaux ======================
   await (async function () {
@@ -165,7 +170,7 @@
   const hhmm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Paris' }).replace(':', ' h ');
   const jour = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: 'Europe/Paris' });
   const m = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + ' m';
-  const sansMaree = '<p>Le modèle de marée ne répond pas pour l\'instant. Le thème « Niveau » fonctionne sans lui.</p>';
+  const sansMaree = '<p>Le modèle de marée ne répond pas pour l\'instant. Le thème « Montée » fonctionne sans lui.</p>';
 
   const memo = {}, masquesEstran = new Set();
   async function estran() {
@@ -173,39 +178,9 @@
     if (memo.cle !== cle) { app.occupe(true, 'Lecture de l\'estran…'); memo.g = await app.grille(b, 520, { couche: Socle.RGEALTI }); memo.cle = cle; app.occupe(false); }
     return memo.g;
   }
-  /* La mer couvre tout ce qui est sous le niveau ; au large, le relevé n'a pas de valeur : c'est la mer.
-     Le relief est relu entre les mailles (deux fois plus fin) et le bord de l'eau est fondu sur quelques centimètres
-     de hauteur : le trait de côte suit le relief au lieu de dessiner des marches. */
-  const toileMer = document.createElement('canvas');
-  /* Repeindre la mer coûte cher au téléphone (un million de pixels, puis un PNG) : on ne le refait que si l'estran lu ou
-     le niveau (au centimètre) a changé, ou si la couche a été retirée entre-temps. Choisir une espèce ou un mois ne la touche plus. */
-  const merPeinte = {};
-  function peindreMer(g, niv, bas, haut) {
-    const cm = v => v == null ? '' : (+v).toFixed(2), cleMer = [cm(niv), cm(bas), cm(haut)].join();
-    if (merPeinte.g === g && merPeinte.cle === cleMer && app.map.getLayer('mer')) return;
-    merPeinte.g = g; merPeinte.cle = cleMer;
-    const F = 2, W = g.w * F, H = g.h * F, z = g.z, w = g.w, h = g.h, FOND = niv - 12;
-    toileMer.width = W; toileMer.height = H;
-    const ctx = toileMer.getContext('2d'), im = ctx.createImageData(W, H), d = im.data, sable = bas != null;
-    for (let Y = 0; Y < H; Y++) {
-      const fy = Math.min(h - 1, Math.max(0, (Y + 0.5) / F - 0.5)), j0 = Math.min(h - 2, Math.floor(fy)), v = fy - j0;
-      for (let X = 0; X < W; X++) {
-        const fx = Math.min(w - 1, Math.max(0, (X + 0.5) / F - 0.5)), i0 = Math.min(w - 2, Math.floor(fx)), u = fx - i0, a = j0 * w + i0;
-        let z00 = z[a], z10 = z[a + 1], z01 = z[a + w], z11 = z[a + w + 1];
-        if (z00 !== z00) z00 = FOND; if (z10 !== z10) z10 = FOND; if (z01 !== z01) z01 = FOND; if (z11 !== z11) z11 = FOND;
-        const zz = (z00 * (1 - u) + z10 * u) * (1 - v) + (z01 * (1 - u) + z11 * u) * v, k = 4 * (Y * W + X);
-        let e = (niv - zz) / 0.1 + 0.5; e = e <= 0 ? 0 : e >= 1 ? 1 : e * e * (3 - 2 * e);   // part d'eau, fondue sur dix centimètres
-        const s = sable && zz < haut ? 105 : 0;
-        if (e === 0 && s === 0) continue;
-        const prof = Math.min(1, Math.max(0, (niv - zz) / 6)), moire = 0;
-        const ae = (150 + 60 * prof) * e, as = s * (1 - e), at = ae + as;
-        d[k] = ((50 - 20 * prof + moire) * ae + 214 * as) / at; d[k + 1] = ((140 - 45 * prof + moire) * ae + 190 * as) / at; d[k + 2] = ((190 - 30 * prof + moire) * ae + 140 * as) / at; d[k + 3] = at;
-      }
-    }
-    ctx.putImageData(im, 0, 0);
-    app.poser('mer', g, toileMer.toDataURL('image/png'));
-    app.map.setPaintProperty('mer', 'raster-resampling', 'linear');
-  }
+  /* La mer des thèmes de marée est celle de la carte (socle/mer.js) : même fond, même eau, à toutes les échelles. Elle glisse
+     d'un niveau à l'autre ; « haut », la pleine mer du jour, dit jusqu'où le sable vient d'être mouillé. */
+  const peindreMer = (niv, bas, haut) => laMer.glisser(niv, { haut });
 
   // ---------- 1. La mer maintenant, et dans les heures qui viennent ----------
   const q1 = {
@@ -218,11 +193,11 @@
         <div class="legende"><span><i style="background:#2c6aa8"></i>mer</span><span><i style="background:#d6be8c"></i>estran découvert</span></div>
         <p class="petit">Choisis un jour, puis glisse pour avancer sur 48 heures. Référence : ${s.ref.nom}.</p>`);
       const dessiner = async () => {
-        const g = await estran(); if (app.active !== q1) return;
+        if (app.active !== q1) return;
         if (!(niveau(s, depart()) === niveau(s, depart()))) { c.querySelector('.etat').textContent = 'La marée de ce jour ne peut pas être calculée pour l\'instant. Reviens à « Maintenant ».'; c.querySelector('.horaire').textContent = ''; return; }
         const t0 = depart(), t = t0 + c.querySelector('.h').value * 6e5, niv = niveau(s, t), ex = extremes(s, t, t + 13 * 36e5), sens = niveau(s, t + 6e5) > niv;
         const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
-        peindreMer(g, niv, bas, haut);
+        peindreMer(niv, bas, haut);
         c.querySelector('.etat').innerHTML = `${jour(t)} à <span class="fort">${hhmm(t)}</span> : mer à <span class="fort">${m(niv)}</span>, elle ${sens ? 'monte' : 'descend'}. ${ex.slice(0, 2).map(e => `${e.pm ? 'Pleine' : 'Basse'} mer vers ${hhmm(e.t)} (${m(e.h)})`).join(', ')}.` + mention(s, t);
         c.querySelector('.horaire').innerHTML = 'Horaire sur 24 h : ' + extremes(s, t0, t0 + 25 * 36e5).map(e => `${e.pm ? 'PM' : 'BM'} ${hhmm(e.t)} (${m(e.h)})`).join(' · ');
       };
@@ -249,13 +224,13 @@
       c.querySelector('.h').oninput = () => { dessiner(); if (q1.dernier) q1.lire(q1.dernier); }; app.suivre(q1, dessiner); await dessiner();
     },
     toucher(app, ll) { if (q1.lire) { q1.dernier = ll; q1.lire(ll); } },
-    fermer(app) { clearInterval(q1.minuterie); q1.minuterie = null; q1.lire = null; q1.dernier = null; app.retirer('mer'); }
+    fermer(app) { clearInterval(q1.minuterie); q1.minuterie = null; q1.lire = null; q1.dernier = null; laMer.rendre(); }
   };
 
   // ---------- 2. Hauteur libre ----------
   let libre = 3;
   const q2 = {
-    theme: 'Niveau', libelle: 'Et si la mer montait à… ?',
+    theme: 'Montée', libelle: 'Et si la mer montait à… ?',
     aide: 'Un niveau libre, sans marée : la carte montre ce qui serait sous l\'eau si la mer était à la hauteur choisie. Les hauteurs sont celles des cartes terrestres (NGF), pas le zéro des cartes marines.',
     async ouvrir(app) {
       const c = app.repondre(q2.libelle, `<p>Mer à <span class="fort niv"></span> <span class="petit">(niveau des cartes terrestres)</span></p><input type="range" class="h" min="-70" max="90" value="${libre * 10}">
@@ -269,12 +244,12 @@
         app.bulle(ll, `<span class="fort">${libre > z ? 'Sous ' + eau(libre - z) + ' d\'eau' : 'Hors d\'eau'}</span><small>sol à ${m(z)}${libre > z ? '' : ', ' + eau(z - libre) + ' au-dessus de ce niveau'}</small><small>il faut une mer à ${m(z)} pour l'atteindre</small>`);
       };
       q2.dernier = null;
-      const dessiner = async () => { const g = await estran(); if (app.active !== q2) return; libre = c.querySelector('.h').value / 10; c.querySelector('.niv').textContent = m(libre); peindreMer(g, libre); if (q2.dernier) q2.lire(q2.dernier); };
+      const dessiner = () => { if (app.active !== q2) return; libre = c.querySelector('.h').value / 10; c.querySelector('.niv').textContent = m(libre); peindreMer(libre); if (q2.dernier) q2.lire(q2.dernier); };
       c.querySelector('.h').graduer = v => m(v / 10);
       c.querySelector('.h').oninput = dessiner; app.suivre(q2, dessiner); await dessiner();
     },
     toucher(app, ll) { if (q2.lire) { q2.dernier = ll; q2.lire(ll); } },
-    fermer(app) { q2.lire = null; q2.dernier = null; app.retirer('mer'); }
+    fermer(app) { q2.lire = null; q2.dernier = null; laMer.rendre(); }
   };
 
   // ---------- 3. Durée d'émersion de l'estran ----------
@@ -360,12 +335,12 @@
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q4.libelle, sansMaree); return; }
       const c = app.repondre(q4.libelle, champJour() + '<p class="etat">Touche un point de l\'estran : un rocher, un banc de sable, un passage à gué.</p>');
-      const suivre = async () => { const g = await estran(); if (app.active === q4) peindreMer(g, niveau(s, depart())); };
+      const suivre = () => { if (app.active === q4) peindreMer(niveau(s, depart())); };
       brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier, c.querySelector('.etat')); });
       app.suivre(q4, suivre); await suivre();
     },
     toucher(app, ll) { q4.dernier = ll; passage(ll, document.querySelector('.reponse .etat')); },
-    fermer(app) { q4.dernier = null; app.retirer('mer', 'pointmer'); }
+    fermer(app) { q4.dernier = null; laMer.rendre(); app.retirer('pointmer'); }
   };
   // ---------- 6. Oiseaux : où et quand ils ont été vus, et où la marée les met ----------
   /* Observations ouvertes (GBIF : eBird, iNaturalist, suivis français) des oiseaux d'eau de l'estran, lues pour la vue
@@ -512,7 +487,7 @@
   const cercle = (ll, r) => ({ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 49 }, (_, i) => { const a = i / 48 * 2 * Math.PI; return [ll.lng + r / (111.2 * Math.cos(ll.lat * Math.PI / 180)) * Math.sin(a), ll.lat + r / 111.2 * Math.cos(a)]; })] } });
   const q6 = {
     plein: () => ({ bloc: '.fiche', rangees: ['.esp'] }),
-    theme: 'Oiseaux', libelle: 'Où voir des oiseaux, et quand ?',
+    theme: 'Oiseaux vus', libelle: 'Quelles espèces, et où les a-t-on vues ?',
     aide: 'Les gros points cerclés de blanc sont les quinze postes d\'observation que recommande la Réserve naturelle de la baie : touche-en un pour son conseil (à quel moment de la marée y aller, ce qu\'on y voit). Couleur du point : doré pour l\'estran et les reposoirs de limicoles, bleu pour les postes tournés vers le large (oiseaux de mer), vert pour les observatoires et points aménagés. Sous la liste des mois, « Dans la baie » donne, pour le mois choisi, la part des comptages de la Réserve (depuis 2012) où chaque espèce est notée, et combien on en compte d\'ordinaire : c\'est une vraie chance de la voir un jour de comptage, mais pour toute la baie, car l\'historique des comptages n\'est pas publié par secteur. Goélands et mouettes n\'y figurent pas : la Réserve les compte à part. Et une espèce peut manquer selon l\'heure du comptage : le héron garde-bœufs, par exemple, ne se montre guère qu\'en début de matinée ou le soir. Le dernier comptage, lui, l\'est : le bloc dit combien d\'oiseaux dans chaque anse, et la bulle d\'un poste ce qu\'on a compté dans la sienne. Les petits points sont autre chose : chaque point est un signalement publié en données ouvertes (base GBIF, qui rassemble eBird, iNaturalist et des suivis français), pour quatorze espèces d\'oiseaux d\'eau de l\'estran. Un point dit où se tenait l\'observateur, ou le lieu qu\'il a déclaré, pas où était l\'oiseau : les points se serrent autour des observatoires, des sentiers et de la Maison de la Baie. La carte ne répond donc pas à « où sont les oiseaux » mais à « où aller pour en voir » : un endroit où beaucoup de monde a noté beaucoup d\'espèces est un bon poste. Touche la carte : dans un cercle autour du point, elle donne la part de chaque espèce dans les signalements du mois choisi, toutes années confondues, et les mois où l\'on y signale le plus. Une part n\'est pas une chance de voir : elle compare les espèces entre elles, ce qui gomme en bonne partie le poids des observateurs, mais janvier reste gonflé par les comptages d\'hiver, et un mois sans signalement ne veut pas dire sans oiseau. Quand une espèce est choisie, trois photographies la montrent : elles viennent d\'observations iNaturalist validées, sous licence Creative Commons, choisies automatiquement, donc de qualité inégale ; leur auteur est cité. Les vignettes de la liste restent des silhouettes dessinées. Le fond bleu et sable est la marée du moment : les limicoles se nourrissent sur la vasière découverte et se replient en haut d\'estran à marée haute, d\'où le créneau d\'affût conseillé avant la pleine mer (règle d\'observateur, à adapter au site). Les contours sont la réserve naturelle nationale et les zones de protection spéciale des oiseaux (Natura 2000). Dans la réserve, rester sur les sentiers et à distance : un envol fait perdre aux oiseaux l\'énergie de leur hivernage.',
     async ouvrir(app) {
       const c = app.repondre(q6.libelle, `<div class="vignettes esp"><button data-k="tous" aria-pressed="${oiseau === 'tous'}">${TOUS_SVG}<span>Toutes</span></button>${OISEAUX.map(o => `<button data-k="${o[0]}" aria-pressed="${String(o[0]) === String(oiseau)}">${dessinOiseau(TRAITS[o[0]])}<span>${o[1]}</span></button>`).join('')}</div><div class="photos"></div><div class="fiche"></div>
@@ -531,8 +506,8 @@
       m2.addLayer({ id: 'oiseaux-pictos', type: 'symbol', source: 'oiseaux', layout: { 'icon-image': ['concat', 'oisn-', ['to-string', ['get', 'k']]], 'icon-size': ['interpolate', ['linear'], ['zoom'], 9, ['*', 0.62, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]], 13, ['*', 0.85, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]], 16, ['*', 1.05, ['case', ['>', ['coalesce', ['get', 'n'], 1], 4], 1.15, 1]]], 'icon-allow-overlap': true, 'icon-ignore-placement': true } });
       // périmètres protégés, lus une fois pour toute la côte
       if (!perimetres) {
-        const lire = async tn => { try { return await (await fetch(`${Socle.GEOPF}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=${tn}&OUTPUTFORMAT=application/json&SRSNAME=CRS:84&BBOX=-3.15,48.45,-2.2,48.95,CRS:84&COUNT=30`)).json(); } catch (e) { return vide; } };
-        perimetres = { rnn: await lire('patrinat_rnn:rnn'), zps: await lire('patrinat_zps:zps') };
+        let z = vide; try { z = await (await fetch('../socle/sorties-oiseaux.json')).json(); z = z.zones; } catch (e) { /* sans les périmètres */ }   // de la baie de Morlaix au Mont-Saint-Michel, préparés d'avance
+        const de = k => ({ type: 'FeatureCollection', features: z.features.filter(x => x.properties.k === k) }); perimetres = { rnn: de('rnn'), zps: de('zps') };
       }
       if (app.active !== q6) return;
       m2.addSource('zps', { type: 'geojson', data: perimetres.zps }); m2.addSource('rnn', { type: 'geojson', data: perimetres.rnn });
@@ -568,7 +543,7 @@
         for (const id of ['postes', 'postes-nom']) if (m2.getLayer(id)) m2.setLayoutProperty(id, 'visibility', masquesO.has('postes') ? 'none' : 'visible');
         // Un groupe d'espèces masqué sort aussi des pastilles : on redonne à la carte les seules observations visibles.
         poser();
-        if (m2.getLayer('mer')) m2.setLayoutProperty('mer', 'visibility', masquesO.has('mer') ? 'none' : 'visible');
+        laMer.montrer(!masquesO.has('mer'));
       };
       app.legende(c, [...(RNN ? [{ cle: 'postes', couleur: TYPE_POSTE.e[0], texte: 'postes de la Réserve' }] : []), { cle: 'l', couleur: '#f08a24', texte: 'limicoles' }, { cle: 'o', couleur: '#2a6fdb', texte: 'oies et canards' }, { cle: 'h', couleur: '#ffffff', texte: 'aigrette' }, { cle: 'rnn', couleur: '#1f8a4c', texte: 'réserve naturelle' }, { cle: 'zps', couleur: '#7a4fb5', texte: 'zone de protection des oiseaux' }, { cle: 'mer', couleur: '#2c6aa8', texte: 'mer et vasière du moment' }], visibilite, masquesO);
       // Le dernier comptage, réparti entre les deux anses (la Réserve le publie depuis le 02/12/2026).
@@ -617,9 +592,8 @@
         // la marée du moment, dessous
         try {
           const s = await maree(); if (!s || moi !== tour || app.active !== q6) return;
-          const g = await estran(); if (moi !== tour || app.active !== q6) return;
           const t0 = depart(), niv = niveau(s, t0), jr = extremes(s, t0 - 7 * 36e5, t0 + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
-          peindreMer(g, niv, bas, haut); visibilite();
+          peindreMer(niv, bas, haut); visibilite();
           const pm = extremes(s, t0, t0 + 13 * 36e5).find(e => e.pm), monte = niveau(s, t0 + 6e5) > niv;
           c.querySelector('.maree').innerHTML = `${jour(t0)} ${hhmm(t0)} : mer à ${m(niv)}, elle ${monte ? 'monte' : 'descend'}.` + (pm ? ` Créneau d'affût conseillé : de <span class="fort">${hhmm(pm.t - 2.5 * 36e5)}</span> à <span class="fort">${hhmm(pm.t - 36e5)}</span>, avant la pleine mer de ${hhmm(pm.t)}, quand la mer montante rapproche les oiseaux du bord.` : '');
         } catch (e) { /* la marée est un complément : les observations restent affichées */ }
@@ -683,7 +657,7 @@
           <p class="petit2" style="margin:5px 0 0">${meilleurs.length ? `Ici, on signale le plus en ${meilleurs.join(', ')}. ` : ''}Une part compare les espèces entre elles : ce n'est pas une chance de les voir.</p>`;
       } catch (e) { if (moi === q6.tourSite) cible.innerHTML = '<p class="petit2">Le site n\'a pas pu être lu (la base d\'observations ne répond pas).</p>'; }
     },
-    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'postes-nom', 'postes', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps', 'mer'); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
+    fermer(app) { q6.dernier = null; q6.tourSite = (q6.tourSite || 0) + 1; app.retirer('oiseaux-site', 'postes-nom', 'postes', 'oiseaux-pictos', 'oiseaux', 'rnn', 'zps'); laMer.montrer(true); laMer.rendre(); if (map.getSource('oiseaux')) map.removeSource('oiseaux'); }
   };
   // ---------- 7. Coquillages : les bouchots, et les huîtres et les moules sauvages ----------
   /* Les bouchots du fond de baie (BD TOPO de l'IGN, vérifiés sur la photo : ce sont les files de pieux à moules) sont
@@ -878,14 +852,16 @@
     fermer(app) { qAlgues.dernier = null; app.retirer('algues-nom', 'algues-cercles', 'algues-pts', 'algues-bord', 'algues-sites', 'algues-bassin', 'algues-communes', 'algues'); app.sansBulle(); }
   };
 
-    [q1, q3, q4, q2].forEach(q => famille('Mer', q));
+    // La marée d'abord, puis ce qu'elle permet, ce qu'elle découvre, jusqu'où elle pourrait monter, et ce qu'il y a dessous.
+    [q1, q4, q3, q2].forEach(q => famille('Mer', q));
     famille('Mer', P.themes.profondeurs);
-    famille('Mer', qAlgues);
     // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
-    famille('Vie de la baie', q6);
-    famille('Vie de la baie', P.themes.poissons);
-    famille('Vie de la baie', qCoq);
-    famille('Vie de la baie', P.themes.natures);
+    famille('Nature', Socle.sortiesOiseaux({ maree: { lire: maree, niveau, extremes } }));
+    famille('Nature', q6);
+    famille('Nature', P.themes.poissons);
+    famille('Nature', qCoq);
+    famille('Nature', qAlgues);
+    famille('Mer', P.themes.natures);
 
     /* Bulle d'un point touché sans thème : sur l'estran, la mer à cet endroit en ce moment, et l'heure où elle l'atteint
        ou le découvre dans les treize heures qui viennent. Le relief est celui de l'estran (LiDAR, NGF), comme la mer
@@ -1007,14 +983,29 @@
   const qBus = Socle.bus.theme({ url: '../transports/baie.json', reseaux: 'Le réseau TUB de Saint-Brieuc et les cars BreizhGo qui desservent la baie (Paimpol, Lamballe, Erquy, Guingamp, Rostrenen…)' });
 
   // Se déplacer : à vélo, en bus.
-  famille('Se déplacer', qVelo);
-  famille('Se déplacer', qBus);
+  famille('Sortir', qVelo);
+  famille('Sortir', qBus);
   // Météo : le temps des trois jours (pour une balade à vélo), puis le vent au sol et en altitude.
-  // La carte en breton : noms d'OpenStreetMap (marees/noms-bretons.json, relais/noms_bretons.py), racines expliquées.
-  app.question(Socle.breton({ url: '../marees/noms-bretons.json' }));
-  famille('Météo', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true, point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
-  famille('Météo', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent au sol', unite: 'kmh' }));
-  famille('Météo', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
+  /* Le ciel étoilé, pour Alban. Noirceur du ciel : baie/lueur.json, préparé par « python3 relais/lueur.py baie » (lumière vue du
+     satellite). Positions des lieux : BD TOPO (IGN). */
+  app.question(Socle.etoiles({ fuseau: 'Europe/Paris', lueur: 'lueur.json',
+    lieux: [
+      { nom: 'Pointe de Minard', ll: [-2.92936, 48.75434], note: 'Falaise face au large, sans une lumière devant soi : le ciel le plus noir de la côte.' },
+      { nom: 'Cap Fréhel', ll: [-2.31813, 48.68831], note: 'Le phare tourne toute la nuit : mets-toi dos à lui, face à la mer.' },
+      { nom: 'Pointe de Plouha', ll: [-2.88325, 48.69002], note: 'En haut des falaises, l\'horizon ouvert sur la baie, vers l\'est.' },
+      { nom: 'Gwin Zégal', ll: [-2.89541, 48.69769], note: 'Au-dessus du petit port où les bateaux s\'amarrent à des troncs d\'arbres.' },
+      { nom: 'Plage de Bréhec', ll: [-2.94703, 48.72592], note: 'On y arrive en voiture ; la plage regarde l\'est.' },
+      { nom: 'Étang de Bosméléac', ll: [-2.90186, 48.3], note: 'Dans les terres, au bord de l\'eau : par nuit sans vent, les étoiles s\'y reflètent.' },
+      { nom: 'Mont Bel-Air', ll: [-2.5832, 48.32266], note: 'Le haut du Méné : l\'horizon est dégagé de tous les côtés.' },
+      { nom: 'Cap d\'Erquy', ll: [-2.4891, 48.64534], note: 'Au bout du cap, la lande et la mer tout autour.' },
+      { nom: 'Pointe des Guettes', ll: [-2.66945, 48.5356], note: 'À Hillion, entre les deux anses ; Saint-Brieuc éclaire l\'ouest, regarde vers le nord.' },
+      { nom: 'Pointe du Roselier', ll: [-2.71555, 48.55574], note: 'La plus proche de Saint-Brieuc : la ville éclaircit le sud, le large reste sombre.' }
+    ],
+    note: 'Ici l\'étoile Polaire est à mi-hauteur du ciel, plein nord, et la Grande Ourse ne se couche jamais. Le cœur de la Voie lactée se voit en été, bas vers le sud.',
+    saison: (mois, jour) => mois === 6 || (mois === 7 && jour < 12) ? 'Autour du solstice d\'été, la nuit noire ne dure guère, vers 2 h du matin.' : mois === 8 && jour >= 9 && jour <= 15 ? 'C\'est le moment des Perséides : une étoile filante toutes les quelques minutes, surtout après minuit.' : mois === 12 && jour >= 11 && jour <= 16 ? 'C\'est le moment des Géminides, les étoiles filantes les plus nombreuses de l\'année.' : '' }));
+  famille('Temps', Socle.previsions.theme({ fuseau: 'Europe/Paris', creneaux: true, point: [-2.7571, 48.5186], note: 'À l\'ouverture : la maison.' }));
+  famille('Temps', Socle.vent.theme({ fuseau: 'Europe/Paris', theme: 'Vent' }));
+  famille('Temps', Socle.vent.nappes({ fuseau: 'Europe/Paris', exageration: 4, theme: 'Vent en altitude' }));
 
   // Le fond en direct, sans thème ouvert : la pluie (radar de loin, signe « Il pleut ici » ou « Pluie vers 14 h 30 » de
   // près), la lumière du soleil de l'heure.

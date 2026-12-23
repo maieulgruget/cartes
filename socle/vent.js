@@ -38,15 +38,15 @@
   }
   const force = w => Math.hypot(w[0], w[1]);
   const provenance = w => (Math.atan2(-w[0], -w[1]) / RAD + 360) % 360;
-  /* Unité d'affichage : les nœuds en mer (par défaut), les km/h à terre (opts.unite = 'kmh'). Les calculs restent en nœuds. */
-  const KMH = 1.852, enKmh = kn => Math.round(kn * KMH), dire2 = (kn, u) => u === 'kmh' ? enKmh(kn) + ' km/h' : Math.round(kn) + ' nœuds';
+  /* Unité d'affichage : les km/h, que tout le monde lit ; les nœuds pour la carte de voile (opts.unite = 'noeuds'). Les calculs restent en nœuds. */
+  const KMH = 1.852, enKmh = kn => Math.round(kn * KMH), dire2 = (kn, u) => u !== 'nd' ? enKmh(kn) + ' km/h' : Math.round(kn) + ' nœuds';
   /* Petite flèche du vent pour les bulles : elle pointe là où va le vent, et tient compte de la rotation de la carte
      (un vent d'ouest pointe vers la droite de l'écran tant que le nord est en haut). */
   const fleche = (w, map) => { if (force(w) < 1) return ''; const a = (provenance(w) + 180 - (map ? map.getBearing() : 0)) % 360;
     return `<svg viewBox="-10 -10 20 20" width="18" height="18" style="vertical-align:-4px;margin-right:4px" aria-hidden="true"><circle r="9.2" fill="rgba(26,46,74,0.85)"/><g transform="rotate(${a.toFixed(0)})"><path d="M0-7L4.2 3.5 0 1.4-4.2 3.5z" fill="#ffffff"/><path d="M0 1.4V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round"/></g></svg>`; };
-  const phrase = (w, u) => { const kn = force(w); return kn < 1 ? 'calme' : `<span class="fort">${dire2(kn, u)}</span> de ${rose(provenance(w))} (force ${beaufort(kn)}), rafales ${u === 'kmh' ? enKmh(w[2]) : Math.round(w[2])}`; };
+  const phrase = (w, u) => { const kn = force(w); return kn < 1 ? 'calme' : `<span class="fort">${dire2(kn, u)}</span> de ${rose(provenance(w))} (force ${beaufort(kn)}), rafales ${u !== 'nd' ? enKmh(w[2]) : Math.round(w[2])}`; };
   // Libellés des classes de la légende, dans l'unité choisie.
-  const libelles = u => u !== 'kmh' ? CLASSES.map(k => k[2]) : CLASSES.map((k, i) => { const bas = i ? enKmh(CLASSES[i - 1][0]) : 0; return i === CLASSES.length - 1 ? bas + ' et plus' : bas + ' à ' + (enKmh(k[0]) - 1); });
+  const libelles = u => u === 'nd' ? CLASSES.map(k => k[2]) : CLASSES.map((k, i) => { const bas = i ? enKmh(CLASSES[i - 1][0]) : 0; return i === CLASSES.length - 1 ? bas + ' et plus' : bas + ' à ' + (enKmh(k[0]) - 1); });
 
   // Vent d'un seul point sur 24 heures (gardé vingt minutes).
   const memoPoint = new Map();
@@ -68,7 +68,7 @@
 
   function theme(opts) {
     opts = opts || {};
-    const F = opts.fuseau || 'Europe/Paris', UN = opts.unite === 'kmh' ? 'kmh' : 'nd';
+    const F = opts.fuseau || 'Europe/Paris', UN = opts.unite === 'noeuds' ? 'nd' : 'kmh';
     let ch = null, h = 0, toile = null, anim = null, tour = 0, vider = null, taille = null;
     const parts = [];
 
@@ -177,7 +177,7 @@
   }
   function nappes(opts) {
     opts = opts || {};
-    const F = opts.fuseau || 'Europe/Paris', EX = opts.exageration || 3, UN = opts.unite === 'kmh' ? 'kmh' : 'nd';
+    const F = opts.fuseau || 'Europe/Paris', EX = opts.exageration || 3, UN = opts.unite === 'noeuds' ? 'nd' : 'kmh';
     const NIV = opts.niveaux || [{ cle: '10m', alt: null, nom: 'au sol', coul: '#ffffff' }, { cle: '975hPa', alt: 300, nom: 'vers 300 m', coul: '#ffd166' }, { cle: '900hPa', alt: 1000, nom: 'vers 1 000 m', coul: '#ff7b9c' }];
     let ch = null, h = 0, toile = null, anim = null, tour = 0, vider = null, dpr = 1, M = null;
     const masques = new Set(), parts = NIV.map(() => []);

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Noms bretons des lieux d'une côte, d'après OpenStreetMap (attribut name:br), pour le thème « Breton » (socle/breton.js).
+"""Noms bretons des lieux d'une côte, d'après OpenStreetMap (attribut name:br), pour le fond « En breton » (socle/breton.js).
 
     python3 relais/noms_bretons.py marees          (écrit marees/noms-bretons.json)
 
@@ -68,7 +68,7 @@ def main():
     print(len(liste), 'noms gardés :', dict(cpt), '; voies écartées :', voies, '; bâtiments, services et autres écartés :', autres)
     if len(liste) < 30: sys.exit('relevé presque vide : fichier précédent gardé')
     sortie = Path(__file__).resolve().parent.parent / nom / 'noms-bretons.json'
-    sortie.write_text(json.dumps({'date': datetime.date.today().isoformat(), 'source': 'OpenStreetMap (ODbL), attribut name:br', 'champs': ['sorte', 'lon', 'lat', 'nom', 'breton'],
+    sortie.write_text(json.dumps({'date': datetime.date.today().isoformat(), 'source': 'OpenStreetMap (ODbL), attribut name:br', 'zone': [ZONES[nom][1], ZONES[nom][0], ZONES[nom][3], ZONES[nom][2]], 'champs': ['sorte', 'lon', 'lat', 'nom', 'breton'],
                                   'sortes': {'c': 'commune', 'v': 'village ou hameau', 'r': 'côte et relief', 'e': 'eau', 'l': 'lieu-dit'}, 'liste': liste}, ensure_ascii=False, separators=(',', ':')))
     print(sortie, sortie.stat().st_size, 'octets')
 

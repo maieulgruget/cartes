@@ -44,7 +44,8 @@
   function installer(app, opts) {
     opts = Object.assign({ radar: true, vent: true, soleil: true, gel: false, ombres: false, houle: false, neige: null, nuit: false, pluie: false }, opts || {});
     // Ce que le direct a à dire (altitude du 0 °C, houle et eau) va au sous-titre ; en « carte seule », il se tait.
-    const titres = {}, titrer = () => { const t = ['pluie', 'gel', 'vent', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); app.sousTitre(libre && t ? t : null); };
+    let dit = false;   // ne rend le sous-titre que s'il l'avait pris : la carte peut y écrire autre chose (la marée)
+    const titres = {}, titrer = () => { const t = ['pluie', 'gel', 'vent', 'houle'].map(k => titres[k]).filter(Boolean).join(' · '); if (libre && t) app.sousTitre(t); else if (dit) app.sousTitre(null); dit = !!(libre && t); };
     const map = app.map, avant = map.getLayer('analyses') ? 'analyses' : undefined;
     let libre = !app.active;
     // Les réglages « En ce moment » de la liste des fonds : la neige du jour, la lumière de l'heure.
@@ -52,7 +53,7 @@
     /* La pluie (radar et signe) ne se pose que sur le fond gris : sur le Plan IGN HD et les autres fonds, elle brouillait la
        carte. Sur le gris, elle est allumée d'office et s'éteint d'un toucher (« Pluie » dans la liste des fonds). */
     const pluieChoix = (opts.pluie || opts.radar) && app.enDirect ? app.enDirect('pluie', 'Pluie', 'sur le fond gris : radar de loin, signe de près', a => majPluie(a)) : oui;
-    const pluieOn = () => pluieChoix() && app.fond === 'gris';
+    const pluieOn = () => pluieChoix() && app.surGris;
     function majPluie() {
       if (pluieOn()) { radar(); pluie(true); if (map.getLayer('direct-radar')) map.setLayoutProperty('direct-radar', 'visibility', libre ? 'visible' : 'none'); }
       else { cacher('direct-radar'); direPluie(null); }
