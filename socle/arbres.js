@@ -1,8 +1,8 @@
 /* Les arbres un par un. Autour du centre de la vue, par carrés de 400 m, la carte lit la hauteur de végétation du LiDAR HD
    de l'IGN (un point par mètre) : chaque sommet local est pris pour une cime, on mesure son houppier, et la carte y dresse
    un arbre à la hauteur et à la largeur relevées, d'un modèle qui dépend du lieu (voir « Quel arbre ? »). Le dessin est
-   fait par socle/arbres3d.js. Deux entrées : le bouton « Arbres » des cartes, et le thème « Cimes » (hauteurs en couleurs),
-   pensé pour préparer un vol de drone : où sont les arbres hauts, et jusqu'où montent-ils.
+   fait par socle/arbres3d.js. Deux entrées : le bouton « Arbres » des cartes, et le thème « Arbres »
+   (les sortes en couleurs, ou les hauteurs : où sont les arbres hauts, et jusqu'où montent-ils, pour un vol de drone).
 
    Reprend ce que le jumeau de Mandelieu a appris : pied au milieu du houppier et non sous la plus haute branche ; un arbre
    doit être vert sur la photo infrarouge (sans quoi mâts, grues et angles de façade deviennent des arbres) ; hors des
@@ -12,6 +12,14 @@
   const S = window.Socle, ICI = document.currentScript ? document.currentScript.src : location.href;
   const CLASSES = [[3, '#b5d86a', '3 à 5 m'], [5, '#7fb069', '5 à 10 m'], [10, '#3f8f5a', '10 à 20 m'], [20, '#e0a458', '20 à 30 m'], [30, '#e63946', 'plus de 30 m']];
   const classe = h => { let j = 0; while (j < CLASSES.length - 1 && h >= CLASSES[j + 1][0]) j++; return j; };
+  /* Les sortes d'arbres du thème « Arbres » : clé, nom, couleur, modèles réunis. L'ordre est celui de la planche de vignettes
+     (socle/arbres-vignettes.webp, une case de 96 points chacune, tirée des modèles). Les deux dernières ne servent qu'aux
+     forêts vues de loin, que l'IGN décrit parfois sans dire mieux. */
+  const SORTES = [['chene', 'Chênes', '#a8742a', ['chene']], ['chenevert', 'Chênes verts', '#6b6b1f', ['chenevert']], ['hetre', 'Hêtres, grands feuillus', '#e08a3c', ['hetre']], ['feuillu', 'Autres feuillus', '#93b843', ['feuillu']], ['platane', 'Platanes', '#b98bd0', ['platane']],
+    ['peuplier', 'Peupliers', '#e6c93a', ['peuplier']], ['pin', 'Pins', '#2f9a78', ['pinparasol', 'pinalep', 'pinsylvestre']], ['sapin', 'Sapins et épicéas', '#1f5c93', ['epicea']], ['meleze', 'Mélèzes', '#d9536f', ['meleze']], ['cedre', 'Cèdres', '#5a3e8e', ['cedre']], ['cypres', 'Cyprès', '#8f6fd1', ['cypres']],
+    ['olivier', 'Oliviers', '#9aa88f', ['olivier']], ['palmier', 'Palmiers', '#18a7b5', ['palmier', 'cocotier']], ['tropical', 'Arbres tropicaux', '#3fae49', ['tropical']], ['arbuste', 'Arbustes', '#bfae8e', ['arbuste']], ['coniferes', 'Conifères mêlés', '#4a7f9e', []], ['mixte', 'Forêt mêlée', '#7f9a86', []]];
+  const SORTE = {}; SORTES.forEach((f, k) => f[3].forEach(t => { SORTE[t] = k; }));
+  const RANG = cle => SORTES.findIndex(f => f[0] === cle), groupeDe = a => SORTE[a.type] * 8 + classe(a.h);   // ce que l'on masque : une sorte, une classe de hauteur, ou les deux
   const MNH = 'IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.WGS84G';   // hauteur au-dessus du sol : la différence des deux relevés, déjà faite par l'IGN
 
   // ---------- Repérer les arbres ----------
@@ -157,7 +165,7 @@
     if (lat < 0) return alt < 500 ? 'tropique' : alt < 1700 ? 'hauts' : 'sommets';
     if (lon > 8.4 && lat < 43.1) return alt < 900 ? 'midi' : 'montagne';
     if (lat < 44.4 && lon > 2.5) return alt < 850 ? 'midi' : 'montagne';
-    if (lon > 5 && alt > 850) return 'montagne';
+    if (lon > 5 && alt > 550) return 'montagne';   // les vallées des Alpes du Nord ont déjà les épicéas et les hêtres de la montagne
     return lon < 0.5 && lat > 45.5 ? 'ouest' : 'plaine';
   }
   // Un type tiré dans une liste [type, part, type, part…], d'après un nombre de 0 à 1.
@@ -187,7 +195,9 @@
     // Les voisins se ressemblent : sept arbres sur dix suivent le tirage de leur coin (une cinquantaine de mètres), un alignement garde ainsi son essence.
     const x = alea(X, Y, 2) < 0.7 ? alea(Math.floor(X / 48), Math.floor(Y / 48), 3) : seul, conif = a.conif == null ? 0.4 : a.conif, resineux = conif > 0.62 || (conif > 0.38 && seul < (conif - 0.38) / 0.24), petit = a.h < 4.2;
     const foret = ctx.foret, essence = foret && nu(foret.essence), tfv = foret ? nu(foret.tfv) : '', bois = nu(ctx.bois);
-    const deux = r => tirer((r ? CONIFERES : FEUILLUS)[p](a, a.sol), x);
+    // Dans un bois, pas d'arbres de parc ni d'avenue : platanes, cèdres et cyprès y sont trop rares pour être supposés.
+    const enBois = !!foret || /foret|bois/.test(bois), deParc = new Set(['platane', 'cedre', 'cypres']);
+    const deux = r => { let l = (r ? CONIFERES : FEUILLUS)[p](a, a.sol); if (enBois) { const s = l.filter((v, k) => !deParc.has(l[k - k % 2])); if (s.length) l = s; } return tirer(l, x); };
     if (petit && !(essence && /pin|sapin|meleze|douglas/.test(essence))) return [p === 'midi' && !resineux && a.r > 1.2 && x < 0.4 ? 'olivier' : 'arbuste', 'taille'];
     if (essence && essence !== 'nc') {
       if (/peupleraie/.test(tfv)) return ['peuplier', 'foret'];
@@ -214,8 +224,8 @@
     const f = [];
     cimes.forEach((a, n) => {
       const rayon = Math.min(3.2, 0.7 + 0.08 * a.h), kx = 1 / (111320 * Math.cos(a.lat * Math.PI / 180)), ky = 1 / 110540, j = classe(a.h), vert = VERTS[(n * 7 + Math.round(a.h)) % 3];
-      f.push({ type: 'Feature', properties: { n, c: j, base: 0, haut: a.h * 0.32, vert: '#6b5744', couleur: '#6b5744' }, geometry: { type: 'Polygon', coordinates: [anneau(a, Math.max(0.2, rayon * 0.1), kx, ky)] } });   // le tronc
-      for (const [b, t, part] of TRANCHES) f.push({ type: 'Feature', properties: { n, c: j, base: a.h * b, haut: a.h * t, vert, couleur: CLASSES[j][1] }, geometry: { type: 'Polygon', coordinates: [anneau(a, rayon * part, kx, ky)] } });
+      f.push({ type: 'Feature', properties: { n, g: groupeDe(a), sorte: SORTES[SORTE[a.type]][2], c: j, base: 0, haut: a.h * 0.32, vert: '#6b5744', couleur: '#6b5744' }, geometry: { type: 'Polygon', coordinates: [anneau(a, Math.max(0.2, rayon * 0.1), kx, ky)] } });   // le tronc
+      for (const [b, t, part] of TRANCHES) f.push({ type: 'Feature', properties: { n, g: groupeDe(a), sorte: SORTES[SORTE[a.type]][2], c: j, base: a.h * b, haut: a.h * t, vert, couleur: CLASSES[j][1] }, geometry: { type: 'Polygon', coordinates: [anneau(a, rayon * part, kx, ky)] } });
     });
     return { type: 'FeatureCollection', features: f };
   }
@@ -252,25 +262,25 @@
      relit pas le LiDAR, et la carte ne s'alourdit pas sans fin. Elle reste allumée d'un thème à l'autre, jusqu'à ce qu'on
      l'éteigne. */
   const COTE = 400, MARGE = 14, ZMIN = 15.4, PLEIN = 16.1, VOILE = 0.82;   // les arbres arrivent un peu après les bâtiments en volume, en fondu jusqu'au zoom PLEIN, et laissent toujours deviner la carte (opacité VOILE)
-  const PETIT = Math.min(window.innerWidth, window.innerHeight) < 700, VUS = PETIT ? 6 : 9, GARDES = PETIT ? 12 : 18;   // un téléphone lit et garde moins de carrés
+  const PETIT = Math.min(window.innerWidth, window.innerHeight) < 700, VUS = PETIT ? 6 : 9, GARDES = PETIT ? 12 : 18, VUS_LARGE = PETIT ? 20 : 30;   // un téléphone lit et garde moins de carrés
   const TONS = { ortho: [0.74, 0.86], recent: [0.74, 0.86], infrarouge: [0.9, 0.7], gris: [1.05, 0.84], ombrage: [1, 0.8], photo1950: [0.95, 0.35] };   // clarté et saturation, pour que les arbres tiennent au fond : la photo est sombre, le gris est sobre
   const SANS_OMBRE = new Set(['ortho', 'recent', 'infrarouge', 'photo1950']);   // la photo a déjà ses ombres
   function couche(app) {
     if (app._arbres) return app._arbres;
     const m = app.map, masques = new Set(), carres = new Map(), enCours = new Set();
-    let tour = 0, minuterie = null, pasLon = 0, horloge = 0, opacite = VOILE, moteur = null, modeles = null, origine = null, echelle = 1, cadre = false, aReposer = false, saison = 'ete'; try { saison = localStorage.getItem('arbres:saison') || 'ete'; } catch (e) { /* sans mémoire : l'été */ }
+    let tour = 0, minuterie = null, pasLon = 0, horloge = 0, opacite = VOILE, zmin = ZMIN, plein = PLEIN, large = false, moteur = null, modeles = null, origine = null, echelle = 1, cadre = false, aReposer = false, saison = 'ete'; try { saison = localStorage.getItem('arbres:saison') || 'ete'; } catch (e) { /* sans mémoire : l'été */ }
     const pasLat = COTE / 110540, webgl2 = () => { const gl = m.painter && m.painter.context && m.painter.context.gl; return !!(gl && gl.texStorage2D) && !!window.Arbres3D; };
     // Carrés à montrer : autour du point regardé, un peu plus loin devant que derrière (en vue inclinée, l'écran montre surtout devant).
     const voulus = () => {
       const ctr = m.getCenter(); if (!pasLon) pasLon = COTE / (111320 * Math.cos(ctr.lat * Math.PI / 180));
-      const kx = 111320 * Math.cos(ctr.lat * Math.PI / 180), ky = 110540, parPoint = 78271.5 * Math.cos(ctr.lat * Math.PI / 180) / Math.pow(2, m.getZoom()), pan = m.getContainer(), portee = Math.max(180, Math.min(760, 0.62 * parPoint * Math.max(pan.clientWidth, pan.clientHeight)));
+      const kx = 111320 * Math.cos(ctr.lat * Math.PI / 180), ky = 110540, parPoint = 78271.5 * Math.cos(ctr.lat * Math.PI / 180) / Math.pow(2, m.getZoom()), pan = m.getContainer(), portee = Math.max(180, Math.min(large ? 1700 : 760, (large ? 0.75 : 0.62) * parPoint * Math.max(pan.clientWidth, pan.clientHeight)));
       const cap = m.getBearing() * Math.PI / 180, vers = [Math.sin(cap), Math.cos(cap)], devant = m.getPitch() > 35 ? 0.65 : 1, l = [], i0 = Math.floor(ctr.lng / pasLon), j0 = Math.floor(ctr.lat / pasLat);
-      for (let i = i0 - 3; i <= i0 + 3; i++) for (let j = j0 - 3; j <= j0 + 3; j++) {
+      const R = large ? 5 : 3; for (let i = i0 - R; i <= i0 + R; i++) for (let j = j0 - R; j <= j0 + R; j++) {
         // point du carré le plus proche du centre de la vue
         const x = Math.max(i * pasLon - ctr.lng, Math.min(0, (i + 1) * pasLon - ctr.lng)) || (ctr.lng < i * pasLon ? i * pasLon - ctr.lng : 0), y = Math.max(j * pasLat - ctr.lat, Math.min(0, (j + 1) * pasLat - ctr.lat)) || (ctr.lat < j * pasLat ? j * pasLat - ctr.lat : 0), dx = x * kx, dy = y * ky, av = dx * vers[0] + dy * vers[1], cote = Math.abs(dx * vers[1] - dy * vers[0]);
         const d = Math.hypot(cote, av > 0 ? av * devant : av * (devant < 1 ? 1.7 : 1)); if (d <= portee) l.push([i, j, d + 0.12 * Math.hypot(((i + 0.5) * pasLon - ctr.lng) * kx, ((j + 0.5) * pasLat - ctr.lat) * ky)]);
       }
-      return l.sort((a, b) => a[2] - b[2]).slice(0, VUS);
+      return l.sort((a, b) => a[2] - b[2]).slice(0, large ? VUS_LARGE : VUS);
     };
     /* Forêts et bois : lus par blocs de trois carrés sur trois, une fois par bloc (le service compte les demandes). */
     const blocs = new Map();
@@ -329,7 +339,7 @@
           const X = Math.round(a.lon * 8e4), Y = Math.round(a.lat * 11e4), t = modeles.rang[a.type], x = modeles.types[t], { rvb: base, nu } = saisonner(a, x.rvb, saison === 'jour' ? jourDe(new Date()) : saison === 'ete' ? null : SAISONS[saison], saison === 'jour'), u = a.clair * (0.93 + 0.14 * alea(X, Y, 5)), jaune = (alea(X, Y, 6) - 0.5) * 0.10, q = (v, f) => Math.max(0, Math.min(255, Math.round(v * f)));
           // La largeur mesurée, tenue dans ce que l'espèce permet : un modèle trop étiré ne ressemble plus à rien.
           const nat = x.r / x.h, r = Math.max(a.h * nat * 0.55, Math.min(a.h * nat * 1.75, a.r));
-          a.dessin = { type: t, nu, r, cap: alea(X, Y, 4) * 6.28, rvb: q(base >> 16, u * (1 + jaune)) * 65536 + q(base >> 8 & 255, u) * 256 + q(base & 255, u * (1 - jaune)), rvb2: rvb(CLASSES[classe(a.h)][1]), groupe: classe(a.h) };
+          a.dessin = { type: t, nu, r, cap: alea(X, Y, 4) * 6.28, rvb: q(base >> 16, u * (1 + jaune)) * 65536 + q(base >> 8 & 255, u) * 256 + q(base & 255, u * (1 - jaune)), rvb2: rvb(c.mode === 'hauteur' ? CLASSES[classe(a.h)][1] : SORTES[SORTE[a.type]][2]), groupe: groupeDe(a) };
         }
         const p = maplibregl.MercatorCoordinate.fromLngLat([a.lon, a.lat]); l.push({ x: (p.x - origine.x) / echelle, y: (origine.y - p.y) / echelle, z: k.z[n], h: a.h, ...a.dessin });
       }); }
@@ -339,12 +349,12 @@
       id: 'cimes3d', type: 'custom', renderingMode: '3d', onAdd(carte, gl) { moteur = null; calque.gl = gl; }, onRemove() { if (moteur) moteur.liberer(); moteur = null; },
       render(gl, args) {
         if (!c.actif || !modeles || !origine) return;
-        const fondu = Math.min(1, (m.getZoom() - ZMIN + 0.05) / (PLEIN - ZMIN)); if (!(fondu > 0.02)) return;
+        const fondu = Math.min(1, (m.getZoom() - zmin + 0.05) / (plein - zmin)); if (!(fondu > 0.02)) return;
         if (!moteur) { moteur = window.Arbres3D.creer(gl, modeles); aReposer = true; }
         if (aReposer) garnir();
         // Mètres autour de l'origine → repère de la carte (0 à 1, y vers le sud) → écran. Le produit se fait en double précision : à cette échelle, la simple ferait trembler les arbres.
         const M = args.defaultProjectionData.mainMatrix, e = echelle, o = new Array(16); for (let r = 0; r < 4; r++) { o[r] = M[r] * e; o[4 + r] = -M[4 + r] * e; o[8 + r] = M[8 + r] * e; o[12 + r] = M[r] * origine.x + M[4 + r] * origine.y + M[12 + r]; }
-        c.stats = moteur.dessiner(o, { opacite: opacite * fondu, ton: TONS[app.fond] || [1, 1], couleurs: c.parHauteur, masques: masques.size ? new Set([...masques].map(Number)) : null });
+        c.stats = moteur.dessiner(o, { opacite: opacite * fondu, ton: TONS[app.fond] || [1, 1], couleurs: c.mode !== 'naturel', masques: masques.size ? masques : null });
       }
     };
     /* Ombres au sol : une image par carré, drapée sur la carte. Une tache douce par arbre, décalée du côté opposé au soleil
@@ -355,9 +365,9 @@
       const id = nomOmbre(cle); if (m.getSource(id) || !m.getLayer('analyses')) return;
       if (!tache) { tache = document.createElement('canvas'); tache.width = tache.height = 64; const x = tache.getContext('2d'), d = x.createRadialGradient(32, 32, 6, 32, 32, 32); d.addColorStop(0, 'rgba(24,34,44,1)'); d.addColorStop(0.62, 'rgba(24,34,44,.8)'); d.addColorStop(1, 'rgba(24,34,44,0)'); x.fillStyle = d; x.fillRect(0, 0, 64, 64); }
       const cv = document.createElement('canvas'), n = COTE * 1.5; cv.width = cv.height = n; const x = cv.getContext('2d'), e = n / COTE;
-      for (const a of k.arbres) { const px = (a.lon - k.b[0]) / (k.b[2] - k.b[0]) * n, py = (k.b[3] - a.lat) / (k.b[3] - k.b[1]) * n, r = Math.min(a.r, a.h * 0.6) * 1.18 * e, d = Math.min(9, a.h * 0.42) * e; x.save(); x.translate(px + d * 0.36, py + d * 0.34); x.rotate(0.76); x.drawImage(tache, -r - d * 0.28, -r, 2 * r + d * 0.56, 2 * r); x.restore(); }
+      for (const a of k.arbres) { if (masques.has(groupeDe(a))) continue; const px = (a.lon - k.b[0]) / (k.b[2] - k.b[0]) * n, py = (k.b[3] - a.lat) / (k.b[3] - k.b[1]) * n, r = Math.min(a.r, a.h * 0.6) * 1.18 * e, d = Math.min(9, a.h * 0.42) * e; x.save(); x.translate(px + d * 0.36, py + d * 0.34); x.rotate(0.76); x.drawImage(tache, -r - d * 0.28, -r, 2 * r + d * 0.56, 2 * r); x.restore(); }
       m.addSource(id, { type: 'canvas', canvas: cv, animate: false, coordinates: [[k.b[0], k.b[3]], [k.b[2], k.b[3]], [k.b[2], k.b[1]], [k.b[0], k.b[1]]] });
-      m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], ZMIN, 0, PLEIN, 0.3], 'raster-fade-duration': 0 }, layout: { visibility: SANS_OMBRE.has(app.fond) ? 'none' : 'visible' } }, 'analyses');
+      m.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], zmin, 0, plein, 0.3], 'raster-fade-duration': 0 }, layout: { visibility: SANS_OMBRE.has(app.fond) ? 'none' : 'visible' } }, 'analyses');
     }
     const oterOmbre = cle => app.retirer(nomOmbre(cle));
     if (app.surFond) app.surFond.push(f => { for (const cle of carres.keys()) if (m.getLayer(nomOmbre(cle))) m.setLayoutProperty(nomOmbre(cle), 'visibility', SANS_OMBRE.has(f) ? 'none' : 'visible'); });
@@ -374,15 +384,28 @@
       } else if (m.getSource('cimes3d')) m.getSource('cimes3d').setData(volumes(c.arbres));
       else {
         m.addSource('cimes3d', { type: 'geojson', data: volumes(c.arbres) });
-        m.addLayer({ id: 'cimes3d', type: 'fill-extrusion', source: 'cimes3d', paint: { 'fill-extrusion-color': ['get', c.parHauteur ? 'couleur' : 'vert'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'haut'], 'fill-extrusion-opacity': opacite, 'fill-extrusion-vertical-gradient': true } });
+        m.addLayer({ id: 'cimes3d', type: 'fill-extrusion', source: 'cimes3d', paint: { 'fill-extrusion-color': ['get', teinte()], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-height': ['get', 'haut'], 'fill-extrusion-opacity': opacite, 'fill-extrusion-vertical-gradient': true } });
       }
-      c.filtrer();
+      c.filtrer(false);
     }
+    const teinte = () => ({ naturel: 'vert', hauteur: 'couleur', sorte: 'sorte' })[c.mode];
     const c = {
-      actif: false, arbres: [], parHauteur: false, message: '', masques, cote: COTE, surChange: [], stats: null, get carres() { return carres.size; }, modele: a => { const x = modeles && modeles.types[modeles.rang[a.type]]; return x ? { nom: x.nom, su: SU[a.su] || '' } : null; },
+      /* mode : 'naturel' (le vert de chaque espèce), 'sorte' ou 'hauteur' (couleurs de la légende). choix : ce que l'on montre,
+         { sorte : la seule montrée, ou null ; sans : sortes masquées ; hauteurs : classes masquées }. */
+      actif: false, arbres: [], mode: 'naturel', choix: { sorte: null, sans: new Set(), hauteurs: new Set() }, message: '', cote: COTE, surChange: [], stats: null, get carres() { return carres.size; }, modele: a => { const x = modeles && modeles.types[modeles.rang[a.type]]; return x ? { nom: x.nom, su: SU[a.su] || '' } : null; },
       voiler(v) { if (v == null) v = VOILE; if (v === opacite) return; opacite = v; if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-opacity', v); m.triggerRepaint(); },
-      teinter() { if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-color', ['get', c.parHauteur ? 'couleur' : 'vert']); m.triggerRepaint(); },
-      filtrer() { if (!modeles && m.getLayer('cimes3d')) m.setFilter('cimes3d', masques.size ? ['!', ['in', ['get', 'c'], ['literal', [...masques].map(Number)]]] : null); m.triggerRepaint(); },
+      teinter() { if (!modeles && m.getLayer('cimes3d')) m.setPaintProperty('cimes3d', 'fill-extrusion-color', ['get', teinte()]); for (const k of carres.values()) for (const a of k.arbres) delete a.dessin; aReposer = true; m.triggerRepaint(); },
+      montre: a => !masques.has(groupeDe(a)),
+      filtrer(ombres) {
+        const { sorte, sans, hauteurs } = c.choix; masques.clear(); SORTES.forEach((f, s) => CLASSES.forEach((x, h) => { if ((sorte ? f[0] !== sorte : sans.has(f[0])) || hauteurs.has(String(h))) masques.add(s * 8 + h); }));
+        if (!modeles && m.getLayer('cimes3d')) m.setFilter('cimes3d', masques.size ? ['!', ['in', ['get', 'g'], ['literal', [...masques]]]] : null);
+        if (ombres !== false && modeles) for (const [cle, k] of carres) { oterOmbre(cle); ombre(cle, k); }   // un arbre masqué ne laisse pas son ombre
+        m.triggerRepaint();
+      },
+      // Vue large (le thème « Arbres ») : les arbres paraissent dès le zoom 14, sur plus de terrain ; le relevé est plus long.
+      get zmin() { return zmin; }, elargir(oui) {
+        if (oui === large) return; large = oui; zmin = oui ? 13.9 : ZMIN; plein = oui ? 14.3 : PLEIN; if (c.actif) { for (const [cle, k] of carres) { oterOmbre(cle); if (modeles) ombre(cle, k); } c.relever(); } m.triggerRepaint();
+      },
       // Feuillage : 'ete' (toujours vert), 'jour' (la date du jour), 'printemps', 'automne', 'hiver'. Gardé sur l'appareil, pour toutes les cartes.
       get saison() { return saison; }, saisonner(s) { saison = s; try { localStorage.setItem('arbres:saison', s); } catch (e) { /* sans mémoire */ } for (const k of carres.values()) for (const a of k.arbres) delete a.dessin; aReposer = true; m.triggerRepaint(); },
       encadrer(oui) { cadre = oui; if (c.actif && m.getSource('cimes-zone')) dessiner(); },   // le contour des carrés relevés, dans le thème seulement
@@ -398,20 +421,20 @@
       // Le relevé : les carrés que la vue montre et qui manquent encore sont lus dans le LiDAR, deux à la fois ; les autres sont repris tels quels.
       async relever() {
         const moi = ++tour;
-        if (m.getZoom() < ZMIN) { if (!c.arbres.length) { c.message = 'Zoome de plus près (un hameau, une ravine) : les arbres se dresseront autour du centre de la vue.'; prevenir(); } return; }
+        if (m.getZoom() < zmin) { if (!c.arbres.length) c.message = 'Approche la carte (un quartier, un vallon) : les arbres se dresseront un par un.'; prevenir(); return; }
         const l = voulus(), file = l.filter(([i, j]) => { const k = carres.get(i + '/' + j); return (!k || k.incomplet) && !enCours.has(i + '/' + j); });
         for (const [i, j] of l) { const k = carres.get(i + '/' + j); if (k) k.vu = ++horloge; }
         if (!file.length) return;
         const dire = !c.discret; if (dire) app.occupe(true, 'Relevé des arbres…'); let   // d'office, le relevé se fait sans rien annoncer
-          rates = 0, lus = 0;
+          rates = 0, lus = 0; const total = file.length;
         const suivant = async () => {
           for (let q; moi === tour && c.actif && (q = file.shift());) {
             const cle = q[0] + '/' + q[1]; enCours.add(cle);
-            try { const k = await lire(q[0], q[1]); if (!c.actif) return; k.vu = ++horloge; if (carres.has(cle)) oterOmbre(cle); carres.set(cle, k); lus++; while (carres.size > GARDES) { let vieux = null; for (const [n, x] of carres) if (!vieux || x.vu < carres.get(vieux).vu) vieux = n; oterOmbre(vieux); carres.delete(vieux); } dessiner(); c.message = c.arbres.length ? '' : 'Aucun arbre de plus de 3 m par ici.'; prevenir(); }
+            try { const k = await lire(q[0], q[1]); if (!c.actif) return; k.vu = ++horloge; if (carres.has(cle)) oterOmbre(cle); carres.set(cle, k); lus++; if (dire && lus < total) app.occupe(true, `Relevé des arbres : ${lus} carrés sur ${total}…`); while (carres.size > GARDES + (large ? VUS_LARGE : 0)) { let vieux = null; for (const [n, x] of carres) if (!vieux || x.vu < carres.get(vieux).vu) vieux = n; oterOmbre(vieux); carres.delete(vieux); } dessiner(); c.message = c.arbres.length ? '' : 'Aucun arbre de plus de 3 m par ici.'; prevenir(); }
             catch (e) { rates++; console.warn('Relevé des arbres', e); } finally { enCours.delete(cle); }
           }
         };
-        await Promise.all([suivant(), suivant()]);
+        await Promise.all(large ? [suivant(), suivant(), suivant()] : [suivant(), suivant()]);
         if (moi !== tour) return; if (dire) app.occupe(false);
         if (rates && !lus && !c.arbres.length) { c.message = 'Le LiDAR ne répond pas pour l\'instant.'; prevenir(); }
       }
@@ -422,22 +445,68 @@
     app._arbres = c; return c;
   }
 
+  /* Une forêt de la BD Forêt, rangée dans les mêmes sortes que les arbres (null : lande, formation herbacée). */
+  function sorteForet(p) {
+    const e = nu(p.essence), t = nu(p.tfv); if (/lande|herbac/.test(t)) return null;
+    if (/peupleraie/.test(t) || /peuplier/.test(e)) return 'peuplier';
+    if (e && !/^n[cr]$/.test(e)) for (const [m, l] of ESSENCES) if (m.test(e)) return SORTES[SORTE[l('plaine')[0]]][0];
+    return /^conifere/.test(e) ? 'coniferes' : /^feuillu/.test(e) ? 'feuillu' : 'mixte';
+  }
+
+  /* Le thème « Arbres ». Sur le fond gris, chaque arbre prend la couleur de sa sorte ; une rangée de vignettes montre les
+     sortes présentes et leur part, et un toucher n'en garde qu'une (« que les pins »). Deux autres lectures : par hauteur, ou
+     au naturel. De loin (zoom 11 à 14), avant les arbres, les forêts de l'IGN sont teintées dans les mêmes couleurs. */
   function cimes(opts) {
     opts = opts || {};
-    let ctl = null, suivi = null; const maj1 = t => t[0].toUpperCase() + t.slice(1);
-    // Le panneau : la phrase de réponse et la légende, d'après les arbres présents sur la carte.
+    let ctl = null, suivi = null, mode = 'sorte', fondAvant = null, bois = null, cleBois = null; const part = (n, t) => { const v = 100 * n / t; return v < 1 ? 'moins de 1 %' : Math.round(v) + ' %'; };
+    const deLoin = app => app.map.getZoom() < ctl.zmin;
+    // Ce que la carte montre en ce moment, compté : [[sorte, nombre ou surface]…], du plus présent au moins présent.
+    function compter(app) {
+      const n = new Map(); if (deLoin(app)) { if (bois) for (const f of bois.features) n.set(f.properties.s, (n.get(f.properties.s) || 0) + f.properties.ha); } else for (const a of ctl.arbres) { const f = SORTES[SORTE[a.type]][0]; n.set(f, (n.get(f) || 0) + 1); }
+      return [...n].sort((a, b) => b[1] - a[1]);
+    }
     function decrire(app, c) {
-      const etat = c.querySelector('.etat'), leg = c.querySelector('.legende'), arbres = ctl.arbres;
-      c.querySelector('.oter').textContent = ctl.actif ? 'Retirer les arbres' : 'Dresser les arbres';
+      const etat = c.querySelector('.etat'), leg = c.querySelector('.legende'), rang = c.querySelector('.essences'), loin = deLoin(app), arbres = ctl.arbres, choix = ctl.choix, l = compter(app), total = l.reduce((s, x) => s + x[1], 0);
+      if (choix.sorte && total && !l.some(x => x[0] === choix.sorte)) l.push([choix.sorte, 0]);   // la sorte choisie reste à l'écran, même absente d'ici
+      const nom = k => SORTES[RANG(k)][1], coul = k => SORTES[RANG(k)][2];
+      const html = l.length ? `<button data-e="" aria-pressed="${!choix.sorte}"><i class="es-v tous"></i><span>Tous</span></button>` + l.map(([k, n]) => `<button data-e="${k}" aria-pressed="${choix.sorte === k}"><i class="es-v"${RANG(k) < 15 ? ` style="background-image:url('${new URL('arbres-vignettes.webp', ICI).href}');background-position:-${RANG(k) * 48}px 0"` : ''}></i><span><b style="background:${coul(k)}"></b>${nom(k)}</span><small>${n ? part(n, total) : 'aucun ici'}</small></button>`).join('') : '';
+      if (rang.dataset.h !== html) { rang.dataset.h = html; rang.innerHTML = html; }
+      if (loin) {
+        etat.innerHTML = !bois ? (app.map.getZoom() < 11 ? 'Approche la carte : les forêts d\'abord, puis les arbres un par un.' : 'Lecture des forêts…') : !total ? 'Pas de forêt décrite dans cette vue. Approche pour voir les arbres un par un.' : (choix.sorte ? `<span class="fort">${nom(choix.sorte)}</span> : ${part((l.find(x => x[0] === choix.sorte) || [0, 0])[1], total)} des forêts de la vue.` : `Les forêts de la vue : surtout <span class="fort">${nom(l[0][0]).toLowerCase()}</span> (${part(l[0][1], total)}).`) + ' Approche pour voir les arbres un par un.';
+        app.legende(c, l.filter(x => x[1]).map(([k]) => ({ cle: k, couleur: coul(k), texte: nom(k) })), () => { choix.sorte = null; appliquer(app, c); }, choix.sans); return;
+      }
       if (!arbres.length) { etat.textContent = ctl.message || (ctl.actif ? 'Relevé des arbres…' : 'Arbres retirés.'); leg.innerHTML = ''; return; }
-      const hs = arbres.map(a => a.h).sort((x, y) => x - y), haut = arbres.reduce((x, y) => y.h > x.h ? y : x), compte = CLASSES.map(() => 0); arbres.forEach(a => compte[classe(a.h)]++);
-      etat.innerHTML = `<span class="fort">${arbres.length.toLocaleString('fr-FR')} arbres</span> relevés autour de la vue (${ctl.carres} carré${ctl.carres > 1 ? 's' : ''} de ${COTE} m). Le plus haut : <span class="fort">${Math.round(haut.h)} m</span> (cime à ${Math.round(haut.sol + haut.h)} m d'altitude) ; un sur deux dépasse ${Math.round(hs[hs.length >> 1])} m.`;
-      const par = new Map(); for (const a of arbres) { const x = ctl.modele(a); if (x) par.set(x.nom, (par.get(x.nom) || 0) + 1); }
-      const tri = [...par].sort((a, b) => b[1] - a[1]).slice(0, 4); if (tri.length) etat.innerHTML += ` <small class="sortes">Silhouettes : ${tri.map(([n, k]) => `${n} ${Math.max(1, Math.round(100 * k / arbres.length))} %`).join(', ')}.</small>`;
-      app.legende(c, CLASSES.map((k, j) => ({ cle: j, couleur: k[1], texte: `${k[2]} · ${compte[j]}` })).filter((it, j) => compte[j]), () => ctl.filtrer(), ctl.masques);
+      const vus = arbres.filter(ctl.montre), haut = vus.reduce((x, y) => !x || y.h > x.h ? y : x, null), hs = vus.map(a => a.h).sort((x, y) => x - y), sus = vus.filter(a => a.su === 'foret').length;
+      etat.innerHTML = !vus.length ? `Aucun arbre de cette sorte parmi les <span class="fort">${arbres.length.toLocaleString('fr-FR')}</span> relevés ici.`
+        : `<span class="fort">${choix.sorte ? nom(choix.sorte) + ' : ' : ''}${vus.length.toLocaleString('fr-FR')} arbre${vus.length > 1 ? 's' : ''}</span>${vus.length < arbres.length ? ` sur ${arbres.length.toLocaleString('fr-FR')}` : ''}, jusqu'à <span class="fort">${Math.round(haut.h)} m</span>. Un sur deux dépasse ${Math.round(hs[hs.length >> 1])} m ; la plus haute cime est à ${Math.round(haut.sol + haut.h)} m d'altitude. <small class="sortes">Sorte donnée par la carte des forêts de l'IGN pour ${part(sus, vus.length)} d'entre eux ; supposée pour les autres.</small>`;
+      if (mode === 'hauteur') { const compte = CLASSES.map(() => 0); arbres.forEach(a => { if (!choix.sorte || SORTES[SORTE[a.type]][0] === choix.sorte) compte[classe(a.h)]++; }); app.legende(c, CLASSES.map((k, j) => ({ cle: j, couleur: k[1], texte: `${k[2]} · ${compte[j]}` })).filter((it, j) => compte[it.cle]), () => appliquer(app, c), choix.hauteurs); }
+      else if (mode === 'sorte') app.legende(c, l.filter(x => x[1]).map(([k]) => ({ cle: k, couleur: coul(k), texte: nom(k) })), () => { choix.sorte = null; appliquer(app, c); }, choix.sans);
+      else { leg.innerHTML = ''; leg.classList.remove('active'); }
+    }
+    function appliquer(app, c) { ctl.filtrer(); teinterBois(app); decrire(app, c); }
+    // Les forêts vues de loin : une lecture par vue, du zoom 11 à l'apparition des arbres, en fondu avec eux.
+    function teinterBois(app) {
+      const m = app.map, { sorte, sans } = ctl.choix; if (!m.getLayer('cimes-forets')) return;
+      const f = sorte ? ['==', ['get', 's'], sorte] : ['!', ['in', ['get', 's'], ['literal', [...sans]]]]; m.setFilter('cimes-forets', f); m.setFilter('cimes-forets-bord', f);
+    }
+    async function lireBois(app, q) {
+      const m = app.map, z = m.getZoom(); if (z < 11 || z > ctl.zmin + 0.6 || m.getCenter().lat < 0) return;
+      const b = app.emprise(0.05), k = b.map(v => v.toFixed(3)).join(); if (k === cleBois) return; cleBois = k; app.occupe(true, 'Lecture des forêts…');
+      try {
+        const l = await wfs('LANDCOVER.FORESTINVENTORY.V2:formation_vegetale', 'essence,tfv,geom', b, 4000); if (app.active !== q || k !== cleBois) return;
+        const ky = 110.54, kx = 111.32 * Math.cos(m.getCenter().lat * Math.PI / 180), aire = a => { let s = 0; for (let i = 1; i < a.length; i++) s += a[i - 1][0] * a[i][1] - a[i][0] * a[i - 1][1]; return Math.abs(s) / 2 * kx * ky * 100; };
+        bois = { type: 'FeatureCollection', features: l.map(f => { const s = sorteForet(f.properties), g = f.geometry; if (!s || !g) return null; const ha = (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).reduce((t, p) => t + p.reduce((u, a, i) => u + (i ? -1 : 1) * aire(a), 0), 0); return { type: 'Feature', properties: { s, ha: +ha.toFixed(2), tfv: f.properties.tfv || '' }, geometry: g }; }).filter(Boolean) };
+        if (m.getSource('cimes-forets')) m.getSource('cimes-forets').setData(bois);
+        else {
+          const op = v => ['interpolate', ['linear'], ['zoom'], ctl.zmin, v, ctl.zmin + 0.6, 0], couleur = ['match', ['get', 's'], ...SORTES.flatMap(f => [f[0], f[2]]), '#7f9a86'];
+          m.addSource('cimes-forets', { type: 'geojson', data: bois, attribution: 'BD Forêt, IGN' });
+          m.addLayer({ id: 'cimes-forets', type: 'fill', source: 'cimes-forets', paint: { 'fill-color': couleur, 'fill-opacity': op(0.62) } }, 'analyses'); m.addLayer({ id: 'cimes-forets-bord', type: 'line', source: 'cimes-forets', paint: { 'line-color': couleur, 'line-width': 0.8, 'line-opacity': op(0.9) } }, 'analyses');
+        }
+        teinterBois(app);
+      } catch (e) { cleBois = null; console.warn('Forêts', e); } finally { if (k === cleBois || !cleBois) app.occupe(false); }
     }
     const q = Object.assign(opts.dans || {}, {
-      theme: opts.theme || 'Cimes', libelle: opts.libelle || 'Quelle hauteur, ces arbres ?',
+      theme: opts.theme || 'Arbres', libelle: opts.libelle || 'Quels arbres, et de quelle hauteur ?',
       schema: `<svg viewBox="0 0 320 130" role="img" aria-label="La hauteur d'un arbre est l'écart entre la surface relevée par le laser et le sol nu">
         <path d="M0 112 C60 104 110 110 170 100 S270 92 320 96 L320 130 L0 130Z" fill="currentColor" opacity="0.18"/>
         <path d="M0 112 C60 104 110 110 170 100 S270 92 320 96" fill="none" stroke="#b8963e" stroke-width="1.8"/>
@@ -446,28 +515,43 @@
         <g stroke="#6b5744" stroke-width="2.5"><path d="M62 86v22M170 70v30M268 88v6"/></g>
         <path d="M170 34 V100" stroke="#e63946" stroke-width="1.4"/><path d="M165 34h10M165 100h10" stroke="#e63946" stroke-width="1.4"/>
         <text x="180" y="62" style="fill:#e63946">hauteur</text><text x="6" y="50" style="fill:#7fb069">surface (laser)</text><text x="6" y="126" style="fill:#b8963e">sol nu</text></svg>`,
-      aide: 'La carte lit la hauteur de végétation du LiDAR HD : chaque sommet est pris pour une cime, et dressé en arbre à la hauteur et à la largeur mesurées. La silhouette suit l\'essence de la forêt quand l\'IGN la décrit (BD Forêt) ; ailleurs, elle est choisie d\'après la forme de l\'arbre, la photo infrarouge (conifère ou feuillu, juste environ trois fois sur quatre) et les arbres courants du pays : c\'est une supposition, pas un inventaire. Le relevé suit la carte, par carrés de 400 m, et garde les derniers carrés vus. Dans une forêt serrée, plusieurs arbres peuvent n\'en faire qu\'un, et un grand houppier en donner deux ; les bâtiments de la BD TOPO et ce qui n\'est pas vert sur la photo sont écartés, mais un pylône ou un rocher pris dans la végétation peut encore passer pour un arbre. Le relevé a quelques années : un arbre a pu pousser ou tomber. Pour un vol, garder une marge. Les arbres restent sur la carte quand on change de thème, jusqu\'à « Retirer les arbres ».',
+      aide: 'La couleur dit la sorte d\'arbre, et la rangée de vignettes la part de chacune ; touche une vignette pour ne garder que cette sorte, une couleur de la légende pour la masquer. « Par hauteur » colore selon la taille, « Au naturel » rend leur feuillage aux arbres. De loin, la carte montre les forêts décrites par l\'IGN (BD Forêt) ; en approchant, elle lit la hauteur de végétation du LiDAR HD : chaque sommet est pris pour une cime, et dressé en arbre à la hauteur et à la largeur mesurées. La sorte suit l\'essence de la forêt quand l\'IGN la décrit ; ailleurs (jardins, haies, rues), elle est choisie d\'après la forme de l\'arbre, la photo infrarouge (conifère ou feuillu, juste environ trois fois sur quatre) et les arbres courants du pays : c\'est une supposition, pas un inventaire. Dans une forêt serrée, plusieurs arbres peuvent n\'en faire qu\'un, et un grand houppier en donner deux ; les bâtiments de la BD TOPO et ce qui n\'est pas vert sur la photo sont écartés, mais un pylône ou un rocher pris dans la végétation peut encore passer pour un arbre. Le relevé a quelques années : un arbre a pu pousser ou tomber. Pour un vol, garder une marge.',
       async ouvrir(app) {
-        ctl = couche(app); ctl.discret = false; const saisons = app.saisonsArbres && app.saisonsArbres();
-        const c = app.repondre(q.libelle, `<p class="etat">Relevé des arbres…</p>
-          <div class="puces"><button class="teinte" aria-pressed="${ctl.parHauteur}">Hauteurs en couleurs</button><button class="oter">Retirer les arbres</button></div>${saisons ? `<div class="saisons" role="group" aria-label="Feuillage des arbres">${saisons.map(([k, n, coul]) => `<button data-s="${k}" aria-pressed="${ctl.saison === k}"><i style="background:${coul}"></i>${n}</button>`).join('')}</div>` : ''}<div class="legende"></div>
-          <p class="petit">Cimes repérées dans le LiDAR HD de l'IGN, par carrés de ${COTE} m autour du centre de la vue ; le relevé suit la carte. Touche un arbre pour sa hauteur, une classe de la légende pour la masquer. La hauteur et la largeur sont mesurées ; hors forêt, l'espèce est supposée.</p>`);
-        c.querySelector('.teinte').onclick = e => { ctl.parHauteur = !ctl.parHauteur; e.currentTarget.setAttribute('aria-pressed', ctl.parHauteur); ctl.teinter(); };
-        c.querySelector('.oter').onclick = () => { const oui = !ctl.actif; ctl.activer(oui); if (oui && app.approcherArbres) app.approcherArbres(); else if (!oui && app.oublierArbres) app.oublierArbres(); };
+        ctl = couche(app); ctl.discret = false; fondAvant = app.fond === 'gris' ? null : app.fond; if (fondAvant) app.mettreFond('gris');   // les couleurs se lisent sur le gris ; le fond d'avant revient à la fermeture
+        ctl.choix.sorte = null; ctl.choix.sans.clear(); ctl.choix.hauteurs.clear(); ctl.mode = mode; ctl.teinter(); bois = null; cleBois = null;
+        const saisons = app.saisonsArbres && app.saisonsArbres();
+        const c = app.repondre(q.libelle, `<p class="etat">Relevé des arbres…</p><div class="legende"></div><div class="vignettes essences"></div>
+          <div class="puces modes">${[['sorte', 'Par sorte'], ['hauteur', 'Par hauteur'], ['naturel', 'Au naturel']].map(([k, n]) => `<button data-v="${k}" aria-pressed="${mode === k}">${n}</button>`).join('')}</div>${saisons ? `<div class="saisons" role="group" aria-label="Feuillage des arbres">${saisons.map(([k, n, coul]) => `<button data-s="${k}" aria-pressed="${ctl.saison === k}"><i style="background:${coul}"></i>${n}</button>`).join('')}</div>` : ''}
+          <p class="petit">Arbres repérés dans le LiDAR HD de l'IGN, par carrés de ${COTE} m ; le relevé suit la carte et prend quelques secondes. Touche un arbre pour sa hauteur et sa sorte. Hors forêt, la sorte est supposée.</p>`);
+        const saison = c.querySelector('.saisons'), majSaison = () => { if (saison) saison.hidden = mode !== 'naturel'; }; majSaison();
+        c.querySelector('.modes').onclick = e => { const b = e.target.closest('button[data-v]'); if (!b) return; mode = ctl.mode = b.dataset.v; c.querySelectorAll('.modes button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (mode !== 'hauteur') ctl.choix.hauteurs.clear(); majSaison(); ctl.teinter(); appliquer(app, c); };
+        c.querySelector('.essences').onclick = e => { const b = e.target.closest('button[data-e]'); if (!b) return; ctl.choix.sorte = b.dataset.e && ctl.choix.sorte !== b.dataset.e ? b.dataset.e : null; ctl.choix.sans.clear(); app.sansBulle(); appliquer(app, c); };
         c.querySelectorAll('.saisons button').forEach(b => { b.onclick = () => { ctl.saisonner(b.dataset.s); c.querySelectorAll('.saisons button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); }; });
         suivi = () => { if (app.active === q) decrire(app, c); }; ctl.surChange.push(suivi);
-        decrire(app, c); ctl.encadrer(true); if (!ctl.actif) { if (app.approcherArbres) app.approcherArbres(); await ctl.activer(true); }
+        const suivre = async () => { decrire(app, c); await lireBois(app, q); if (app.active === q) decrire(app, c); };
+        ctl.elargir(true); ctl.voiler(0.96); ctl.encadrer(true); app.suivre(q, suivre);
+        if (app.map.getZoom() < 14.5) app.map.easeTo({ zoom: 14.7, pitch: Math.max(app.map.getPitch(), 50), duration: 1100 });
+        decrire(app, c); if (!ctl.actif) await ctl.activer(true);
       },
       toucher(app, ll) {
-        let mieux = null, dmin = 9; for (const a of ctl.arbres) { const d = app.distKm([a.lon, a.lat], [ll.lng, ll.lat]) * 1000; if (d < dmin) { dmin = d; mieux = a; } }
+        if (deLoin(app)) {
+          const f = app.map.getLayer('cimes-forets') && app.map.queryRenderedFeatures(app.map.project(ll), { layers: ['cimes-forets'] })[0]; if (!f) { app.sansBulle(); return; }
+          app.bulle(ll, `<span class="fort">${SORTES[RANG(f.properties.s)][1]}</span><small>${app.propre(f.properties.tfv)}</small>`); return;
+        }
+        const parPoint = 78271.5 * Math.cos(ll.lat * Math.PI / 180) / Math.pow(2, app.map.getZoom());   // au plus près du doigt : 9 m, ou une douzaine de points d'écran vu de plus loin
+        let mieux = null, dmin = Math.max(9, 12 * parPoint); for (const a of ctl.arbres) { if (!ctl.montre(a)) continue; const d = app.distKm([a.lon, a.lat], [ll.lng, ll.lat]) * 1000; if (d < dmin) { dmin = d; mieux = a; } }
         if (!mieux) { app.sansBulle(); return; }
         const x = ctl.modele(mieux);
         app.bulle({ lng: mieux.lon, lat: mieux.lat }, `<span class="fort">${mieux.h.toFixed(1).replace('.', ',')} m</span> de haut, houppier de ${Math.round(2 * mieux.r)} m${x ? `<small>${x.nom[0].toUpperCase() + x.nom.slice(1)} : ${x.su}</small>` : ''}<small>cime à ${Math.round(mieux.sol + mieux.h)} m d'altitude, sol à ${Math.round(mieux.sol)} m</small>`);
       },
-      // Plein écran : les deux bascules du panneau et la saison ; la légende des hauteurs, en haut, masque une classe d'un toucher.
-      plein() { return { rangees: ['.puces', '.saisons'] }; },
-      // Les arbres restent sur la carte, mais reprennent leur vert : les couleurs par hauteur n'ont de sens qu'avec ce thème et sa légende.
-      fermer() { if (ctl && suivi) ctl.surChange.splice(ctl.surChange.indexOf(suivi), 1); suivi = null; if (ctl) { ctl.encadrer(false); ctl.discret = true; } if (ctl && ctl.parHauteur) { ctl.parHauteur = false; ctl.teinter(); } }
+      // Plein écran : les vignettes des sortes, la lecture choisie, la saison (au naturel) ; la légende est en haut.
+      plein() { return { rangees: ['.essences', '.modes', '.saisons:not([hidden])'] }; },
+      // À la fermeture, tout revient : le fond d'avant, le vert des arbres, leur portée ordinaire ; ils restent si le fond les montre d'office ou si on les a demandés (socle.js, veillerArbres).
+      fermer(app) {
+        if (!ctl) return; if (suivi) ctl.surChange.splice(ctl.surChange.indexOf(suivi), 1); suivi = null; ctl.discret = true; app.retirer('cimes-forets-bord', 'cimes-forets'); bois = null; cleBois = null; app.occupe(false);
+        ctl.choix.sorte = null; ctl.choix.sans.clear(); ctl.choix.hauteurs.clear(); ctl.mode = 'naturel'; ctl.teinter(); ctl.filtrer(); ctl.elargir(false); ctl.encadrer(false); ctl.voiler();
+        if (fondAvant && app.fond === 'gris') app.mettreFond(fondAvant); fondAvant = null;
+      }
     });
     return q;
   }

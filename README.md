@@ -28,11 +28,11 @@ carte nationale ne répond pas. Le contour vient de Natural Earth (1/10 M), sauf
 sur ADMIN EXPRESS de l'IGN, pour que la carte voisine touche le Plan IGN sans blanc ni chevauchement ; la mer reste au fond
 choisi.
 
-`socle/` porte ce qui est commun : Plan IGN HD (fond d'ouverture ; son blanc du large est repeint en mer, son blanc de
-terre, là où l'IGN ne l'a pas encore produit, reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), fond gris, photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
+`socle/` porte ce qui est commun : fond gris (fond d'ouverture), Plan IGN HD (second dans la liste, fond d'ouverture de la Tarentaise et des cartes de La Réunion ; son blanc du large est repeint en mer, son blanc de
+terre, là où l'IGN ne l'a pas encore produit, reste blanc), carte au 1/25 000 (SCAN 25, clé grand public de l'IGN : usage personnel), photo, relief et carte géologique du BRGM (métropole) ; retour à la page des cartes ;
 panneau de thème ouvert ou réduit, carte libre par appui long, boussole, liste de fonds (cartes anciennes comprises) ;
 relief LiDAR HD lu à la volée (à l'échelle réelle, accentué sur demande), photo aérienne posée sur le sol nu (le bouton « Couvert » la
-drape sur le modèle de surface, où les maisons font des bosses), arbres dressés un par un et bâtiments en volume, d'office en vue 3D sur le Plan HD, le gris et la photo (deux boutons sous « Ma position », gardés en carte libre, les retirent ou les remettent ; l'appareil se souvient du choix), thèmes regroupés en
+drape sur le modèle de surface, où les maisons font des bosses), arbres dressés un par un et bâtiments en volume, d'office en vue 3D sur le Plan HD et la photo, à la demande ailleurs (deux boutons sous « Ma position », gardés en carte libre ; l'appareil se souvient du choix, fond par fond), thèmes regroupés en
 familles (une puce par famille, une rangée de sous-thèmes), signets, recherche, calculs (pentes, soleil, ombres portées).
 
 Sur ordinateur (fenêtre de plus de 900 × 560 points), le socle passe en disposition « bureau » : thèmes et réponse en
@@ -136,12 +136,17 @@ dans les bouquets serrés, et rien qui ne soit vert sur la photo infrarouge (mâ
 vient, dans l'ordre : de l'essence de la forêt (BD Forêt), du genre du bois (BD TOPO), de la forme mesurée, du conifère ou
 feuillu lu sur l'infrarouge (78 % de justes sur 10 200 arbres de peuplements purs, chaque secteur jugé avec une règle
 apprise sur les autres), et pour finir des arbres courants du pays à cette altitude. **Hors forêt, l'espèce est une
-supposition** : la bulle du thème « Arbres » le dit. Ils sont là d'office, en vue 3D, sur les fonds de tous les jours (Plan
-HD, gris, breton, photo), pas sur les cartes anciennes ou qui se lisent pour elles-mêmes ; le bouton sous « Ma position »
-les retire, ou les met partout. Un thème qui colore le sol (champignons, neige, terrain, lumière) les rend plus légers.
-Rien n'est chargé tant que la vue est lointaine. Le thème « Arbres », en bout de rangée, donne aussi leurs hauteurs, leurs sortes et le feuillage de
-saison (été d'origine, du jour, printemps, automne, hiver ; les persistants ne changent pas ; réglable aussi dans la liste
-des fonds). Ils arrivent en fondu entre les zooms 15,4 et 16,1, un peu transparents (`ZMIN`, `PLEIN`, `VOILE`).
+supposition** : la bulle du thème « Arbres » le dit. Ils sont là d'office, en vue 3D, sur le Plan
+HD et la photo ; ailleurs, et d'abord sur le gris, le bouton sous « Ma position » les met. Le choix est gardé par fond.
+`volumes: ['arbres']` ne laisse d'office que les arbres sur une carte (La Réunion), `volumes: []` rien (Tarentaise). Un thème
+qui colore le sol (champignons, neige, terrain, lumière) les rend plus légers. Rien n'est chargé tant que la vue est
+lointaine ; ils arrivent en fondu entre les zooms 15,4 et 16,1, un peu transparents (`ZMIN`, `PLEIN`, `VOILE`).
+
+Le thème **Arbres**, en bout de rangée, passe sur le fond gris et colore chaque arbre selon sa sorte. Une rangée de vignettes
+(`socle/arbres-vignettes.webp`, tirées des modèles) donne la part de chaque sorte ; en toucher une ne garde qu'elle. Autres
+lectures : par hauteur, ou au naturel avec le feuillage de saison. Les arbres y paraissent dès le zoom 14, sur plus de terrain
+(jusqu'à vingt carrés de 400 m sur un téléphone, le relevé prend donc plus longtemps) ; de plus loin, du zoom 11 au zoom 14, ce
+sont les forêts de la BD Forêt, dans les mêmes couleurs. À la fermeture, le fond d'avant revient.
 `arbres: false` les retire d'une carte du large ou du ciel, `arbres: 'bouton'` garde le bouton sans le thème.
 
 `socle/arbres3d.js` : le dessin de ces arbres, sans bibliothèque. Un modèle par type (dix-huit), envoyé une fois, et une
@@ -231,11 +236,17 @@ Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont
   - *réaliste* sur la photo aérienne : toits texturés par la photo (50 cm), murs teintés selon leur matériau (fichiers fonciers via la BD TOPO : granit, enduit, brique, bois…) sous un enduit clair commun, sans fenêtres inventées ;
   - *gris* et *plan*, sur les fonds dessinés : chaque toit de sa vraie couleur, lue sur la photo (la médiane de ses points éclairés, une par bâtiment, écrite d'avance dans les dalles par `relais/teinte_toits.py` : quelques Ko au lieu de la photo), murs ivoire sur le gris, crème et plus transparents sur le plan ;
   - *par usage* sur les autres fonds : murs selon l'usage BD TOPO, toits teintés selon leur matériau (ardoise, tuile, zinc, béton) ; un toit au matériau inconnu prend la teinte du pays (`toitDefaut` : `'ardoise'` en Bretagne).
-- **Quand** : d'office en vue 3D sur le Plan HD, le gris, le fond breton et la photo ; pas sur les cartes anciennes, marine ou au 1/25 000. Le bouton « Bâtiments », sous celui des arbres et gardé en carte libre, les retire ou les met partout ; l'appareil s'en souvient. Volumes simples (BD TOPO) dès le zoom 15, toits en pente LoD2 dès le zoom 16 ; « Chargement des bâtiments… » s'affiche pendant le téléchargement. Chaque bâtiment reconstruit remplace son bloc ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
+- **Quand** : d'office en vue 3D sur le Plan HD et la photo, sauf en Tarentaise et à La Réunion ; à la demande ailleurs. Le bouton « Bâtiments », sous celui des arbres et gardé en carte libre, les met ou les retire ; l'appareil s'en souvient, fond par fond. Volumes simples (BD TOPO) dès le zoom 15, toits en pente LoD2 dès le zoom 16 ; « Chargement des bâtiments… » s'affiche pendant le téléchargement. Chaque bâtiment reconstruit remplace son bloc ; ceux que Roofer n'a pas su reconstruire gardent le leur. Sur la photo, les volumes ramènent le relief au sol nu (le modèle de surface y dresse déjà les bâtiments).
 - **Poids** : par dalle, 0,05 à 1,5 Mo de maillage (gzip) et 0,2 à 0,6 Mo de photo (WebP, 2 048 px, chargée seulement en style réaliste). Seules les dalles à moins de 1,5 km du centre de la vue sont chargées (six au plus), avec three.js (chargé à ce moment-là seulement).
 - **Préparer** : `LOD2_COMMUNE=22278 LOD2_AUTOUR=500 LOD2_PHOTO=1 python3 relais/lod2.py baie -2.85 48.47 -2.69 48.55` (code INSEE, couronne en mètres, photo des toits, emprise ; Roofer : binaire Linux de leurs versions, chemin dans `ROOFER`). Une dalle prend un peu plus d'une minute ; relancer reprend où on s'était arrêté, `LOD2_RECONVERTIR=1` refait les fichiers sans relancer Roofer. Pour une autre carte : `lod2: 'lod2/'` dans sa configuration et `<script src="../socle/lod2.js">`.
 - **Tarentaise** : les villages des Chapelles (Montgirod, Picolard, Couverclaz…) et le centre de Bourg-Saint-Maurice, 29 dalles, 4 564 bâtiments, 2 Mo. `LOD2_MIN_BATI=15 python3 relais/lod2.py tarentaise 6.712 45.578 6.758 45.607` puis `… 6.752 45.605 6.790 45.630` (`LOD2_MIN_BATI` laisse de côté les dalles d'alpage ou de forêt avant de télécharger leur nuage). Roofer 1.1.0-beta.2.
 - **Limites** : la photo aérienne est redressée sur le sol, pas sur les toits : sur les immeubles hauts, la texture glisse un peu. Les façades ne sont pas photographiées (pas d'images obliques ouvertes) : leur couleur vient du matériau déclaré, la façade est un motif commun.
+
+### La mer du fond gris
+Les tuiles vectorielles de l'IGN ne dessinent plus la mer au large passé le zoom 6. `python3 relais/mer_large.py` prépare ce qui manque (`socle/mer-large.json`, 34 Ko : Atlantique, Manche, Méditerranée, La Réunion), peint dessous de la même teinte. `eau: '#…'` teinte la mer d'une carte sur le gris : bleue sur Voile, pour lire la houle.
+
+### La boussole
+Dans la rangée d'outils, une aiguille rouge et un N qui tournent avec la carte. En carte libre et en plein écran d'un thème, elle n'apparaît que si le nord n'est plus en haut. La toucher remet le nord en haut.
 
 ### La bulle d'un point et « Voir la rue ici »
 

@@ -35,6 +35,7 @@
   const app = await Socle.creer({
     id: 'etoiles', racine: '../', titre: 'Le ciel de La Réunion', sousTitre: 'Où voir les étoiles',
     chercher: 'Chercher un piton, un point de vue, une ville',
+    fond: 'plan',   // comme la carte de La Réunion ; le gris n'a pas de mer au large de l'île
     photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022', arbres: false, geologie: false, fondsExclus: ['etatmajor', 'cassini'],
     centre: [55.535, -21.125], zoom: 9.6, pitch: 0, bearing: 0, pitch3d: 55,
     recherche: { centre: [55.53, -21.13], rayonKm: 60 },
