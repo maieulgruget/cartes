@@ -217,7 +217,7 @@
   for (const k in FONDS) {
     sources['f' + k] = { type: 'raster', tiles: [tuile(FONDS[k])], tileSize: 256, minzoom: 6, maxzoom: FONDS[k].max, attribution: '© IGN' };
     couches.push({ id: 'f' + k, type: 'raster', source: 'f' + k, layout: { visibility: k === 'auj' ? 'visible' : 'none' },
-      paint: { 'raster-opacity': k === 'auj' ? 1 : 0, 'raster-opacity-transition': { duration: 500 }, 'raster-fade-duration': 200, ...(FONDS[k].terne ? { 'raster-contrast': .3, 'raster-saturation': .25 } : {}) } });
+      paint: { 'raster-opacity': k === 'auj' ? 1 : 0, 'raster-opacity-transition': { duration: 500 }, 'raster-fade-duration': 0, ...(FONDS[k].terne ? { 'raster-contrast': .3, 'raster-saturation': .25 } : {}) } });
   }
   tracerCourbe(); dire(DEBUT); placer();
   const vide = { type: 'FeatureCollection', features: [] };
@@ -239,6 +239,8 @@
     }
   });
   map.touchZoomRotate.enableRotation();
+  // Après un déplacement animé, MapLibre 5.24 garde figée l'altitude du centre, nulle si le relief n'était pas arrivé (bouton 3D) : on la libère.
+  map.on('moveend', () => { if (map._elevationFreeze && !map.isMoving()) { map._elevationFreeze = false; map.triggerRepaint(); } });
 
   // ---------- noms de lieux et fronts laissés derrière ----------
   const poses = [];

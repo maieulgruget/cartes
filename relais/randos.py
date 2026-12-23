@@ -181,6 +181,74 @@ def rando(props, pts):
         'type': 'LineString', 'coordinates': [[round(p[0], 5), round(p[1], 5), round(p[2])] for p in pts]}}
 
 
+# ---------- Des noms qui se lisent ----------
+""" Komoot nomme à sa façon : « Randonnée », « 20180903023358-aDzye » (le nom d'un fichier importé), « De Arles à… »,
+« X – Y Circuit à partir de Z ». Un nom vide de sens est remplacé par les lieux du départ et de l'arrivée (géocodage
+inverse de l'IGN), gardés dans corse/komoot/noms.json pour ne les demander qu'une fois ; les autres sont remis en
+français. Pour choisir soi-même un nom : renommer le tour dans Komoot, ou écrire la ligne dans noms.json. """
+NOMS = os.path.join(CACHE, 'noms.json')
+VIDE = re.compile(r'^(\d{8,}.*|randonnée|rando|hike|hiking|tour)\s*$', re.I)
+
+
+def de(lieu):    # « de Arles » → « d'Arles », « de Le Fret » → « du Fret », « de Les Chapelles » → « des Chapelles »
+    if re.match(r'Le\s', lieu): return 'du ' + lieu[3:]
+    if re.match(r'Les\s', lieu): return 'des ' + lieu[4:]
+    return ("d'" if re.match(r'[AEÉÈIOUY]', lieu) else 'de ') + lieu
+
+
+def a_(lieu):    # « à Le Fret » → « au Fret », « à Les Chapelles » → « aux Chapelles »
+    if re.match(r'Le\s', lieu): return 'au ' + lieu[3:]
+    if re.match(r'Les\s', lieu): return 'aux ' + lieu[4:]
+    return 'à ' + lieu
+
+
+def francais(nom):
+    nom = re.sub(r'\s+', ' ', nom).strip()
+    m = re.match(r'^(.+?)(?: – .+?)? Circuit à partir de (.+)$', nom)
+    if m: return f"{re.sub(r'^View to ', 'Vue sur ', m[1])}, boucle depuis {m[2].split(' - ')[0]}"
+    m = re.match(r'^de (.+?) à (.+)$', nom, re.I)
+    if m: d = de(m[1]); return f'{d[0].upper()}{d[1:]} {a_(m[2])}'
+    return nom[:1].upper() + nom[1:]
+
+
+def commune(p):
+    u = f'https://data.geopf.fr/geocodage/reverse?lon={p[0]}&lat={p[1]}&index=address,poi&limit=1'
+    try:
+        with urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'relais-randos'}), timeout=20) as r:
+            f = (json.load(r).get('features') or [{}])[0].get('properties', {})
+        c = f.get('city') or f.get('toponym'); return c[0] if isinstance(c, list) else c
+    except Exception:
+        return None
+
+
+def nommer(features):
+    noms = {}
+    if os.path.exists(NOMS):
+        with open(NOMS, encoding='utf-8') as f: noms = json.load(f)
+    for ft in features:
+        q, c = ft['properties'], ft['geometry']['coordinates']
+        if q['id'] in noms: q['nom'] = noms[q['id']]; continue
+        if not VIDE.match(q['nom'] or '') and not q['nom'].startswith('à '): q['nom'] = francais(q['nom']); continue
+        d, a = commune(c[0]), commune(c[-1])
+        if not (d and a): q['nom'] = 'Randonnée du ' + '/'.join(reversed((q.get('date') or '').split('-'))); continue   # le service ne répond pas : on retentera
+        if d == a or dist(c[0], c[-1]) < 1500: nom = 'Autour ' + de(d)
+        else: x = de(d); nom = f'{x[0].upper()}{x[1:]} {a_(a)}'
+        q['nom'] = noms[q['id']] = nom
+    if noms:
+        with open(NOMS, 'w', encoding='utf-8') as f: json.dump(noms, f, ensure_ascii=False, indent=1, sort_keys=True)
+
+
+def sans_doubles(features):
+    """Le même tour enregistré deux fois dans Komoot (même longueur, mêmes dénivelés, même départ) n'est gardé qu'une fois."""
+    vus, out = set(), []
+    for ft in features:
+        q, c = ft['properties'], ft['geometry']['coordinates'][0]
+        cle = (q['km'], q['dplus'], q['dmoins'], round(c[0], 3), round(c[1], 3))
+        if cle in vus: print('  doublon écarté :', q['id'], q['nom']); continue
+        vus.add(cle); out.append(ft)
+    return out
+
+
 features, pris = [], set()
 # 1. Les GPX déposés
 for chemin in sorted(glob.glob(os.path.join(DOSSIER, '*.gpx'))):
@@ -206,7 +274,7 @@ for chemin in sorted(glob.glob(os.path.join(DOSSIER, '*.gpx'))):
 ecartes = set()
 if os.path.exists(os.path.join(CACHE, 'ecartes.txt')):
     ecartes = set(re.findall(r'\d{5,}', open(os.path.join(CACHE, 'ecartes.txt'), encoding='utf-8').read()))
-connus = [os.path.basename(c)[:-5] for c in glob.glob(os.path.join(CACHE, '*.json'))]
+connus = [n for n in (os.path.basename(c)[:-5] for c in glob.glob(os.path.join(CACHE, '*.json'))) if n.isdigit()]
 for ident in dict.fromkeys([str(i) for i in tours_du_compte()] + connus):
     if ident in pris or ident in ecartes:
         continue
@@ -218,6 +286,8 @@ for ident in dict.fromkeys([str(i) for i in tours_du_compte()] + connus):
     if f: features.append(f); pris.add(ident)
 
 features.sort(key=lambda f: f['properties'].get('date') or '', reverse=True)   # les plus récentes d'abord
+features = sans_doubles(features)
+nommer(features)
 with open(SORTIE, 'w', encoding='utf-8') as f:
     f.write('{"type":"FeatureCollection","features":[\n' + ',\n'.join(json.dumps(ft, ensure_ascii=False, separators=(',', ':')) for ft in features) + '\n]}\n')
 print(f'{len(features)} rando(s) -> corse/randos.geojson')

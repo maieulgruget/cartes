@@ -132,7 +132,7 @@
           <p class="petit2" style="margin:8px 0 0">${UN === 'kmh' ? 'Force du vent, en km/h (les paliers sont ceux de l\'échelle de Beaufort)' : 'Force du vent, en nœuds (1 nœud = 1,85 km/h)'} :</p>
           <div class="legende"><span class="unite">${UN === 'kmh' ? 'km/h' : 'nœuds'} :</span>${CLASSES.map((k, i) => `<span><i style="background:rgb(${k[1].join()})"></i>${libelles(UN)[i]}</span>`).join('')}</div>
           <p class="petit">Glisse pour avancer heure par heure sur 24 heures. Touche la carte pour le vent en un point.</p>`);
-        q._c = c;
+        q._c = c; c.querySelector('.hv').graduer = v => ch && ch.heures[v] ? hhmm(ch.heures[v]) : '';
         toile = document.createElement('canvas'); toile.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none';
         document.body.append(toile);
         // Des traînées floues par nature : inutile de les dessiner plus fin qu'une fois et demie l'écran.
@@ -245,6 +245,7 @@
         const c = app.repondre(q.libelle, `<p class="etat">Lecture du vent en altitude…</p>
           <div class="ligne"><button class="now">Maintenant</button><input type="range" class="hv" min="0" max="23" value="${h}" style="flex:1;min-width:120px"><span class="fort hh" style="min-width:74px;text-align:right"></span></div>
           <div class="legende"></div><p class="petit">Touche une hauteur de la légende pour la masquer. Incline la carte (bouton 3D) pour voir les nappes l'une au-dessus de l'autre.</p>`);
+        c.querySelector('.hv').graduer = v => ch && ch.heures[v] ? hhmm(ch.heures[v]) : '';
         app.legende(c, NIV.map(v => ({ cle: v.cle, couleur: v.coul, texte: v.nom })), () => { if (toile) toile.getContext('2d').clearRect(0, 0, toile.width, toile.height); }, masques);
         toile = document.createElement('canvas'); toile.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:2;pointer-events:none'; document.body.append(toile);
         const caler = () => { dpr = Math.min(1.5, window.devicePixelRatio || 1); toile.width = Math.round(innerWidth * dpr); toile.height = Math.round(innerHeight * dpr); };

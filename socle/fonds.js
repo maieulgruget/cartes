@@ -185,6 +185,7 @@
           <div class="ligne"><label style="min-width:84px">Tirant d'eau</label><input type="range" class="te" min="0" max="3" step="0.1" value="${tirant}" style="flex:1;min-width:110px"><span class="fort v-te" style="min-width:78px;text-align:right"></span></div>
           <p class="petit2 n-te"></p>`);
         const maj = () => { c.querySelector('.v-te').textContent = tirant ? fr(tirant.toFixed(1)) + ' m' : 'non réglé'; c.querySelector('.n-te').textContent = tirant ? `En orangé : moins de ${fr((tirant + marge).toFixed(1))} m d'eau (tirant d'eau plus un mètre).` : 'Règle le tirant d\'eau du bateau pour faire ressortir les fonds trop faibles.'; };
+        c.querySelector('.te').graduer = v => v.toFixed(1).replace('.', ',') + ' m';
         c.querySelector('.te').oninput = e => { tirant = +e.target.value; maj(); };
         c.querySelector('.te').onchange = () => { try { localStorage.setItem('cartes.fonds.tirant', tirant); } catch (e) { } poser(app); };
         maj(); poser(app); app.suivre(q, () => tracer(app)); await tracer(app);

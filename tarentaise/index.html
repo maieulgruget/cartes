@@ -14,6 +14,10 @@
 <link rel="icon" href="icone-180.png">
 <title>Versant du soleil — Les Chapelles, Tarentaise</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preload" href="../socle/style-gris.json" as="fetch" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="../socle/socle.css">
@@ -125,6 +129,7 @@
       };
       c.querySelector('.expos').onclick = e => { const r = e.target.dataset.r; if (!r) return; choix.expos.has(r) ? choix.expos.delete(r) : choix.expos.add(r); e.target.setAttribute('aria-pressed', choix.expos.has(r)); dessiner(); };
       c.querySelector('.seuils').onclick = e => { const s = +e.target.dataset.s; if (!s) return; choix.seuil = s; c.querySelectorAll('.seuils button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.s === s)); dessiner(); };
+      c.querySelector('.altmin').graduer = v => v.toLocaleString('fr-FR') + ' m';
       c.querySelector('.altmin').oninput = e => { choix.altMin = +e.target.value; c.querySelector('.alt').textContent = choix.altMin + ' m'; dessiner(); };
       app.suivre(qPentes, recharger); await recharger();
     },
@@ -191,6 +196,7 @@
         const i = +c.querySelector('.h').value, iso = hh.freezing_level_height[i], t = new Date(hh.time[i]), T = -(z - iso) * 0.0065, ec = Math.round(Math.abs(z - iso) / 10) * 10;
         app.bulle(ll, `<span class="fort">${z >= iso ? 'Il gèle ici' : 'Il dégèle ici'}</span> : environ ${T > -0.5 && T < 0.5 ? '0' : (T > 0 ? '+' : '−') + Math.abs(Math.round(T))} °C<small>${Math.round(z)} m, ${ec < 30 ? 'à la hauteur du 0 °C' : ec + ' m ' + (z >= iso ? 'au-dessus' : 'en dessous') + ' du 0 °C'} (${Math.round(iso / 50) * 50} m)</small><small>${JOURS[t.getDay()]} ${t.getDate()} à ${t.getHours()} h · température de l'air, pas de la neige</small>`);
       };
+      c.querySelector('.h').reperes = () => hh.time.map((x, v) => ({ v, d: new Date(x) })).filter(x => x.d.getHours() % 6 === 0).map(x => ({ v: x.v, texte: x.d.getHours() ? x.d.getHours() + ' h' : JOURS[x.d.getDay()] + ' ' + x.d.getDate() }));
       qGel.dernier = null;
       c.querySelector('.h').oninput = () => { dessiner(); if (qGel.dernier) qGel.lire(qGel.dernier); };
       c.querySelector('.now').onclick = () => { c.querySelector('.h').value = i0; dessiner(); if (qGel.dernier) qGel.lire(qGel.dernier); };

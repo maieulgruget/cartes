@@ -14,6 +14,8 @@
 <link rel="icon" href="icone-180.png">
 <title>Iheya — l'île et son lagon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
 <link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
@@ -119,6 +121,8 @@
     center: [127.966, 27.042], zoom: 12.1, bearing: 41, pitch: 62, maxPitch: 75,
     attributionControl: { compact: true }
   });
+  // Après un déplacement animé, MapLibre 5.24 garde figée l'altitude du centre, nulle si le relief n'était pas arrivé : on la libère.
+  map.on('moveend', () => { if (map._elevationFreeze && !map.isMoving()) { map._elevationFreeze = false; map.triggerRepaint(); } });
 
   // ---------- fonds ----------
   const NOMS = ['noms-routes', 'noms-eau', 'noms-lieux-poi', 'noms-sommets', 'noms-places'];

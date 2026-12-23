@@ -212,7 +212,7 @@
         poignee.querySelector('span').textContent = Math.round(o.cap.lire()) % 360 + '°';
       }
     }
-    map.on('move', caler);
+    map.on('render', caler);   // et pas seulement « move » : l'altitude du point change aussi quand le relief finit d'arriver
     const touche = e => { if (e.key === 'Escape') { e.stopPropagation(); api.fermer(); } };
     window.addEventListener('keydown', touche, true);
     const api = {
@@ -232,7 +232,7 @@
       get tenu() { return tenu; },
       fermer() {
         if (!ouvert) return; ouvert = false;
-        map.off('move', caler); window.removeEventListener('keydown', touche, true); racine.remove();
+        map.off('render', caler); window.removeEventListener('keydown', touche, true); racine.remove();
         map.dragPan.enable(); map.touchZoomRotate.enable();
         document.body.classList.remove('pilotage'); if (!etaitLibre) app.libre(false);
         if (o.surFin) o.surFin();
@@ -437,14 +437,9 @@
       app.map.jumpTo(app.map.calculateCameraOptionsFromCameraLngLatAltRotation([d.lon, d.lat], d.zSol + etat.h, etat.cap, Math.min(85, 90 + etat.nacelle), 0));
     }
     function approcher(app) {
-      if (!d) return; const map = app.map, pt = [d.lon, d.lat];
-      map.easeTo({ center: pt, zoom: Math.max(map.getZoom(), 15.3), duration: 900 });
-      // En vue inclinée sur le relief, le centre de la carte n'est pas le milieu de l'écran : on décale du même écart
-      // que celui qui sépare le point de ce qu'on voit à l'endroit voulu, deux fois au plus (le relief change en chemin).
-      const recentrer = n => { if (!pil || !d || d.lon !== pt[0]) return; const r = map.getCanvas().getBoundingClientRect(), cible = [r.width / 2, r.height * 0.46], p = map.project(pt);
-        if (n < 1 || Math.hypot(p.x - cible[0], p.y - cible[1]) < 30) return; const ll = map.unproject(cible), c = map.getCenter();
-        map.easeTo({ center: [c.lng + pt[0] - ll.lng, c.lat + pt[1] - ll.lat], duration: 300 }); map.once('moveend', () => recentrer(n - 1)); };
-      map.once('moveend', () => recentrer(2));
+      if (!d) return; const map = app.map;
+      // Le centre de la vue se tient au niveau du sol (voir « _elevationFreeze » dans socle.js) : le point y arrive tout seul, sans recentrage.
+      map.easeTo({ center: [d.lon, d.lat], zoom: Math.max(map.getZoom(), 15.3), padding: { left: 0, top: 0, right: 0, bottom: 0 }, duration: 900 });   // la colonne de l'ordinateur vient de se ranger : sans marge
     }
     function synchro(c) {
       for (const [cls, cle, u] of [['h', 'h', ' m'], ['cap', 'cap', '°'], ['nac', 'nacelle', '°']]) { c.querySelector('.' + cls).value = etat[cle]; c.querySelector('.v-' + cls).textContent = Math.round(etat[cle]) + u; }
@@ -597,7 +592,8 @@
           plan.forEach((p, i) => { const pp = app.map.project([p.lon, p.lat]), dd = Math.hypot(pp.x - pe.x, pp.y - pe.y); if (dd < dmin && i !== reprise) { dmin = dd; proche = i; } });
           if (proche >= 0) { if (!pil) pleinEcran(app, c); if (q._reprendre) { q._reprendre(proche); return; } }
           d = { lon: ll.lng, lat: ll.lat }; reprise = -1; garde.ecrire(clePlan(opts.cle || 'defaut') + '.point', d);
-          if (!pil) { pleinEcran(app, c); approcher(app); }
+          if (!pil) pleinEcran(app, c), approcher(app);
+          else if (app.map.getZoom() < 14) approcher(app);   // déjà en plein écran (téléphone), mais de trop loin pour voir le champ de la caméra
           if (!garde.lire('cartes.drone.reglages', null)) { etat.cap = ((Math.round(app.map.getBearing() / 5) * 5) % 360 + 360) % 360; c.querySelector('.cap').value = etat.cap; c.querySelector('.v-cap').textContent = etat.cap + '°'; }
         }
         calculer(app, c); if (pil) pil.maj();
