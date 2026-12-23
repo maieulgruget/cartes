@@ -245,6 +245,14 @@ Sur la carte de la baie, la commune de Saint-Brieuc et une couronne de 500 m ont
 ### La mer du fond gris
 Les tuiles vectorielles de l'IGN ne dessinent plus la mer au large passé le zoom 6. `python3 relais/mer_large.py` prépare ce qui manque (`socle/mer-large.json`, 34 Ko : Atlantique, Manche, Méditerranée, La Réunion), peint dessous de la même teinte. `eau: '#…'` teinte la mer d'une carte sur le gris : bleue sur Voile, pour lire la houle.
 
+### La recherche (`socle/recherche.js`)
+Une loupe sous « Ma position », gardée en carte libre et dans les thèmes, ouvre une barre en haut de l'écran ; sur ordinateur, la barre est toujours là. Elle propose au fil de la frappe les lieux nommés de l'IGN, les adresses de la Base adresse nationale (géocodage de la Géoplateforme, qui la sert), les endroits propres à la carte et ses thèmes. Avant de taper : les cinq dernières recherches, gardées sur l'appareil, et les vues de la carte.
+
+- **Ce qui passe devant** : selon la carte (`recherche: { profil }` : `montagne` met sommets, cols et refuges en tête ; `cote` plages, pointes et îles ; `mer` ports et caps ; `foret` bois ; `ile`, `balade`, `ciel`), selon le thème ouvert (`PAR_THEME` : un refuge pendant « Refuges »), selon ce qui est tapé (un numéro ou « rue » : les adresses d'abord), et selon la distance au milieu de la vue.
+- **Endroits d'une carte** : `q.lieux = app => [{ nom, genre, dit, ou, ll, zoom, ouvrir }]` sur un thème, ou `app.lieuxPropres.push(...)`. Déjà déclarés : stations et cols, ports et caps de Voile, sorties oiseaux, balades, sites de plongée.
+- **Département** : `deps: ['22']` rapproche les rues ; sans lui, il est lu au milieu de la vue. Au-delà de `rayonKm`, un lieu n'est proposé que s'il y a peu de réponses proches, sous « Plus loin ».
+- **Limite** : le service complète mal un mot entamé dans une adresse (« rue saint mic ») ; il faut le mot entier.
+
 ### La boussole
 Dans la rangée d'outils, une aiguille rouge et un N qui tournent avec la carte. En carte libre et en plein écran d'un thème, elle n'apparaît que si le nord n'est plus en haut. La toucher remet le nord en haut.
 

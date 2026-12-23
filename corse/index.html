@@ -48,7 +48,7 @@
     id: 'corse', racine: '../', vigilance: ['2A', '2B'], etranger: true, titre: 'Mes balades', sousTitre: 'Corse, France, et les prochaines',
     chercher: 'Chercher un sommet, un col, un village, un refuge',   // ce que la recherche invite à trouver sur cette carte
     centre: [9.2300, 41.9400], zoom: 9.4, pitch: 50, bearing: -20, pitch3d: 60,
-    recherche: { centre: [2.5, 46.5], rayonKm: 1100 },
+    recherche: { centre: [2.5, 46.5], rayonKm: 1100, profil: 'balade' },
     signets: [
       { nom: 'Toute la Corse', centre: [9.10, 42.15], zoom: 7.7, pitch: 0, bearing: 0 },
       { nom: 'Toute la France', note: 'un point par rando ; les tracés viennent en zoomant', centre: [2.6, 46.4], zoom: 4.9, pitch: 0, bearing: 0 },
@@ -169,6 +169,8 @@
   }
 
   const qRandos = {
+    // Pour la recherche : une balade se trouve par son nom et s'ouvre, tracé cadré.
+    lieux: app => randos.map((f, i) => ({ nom: f.properties.nom, genre: 'balade', dit: 'mes balades', ou: `${Math.round(f.total)} km`, ll: f.geometry.coordinates[0], ouvrir: async () => { etat.choisie = i; etat.repere = null; dessiner(); if (app.active === qRandos) qRandos.ouvrir(app); else await app.choisir(qRandos); cadrer(randos[i]); } })),
     plein: () => ({ bloc: '.profil' }),
     theme: 'Randos', libelle: 'Où suis-je passé, où vais-je ?',
     aide: 'Mes itinéraires, drapés sur le relief. De loin, chaque rando est un point ; les tracés arrivent à l\'échelle d\'une région, et la liste ne porte que les randos de la vue affichée. Le tracé choisi se colore selon la pente le long du chemin, l\'altitude, ou, quand Komoot en donne le détail, la nature du sol et le type de chemin. La pente est celle du sentier (lissée sur 150 m), pas celle du versant. Le doigt promené sur le profil montre l\'endroit sur la carte ; toucher le tracé choisi place le repère sur le profil.',

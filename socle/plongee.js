@@ -663,6 +663,7 @@
       map.getSource('pl-sites').setData({ type: 'FeatureCollection', features: tousSites().map(s => ({ type: 'Feature', properties: { id: s.id, nom: s.nom, i: 'pl-' + s.type, rang: s.rang }, geometry: { type: 'Point', coordinates: s.c } })) });
     }
     dessinerSites();
+    app.lieuxPropres.push(() => tousSites().map(s => ({ nom: s.nom, genre: 'site', dit: 'site de plongée', ll: s.c, zoom: 15.2 })));   // pour la recherche
     const lienSites = () => { const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('sites', btoa(unescape(encodeURIComponent(JSON.stringify(mesSites)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); return u.toString(); };
 
     // ----- Conditions (Open-Meteo), partagées par les thèmes -----

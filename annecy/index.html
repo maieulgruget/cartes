@@ -41,7 +41,7 @@
     id: 'annecy', racine: '../', vigilance: ['74', '73'], titre: 'En montagne', sousTitre: 'Autour d\'Annecy',
     chercher: 'Chercher un sommet, un col, un hameau, une adresse',   // ce que la recherche invite à trouver sur cette carte
     centre: [6.2400, 45.8500], zoom: 11, pitch: 55, bearing: 70, pitch3d: 60,   // d'Annecy, le regard vers la Tournette et les Aravis
-    recherche: { centre: [6.2500, 45.8500], rayonKm: 60 },
+    recherche: { centre: [6.2500, 45.8500], rayonKm: 60, profil: 'montagne', deps: ['74'] },
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
     fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
     maison: { nom: 'Annecy', centre: [6.1230, 45.8990], zoom: 13.5 },
@@ -339,6 +339,7 @@
   ];
   const NOM_MASSIF = { '2': 'Aravis', '4': 'Bauges' };
   const qStations = {
+    lieux: () => STATIONS.map(s => ({ nom: s.nom, genre: 'station', ou: s.domaine || '', ll: s.ll })).concat(COLS.map(k => ({ nom: k.nom, genre: 'col', ou: k.route, ll: k.ll }))),   // pour la recherche
     theme: 'Stations et cols', libelle: 'Combien de neige en station, et les cols ?',
     aide: 'Pour chaque domaine, l\'épaisseur de neige que le bulletin d\'avalanche du jour donne à l\'altitude du bas et à celle du haut, moyenne des versants nord et sud : bulletin des Aravis pour La Clusaz, Le Grand-Bornand et Manigod, bulletin des Bauges pour le Semnoz et les Aillons. C\'est une estimation à l\'échelle du massif : elle ne voit ni la neige de culture, ni le damage, ni ce que le vent a soufflé. Le bulletin d\'enneigement de chaque station se lit sur son site. Le col de la Colombière ferme l\'hiver, aux premières neiges, et le Département annonce sa réouverture au printemps, après déneigement ; les autres routes de col du secteur (Aravis, Croix Fry, Leschaux) restent en principe ouvertes, avec des fermetures ponctuelles. L\'état du jour est sur inforoute74.fr. Altitudes des domaines : ordres de grandeur.',
     async ouvrir(app) {
