@@ -4,7 +4,7 @@ Cartes interactives personnelles, servies par GitHub Pages.
 
 | Carte | Page | Questions |
 |---|---|---|
-| Versant du soleil (Les Chapelles, Tarentaise) | `tarentaise/` | pentes par orientation et altitude, ombres à l'heure choisie, heures de soleil, limite du gel, prévisions |
+| Montgirod (versant du soleil, Les Chapelles, en Tarentaise) | `tarentaise/`, adresse à donner : `montgirod/` | pentes par orientation et altitude, ombres à l'heure choisie, heures de soleil, limite du gel, prévisions |
 | En montagne (autour d'Annecy : Aravis, Bornes, Bauges) | `annecy/` | la carte de la Tarentaise transposée : mêmes thèmes, bulletins d'avalanche des Aravis et des Bauges (celui du massif du centre de la vue), stations des Aravis, du Semnoz et des Aillons, col de la Colombière, bus Sibra |
 | Où est la mer (de Bréhat au cap Fréhel) | `marees/` | mer maintenant, durée d'émersion de l'estran, heures de passage en un point, niveau libre |
 | Où est la lumière (La Réunion) | `reunion/` | ombres à l'heure choisie, heures de soleil d'un versant, carte d'ensoleillement, lever et coucher, où voir les étoiles |
