@@ -35,6 +35,7 @@
 <script src="../socle/direct.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
+<script src="../socle/plages.js"></script>
 <script src="../socle/etoiles.js"></script>
 <script src="../socle/trace.js"></script>
 <script src="../socle/bus.js"></script>
@@ -67,7 +68,7 @@
       { nom: 'Forêt de Lorge', note: 'le grand massif, à 25 km', centre: [-2.8335, 48.3562], zoom: 12.4, pitch: 0, bearing: 0 },
       { nom: 'Toute la baie', note: 'de Binic à Erquy', centre: [-2.6600, 48.5700], zoom: 10.4, pitch: 0, bearing: 0 }
     ],
-    sources: 'Relief de l\'estran et petits fonds : RGE ALTI de l\'IGN (qui intègre le relevé Litto3D), lu à la volée. Hauteur de mer : modèle de marée d\'Open-Meteo, au point de référence le plus proche de la vue. Pour un jour hors de sa fenêtre (une semaine), la marée est calculée à partir d\'un an de ce modèle ; ce n\'est pas l\'annuaire du Shom, et l\'écart peut atteindre plusieurs dizaines de centimètres et de minutes, davantage par vent fort ou basse pression. Les hauteurs sont données par rapport au niveau des cartes terrestres (NGF), pas au zéro des cartes marines. Oiseaux : postes d\'observation et comptages de la Réserve naturelle nationale de la baie de Saint-Brieuc (équipe de la Réserve, GEOCA, VivArmor Nature, OFB) ; observations publiées sur GBIF.org (eBird, iNaturalist, suivis français) ; périmètres protégés : INPN. Carte de curiosité et de préparation : pour traverser un estran, se fier aux horaires officiels et garder une large marge. Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Binic à Erquy et jusqu\'à la forêt de Lorge, et lue à la volée plus loin. Pluie et température : Open-Meteo, 14 derniers jours. Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : en cas de doute, le faire vérifier par un pharmacien ou une société mycologique. La cueillette est réglementée, se renseigner sur place ; la plupart des bois sont privés. Trouvailles signalées : base ouverte GBIF. Vélo : itinéraires cyclables et calcul d\'itinéraire de l\'IGN (BD TOPO), vent Open-Meteo. Bouchots : BD TOPO de l\'IGN, vérifiée sur la photo aérienne. Huîtres et moules sauvages : signalements publiés sur GBIF.org.'
+    sources: 'Relief de l\'estran et petits fonds : RGE ALTI de l\'IGN (qui intègre le relevé Litto3D), lu à la volée. Hauteur de mer : modèle de marée d\'Open-Meteo, au point de référence le plus proche de la vue. Pour un jour hors de sa fenêtre (une semaine), la marée est calculée à partir d\'un an de ce modèle ; ce n\'est pas l\'annuaire du Shom, et l\'écart peut atteindre plusieurs dizaines de centimètres et de minutes, davantage par vent fort ou basse pression. Les hauteurs sont données par rapport au niveau des cartes terrestres (NGF), pas au zéro des cartes marines. Oiseaux : postes d\'observation et comptages de la Réserve naturelle nationale de la baie de Saint-Brieuc (équipe de la Réserve, GEOCA, VivArmor Nature, OFB) ; observations publiées sur GBIF.org (eBird, iNaturalist, suivis français) ; périmètres protégés : INPN. Carte de curiosité et de préparation : pour traverser un estran, se fier aux horaires officiels et garder une large marge. Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Binic à Erquy et jusqu\'à la forêt de Lorge, et lue à la volée plus loin. Pluie et température : Open-Meteo, 14 derniers jours. Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : en cas de doute, le faire vérifier par un pharmacien ou une société mycologique. La cueillette est réglementée, se renseigner sur place ; la plupart des bois sont privés. Trouvailles signalées : base ouverte GBIF. Vélo : itinéraires cyclables et calcul d\'itinéraire de l\'IGN (BD TOPO), vent Open-Meteo. Bouchots : BD TOPO de l\'IGN, vérifiée sur la photo aérienne. Huîtres et moules sauvages : signalements publiés sur GBIF.org. Plage au soleil : plages et sable de la BD TOPO, horizon et ombre d\'après le LiDAR HD de l\'IGN.'
   });
   const { map } = app;
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
@@ -97,6 +98,7 @@
     }
   });
   const laMer = P.mer;
+  let laMaree = null;   // la lecture de la marée, que d'autres thèmes empruntent (oiseaux, plage au soleil)
 
   // ====================== La mer et les oiseaux ======================
   await (async function () {
@@ -869,7 +871,8 @@
     [q1, q4, q3, q2].forEach(q => famille('Mer', q));
     famille('Mer', P.themes.profondeurs);
     // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
-    famille('Nature', Socle.sortiesOiseaux({ maree: { lire: maree, niveau, extremes } }));
+    laMaree = { lire: maree, niveau, extremes };
+    famille('Nature', Socle.sortiesOiseaux({ maree: laMaree }));
     famille('Nature', q6);
     famille('Nature', P.themes.poissons);
     famille('Nature', qCoq);
@@ -994,8 +997,13 @@
   // ---------- Bus : le réseau TUB et les cars BreizhGo de la baie, d'après les horaires (socle/bus.js) ----------
   const qBus = Socle.bus.theme({ url: '../transports/baie.json', reseaux: 'Le réseau TUB de Saint-Brieuc et les cars BreizhGo qui desservent la baie (Paimpol, Lamballe, Erquy, Guingamp, Rostrenen…)' });
 
-  // Se déplacer : à vélo, en bus.
+  /* Quelle plage est au soleil ? Une idée d'Alban : aux Rosaires, l'après-midi, l'ombre de la côte gagne le sable. Les
+     horizons des plages sont préparés par « python3 relais/plages.py baie » (socle/plages.js). */
+  const qPlage = Socle.plages({ fuseau: F, donnees: 'plages.json', maree: laMaree, mer: laMer, preferee: 'Plage des Rosaires' });
+
+  // Sortir : à vélo, à la plage, en bus.
   famille('Sortir', qVelo);
+  famille('Sortir', qPlage);
   famille('Sortir', qBus);
   // Météo : le temps des trois jours (pour une balade à vélo), puis le vent au sol et en altitude.
   /* Le ciel étoilé, pour Alban. Noirceur du ciel : baie/lueur.json, préparé par « python3 relais/lueur.py baie » (lumière vue du
