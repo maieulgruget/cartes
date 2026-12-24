@@ -1,17 +1,17 @@
 {
- "maj": "2026-12-24T13:43+00:00",
+ "maj": "2026-12-24T20:49+00:00",
  "massifs": {
   "2": {
    "nom": "Aravis",
-   "redige": "2026-12-23T16:00:00",
-   "valable": "2026-12-24T18:00:00",
+   "redige": "2026-12-24T16:00:00",
+   "valable": "2026-12-25T18:00:00",
    "risque1": 2,
    "loc1": "<2000",
    "altitude": 2000,
    "risque2": 3,
    "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité évoluant en marqué.",
    "pentes": [
     "N",
     "NE",
@@ -46,15 +46,15 @@
   },
   "4": {
    "nom": "Bauges",
-   "redige": "2026-12-23T16:00:00",
-   "valable": "2026-12-24T18:00:00",
+   "redige": "2026-12-24T16:00:00",
+   "valable": "2026-12-25T18:00:00",
    "risque1": 2,
    "loc1": "<2000",
    "altitude": 2000,
    "risque2": 3,
    "loc2": ">2000",
    "risquemaxi": 3,
-   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité.",
+   "commentaire": "Au-dessus de 2000m indice de risque marqué, plus bas indice limité évoluant en marqué.",
    "pentes": [
     "N",
     "NE",
