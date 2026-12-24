@@ -744,6 +744,16 @@ body.couche .ciel img { max-height: 30dvh; object-fit: cover; } body.couche .pil
 .so-l b { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12.5px; }
 .so-l small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
 .so-l[aria-pressed="true"] { background: var(--voile-or, rgba(184, 150, 62, .18)); box-shadow: inset 0 0 0 1.5px var(--gold); color: var(--ink); }
+/* Plage au soleil : une ligne par plage avec sa journée en un trait ; la plage choisie et ses deux dessins. */
+.ps-liste { display: grid; gap: 4px; } .ps-liste:empty, .ps-fiche:empty { display: none; }
+.ps-l { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; text-align: left; padding: 6px 10px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.055); color: var(--ink); min-height: 44px; font-size: 14px; }
+.ps-l small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; } .ps-l span { min-width: 0; } .ps-l svg { flex: none; border-radius: 3px; }
+.ps-tete { display: flex; align-items: center; gap: 6px; margin: 2px 0 7px; font-size: 14px; } .ps-tete span { flex: 1; min-width: 0; } .ps-tete small { color: var(--muted); white-space: nowrap; }
+.ps-tete button { flex: none; padding: 6px 11px; font-size: 12.5px; min-height: 34px; }
+.plein .ps-tete { padding-right: 20px; }
+.ps-fiche svg { border-radius: 8px; } .ps-fiche p { margin: 5px 0 0; }
+.plein .p-bas:has(.ps-tete) .p-bloc { max-height: 34vh; }
+.ps-retour { border: 0; background: none; color: var(--gold); font-size: 13px; font-weight: 600; padding: 8px 10px 4px 0; min-height: 34px; }
 /* Légende de la carte géologique : une rangée d'époques, au-dessus des thèmes. */
 .geolegende { position: fixed; left: var(--g); right: var(--d); bottom: calc(var(--b) + 56px); z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--ombre); padding: 8px 12px 10px; font-size: 13px; line-height: 1.35; }
 .geolegende[hidden], body.ecran .geolegende, body.cherche:not(.bureau) .geolegende { display: none; }

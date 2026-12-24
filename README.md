@@ -217,6 +217,7 @@ Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bi
 Une carte à plusieurs activités autour d'une maison (quartier Saint-Michel) : la mer (marée, estran, passage, niveau) et les oiseaux, repris de `marees/` ; les champignons, repris de `greolieres/` avec les espèces et les forêts du pays ; les balades à vélo. Chaque groupe de thèmes vit dans sa propre fonction, pour que leurs noms ne se heurtent pas.
 
 - **Vélo** : l'outil de tracé, sur le calcul d'itinéraire piéton de l'IGN sans les sentiers ni les marches (il n'y a pas de calcul vélo dans la Géoplateforme). Allure de balade (13 km/h sur le plat). Deux lectures : les côtes par morceaux de 100 m (5 %, 8 %) et le vent prévu à l'heure choisie comparé au cap de chaque morceau, d'où le sens conseillé pour une boucle. En vert, les itinéraires cyclables de la BD TOPO.
+- **Plage au soleil** : voir plus bas ; `python3 relais/plages.py baie` écrit `baie/plages.json`.
 - **Données fournies** : `python3 relais/baie.py` écrit `baie/foret.json` (BD Forêt au format compact de `relais/foret_compacte.py`, de Binic à Erquy et jusqu'à la forêt de Lorge) et `baie/velo.geojson`.
 - **À relire par quelqu'un du pays** : les règles par champignon (bois, saison, température) sont des règles générales adaptées à la Bretagne, pas des relevés.
 
@@ -352,6 +353,16 @@ Comme le tracé, les refuges peuvent rester sur la carte quand on change de thè
 - **Suivre le téléphone** (bouton sur le ciel, appareils tactiles) : le panorama regarde où pointe le dos de l'appareil, d'après sa boussole et son inclinaison, avec un mouvement amorti. Glisser le ciel reprend la main. Écrit d'après la documentation des navigateurs et essayé avec des mesures simulées, pas sur un vrai téléphone.
 - **Ergonomie** : le panorama se fait glisser pour tourner le regard (flèches aux bords) et porte « Voie lactée » ; « ⤢ » l'agrandit : sur téléphone il prend la place de la carte, sur ordinateur il s'étale sur la carte. L'image est mise à jour sans refaire le bloc, pour que la copie du plein écran reste saisissable.
 - **Autre carte** : ajouter une zone (emprise, population) dans `relais/lueur.py`, puis `Socle.etoiles({ fuseau, lueur, lieux })`.
+
+### Plage au soleil (`socle/plages.js`, La baie, famille « Sortir »)
+« Quelle plage est au soleil ? » Une idée d'Alban : aux Rosaires, l'après-midi, l'ombre de la côte gagne le sable. Le jour et l'heure se choisissent au ruban, comme dans le thème « Ombres » de La Réunion ; ce qui est propre à la Bretagne, c'est la marée : l'ombre descend du pied de la côte, la mer monte du bas, et la carte montre ce qui reste de sable au soleil entre les deux.
+
+- **De loin** : 70 plages, de Bréhat à Saint-Cast, colorées selon leur état (au soleil, à l'ombre, sous la mer), et la liste de celles de la vue, chacune avec sa journée en un trait. `preferee` met une plage en tête.
+- **Une plage choisie** : « La journée » (de haut en bas, la plage du haut du sable au bas de l'eau ; de gauche à droite, du lever au coucher) et « L'année » (l'heure où l'ombre arrive sur le haut de la plage, mois par mois).
+- **De près** (zoom 12,4 et plus) : l'ombre portée dessinée sur le terrain et sur l'eau, arbres et maisons compris (LiDAR HD de surface), avec le relief à 4,5 km à la ronde. Au point touché, ses heures de soleil et de mer. `Socle.plages.balayer` calcule toute une grille en un passage, en s'éloignant du soleil ligne à ligne : une dizaine de millisecondes.
+- **Horizon des plages** : `python3 relais/plages.py baie` écrit `baie/plages.json` (plages nommées et sable de la BD TOPO, horizon tous les 3 degrés en 48 points de chaque plage, jusqu'à 15 km). Rien à charger ensuite quand on change d'heure ou de saison.
+- **Contrôle** (24/12/2026) : sur sept plages et huit instants, la part de sable au soleil lue dans l'horizon et celle de l'ombre dessinée, deux calculs indépendants, s'écartent de 3 points en moyenne et de 14 au pire (Rosaires, 15 h 30 en décembre, quand l'ombre avance vite), soit une dizaine de minutes. Position du soleil : à 0,3 degré près de la bibliothèque astral. Pas encore comparé à ce qu'on voit sur place.
+- **Limites** : ciel supposé dégagé ; arbres du jour du relevé, comptés opaques, même en hiver ; marée du modèle d'Open-Meteo.
 
 ### Phares (`socle/phares.js`, carte Marées)
 « Quels feux voit-on d'ici ? » La carte passe à la nuit ; phares, feux de port, balises et bouées lumineuses clignotent à leur vrai rythme et montrent leurs secteurs colorés jusqu'à leur portée nominale. On touche la mer ou la côte : la carte liste les feux visibles de là (portée, secteur, rotondité de la Terre, relief de l'IGN à 150 m environ) et les montre sur une bande d'horizon, à leur relèvement. Toucher un feu donne son rythme en clair (« 2 éclats blancs toutes les 10 s ») et son abréviation de carte marine.

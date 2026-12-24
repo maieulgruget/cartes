@@ -26,7 +26,8 @@ for (const f of fichiers) {
   }
 }
 const accueil = lire('index.html'), liens = [...accueil.matchAll(/<a class="carte" href="([^"\/]+)\/"><img src="([^"]+)"/g)].map(m => m[1]);
-const cartes = readdirSync('.').filter(d => existsSync(join(d, 'index.html')) && statSync(d).isDirectory());
+// Une page qui ne fait que renvoyer vers une autre carte (montgirod/ vers tarentaise/) n'a pas à figurer sur l'accueil.
+const cartes = readdirSync('.').filter(d => existsSync(join(d, 'index.html')) && statSync(d).isDirectory() && !lire(join(d, 'index.html')).includes('<script>location.replace('));
 for (const c of cartes) if (!liens.includes(c)) dire('index.html', `la carte ${c}/ n'y figure pas`);
 for (const l of liens) if (!cartes.includes(l)) dire('index.html', `${l}/ n'est pas une carte`);
 
