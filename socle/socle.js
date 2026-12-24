@@ -729,7 +729,7 @@
       photo1950: { type: 'raster', tiles: [wmts('ORTHOIMAGERY.ORTHOPHOTOS.1950-1965', 'image/png')], tileSize: 256, maxzoom: 18, attribution: 'Photos aériennes 1950-1965 © IGN' },
       bdtopo: { type: 'vector', tiles: [`${GEOPF}/tms/1.0.0/BDTOPO/{z}/{x}/{y}.pbf`], minzoom: 15, maxzoom: 18, attribution: 'BD TOPO © IGN' },
       // Relief en tuiles de 512 points à l'écran : quatre fois moins de tuiles à demander qu'en 256, pour un maillage 3D qui n'y perd rien de visible.
-      relief: { type: 'raster-dem', tiles: ['ignalti://{z}/{x}/{y}'], tileSize: 512, maxzoom: 14, encoding: 'terrarium', attribution: 'Relief : LiDAR HD © IGN' },
+      relief: { type: 'raster-dem', tiles: ['ignalti://{z}/{x}/{y}'], tileSize: 512, maxzoom: cfg.reliefZoom || 14, encoding: 'terrarium', attribution: 'Relief : LiDAR HD © IGN' },
       // Relief « avec les arbres » : le modèle de surface du LiDAR HD, lu jusqu'au zoom 16 (un point tous les 2 m environ). Il ne sert que de près.
       surface: { type: 'raster-dem', tiles: ['ignsurf://{z}/{x}/{y}'], tileSize: 512, minzoom: 12, maxzoom: 16, encoding: 'terrarium', attribution: 'Surface : LiDAR HD © IGN' },
       estompe: { type: 'raster-dem', tiles: ['ignalti://{z}/{x}/{y}'], tileSize: 512, maxzoom: 14, encoding: 'terrarium' }
@@ -774,7 +774,7 @@
     document.body.append(el('div', { id: 'carte' }));
     const map = new maplibregl.Map({
       container: 'carte', style, center: cfg.centre, zoom: cfg.zoom, pitch: cfg.pitch || 0, bearing: cfg.bearing || 0,
-      maxPitch: 78, maxBounds: cfg.limites || undefined, attributionControl: false, hash: true,
+      maxPitch: cfg.inclinaisonMax || 78, maxBounds: cfg.limites || undefined, attributionControl: false, hash: true,
       pixelRatio: Math.min(window.devicePixelRatio || 1, 2)   // un téléphone à trois points par pixel dessinerait plus du double de points pour un gain peu visible
     });
     map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right');

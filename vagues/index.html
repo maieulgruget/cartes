@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vagues">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Vagues — côte basque, de Biarritz à Saint-Sébastien</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preload" href="../socle/style-gris.json" as="fetch" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/maree.js"></script>
+<script src="../socle/mer.js"></script>
+<script src="../socle/vagues.js"></script>
+</head>
+<body>
+<script>
+(async function () {
+  /* Les vagues de la côte basque, en volume : la houle prévue au large et la marée de l'heure, propagées sur le vrai fond
+     (Litto3D, isobathes basques), jusqu'au sable. Le calcul et le dessin sont dans socle/vagues.js ; cette page porte les
+     lieux, la prévision et les questions. */
+  const F = 'Europe/Paris', RAD = Math.PI / 180, BELHARRA = [-1.7172, 43.4105];
+  /* Une vue définie par l'œil plutôt que par le centre de la carte : du point (lon, lat), à « alt » mètres, tourné vers « cap »,
+     vers un point de la mer à « dist » mètres. Calculée au moment d'y aller, elle est la même sur un téléphone et un grand écran. */
+  const partagee = location.hash.length > 3;
+  let carte = null, courant = { H: 2, T: 13, dir: 300, N: 0.4 };
+  const oeil = (nom, note, lon, lat, alt, cap, dist) => {
+    const vue = () => { const o = carte.calculateCameraOptionsFromTo(new maplibregl.LngLat(lon, lat), alt, new maplibregl.LngLat(lon + dist * Math.sin(cap * RAD) / (111320 * Math.cos(lat * RAD)), lat + dist * Math.cos(cap * RAD) / 111320), courant.N + 0.4); return { ...o, centre: [o.center.lng, o.center.lat] }; };
+    return { nom, note, get centre() { return vue().centre; }, get zoom() { return vue().zoom; }, get pitch() { return vue().pitch; }, get bearing() { return vue().bearing; } };
+  };
+  const app = await Socle.creer({
+    id: 'vagues', racine: '../', vigilance: ['64'], titre: 'Vagues', sousTitre: 'Côte basque, de Biarritz à Saint-Sébastien',
+    chercher: 'Chercher une plage, un rocher, une adresse',
+    centre: [-1.5590, 43.4858], zoom: 18.4, pitch: 84.5, bearing: 32, pitch3d: 72, inclinaisonMax: 85, fond: 'ortho',
+    limites: [[-2.30, 43.10], [-1.25, 43.80]], reliefZoom: 16,   // de près, le relevé du bord de mer est lu à 1,7 m
+    volumes: ['batiments'], arbres: 'bouton', rue: false,
+    sansNoms: ['toponyme_routier_odonyme_lin', 'toponyme_routier_numero_lin', 'toponyme_routier_liaison_lin', 'toponyme_routier_borne', 'toponyme_parcellaire_adresse_ponc'],   // vus du front de mer, les noms de rue et les numéros gênent
+    etranger: true, geologie: false, fondsExclus: ['etatmajor', 'cassini', 'carte1950'], fondsEnPlus: ['littoral'],
+    recherche: { centre: [-1.60, 43.45], rayonKm: 30, profil: 'cote', deps: ['64'] },
+    signets: [
+      { nom: 'Grande Plage', note: 'Biarritz, vue de la mer', centre: [-1.5593, 43.4848], zoom: 16.1, pitch: 72, bearing: 128 },
+      oeil('Du front de mer', 'Biarritz, face aux vagues', -1.5590, 43.4843, 34, -52, 310),
+      oeil('Le long de la vague', 'Grande Plage, à 16 m au-dessus de l\'eau', -1.5601, 43.4845, 16, 32, 170),
+      { nom: 'Rocher de la Vierge', note: 'la houle sur les rochers', centre: [-1.5690, 43.4838], zoom: 16.2, pitch: 70, bearing: 110 },
+      { nom: 'Côte des Basques', note: 'plage au pied des falaises', centre: [-1.5700, 43.4765], zoom: 15.9, pitch: 72, bearing: 95 },
+      { nom: 'Bidart et Guéthary', centre: [-1.6080, 43.4350], zoom: 14.9, pitch: 68, bearing: 120 },
+      { nom: 'Belharra', note: 'la grande vague du large, face à Socoa', centre: BELHARRA, zoom: 15.1, pitch: 73, bearing: 140 },
+      { nom: 'Saint-Jean-de-Luz', note: 'la baie, derrière ses digues', centre: [-1.6720, 43.3980], zoom: 14.7, pitch: 66, bearing: 150 },
+      { nom: 'Hendaye', note: 'la grande plage et les Deux Jumeaux', centre: [-1.7700, 43.3790], zoom: 14.8, pitch: 68, bearing: 165 },
+      { nom: 'Saint-Sébastien, Zurriola', note: 'la plage ouverte à la houle', centre: [-1.9770, 43.3285], zoom: 15.4, pitch: 70, bearing: 150 },
+      { nom: 'Saint-Sébastien, la Concha', note: 'la baie abritée', centre: [-1.9960, 43.3215], zoom: 14.9, pitch: 68, bearing: 165 },
+      { nom: 'Toute la côte', centre: [-1.7600, 43.4000], zoom: 10.9, pitch: 0, bearing: 0 }
+    ],
+    sources: 'Fonds et rivage : Litto3D® Nouvelle-Aquitaine 2020-2022 (Shom, IGN ; Licence Ouverte), lidar et sondeur ; en Pays basque espagnol, isobathes au mètre et relief lidar de geoEuskadi (Gouvernement basque, CC BY 4.0) ; au large, HOMONIM (Shom) ; à terre, RGE ALTI de l\'IGN. Photo aérienne : IGN, et Eusko Jaurlaritza / Gobierno Vasco, geoEuskadi côté espagnol. Houle et niveau de la mer : prévisions d\'Open-Meteo (modèles de Météo-France et du CEPMMT). Bâtiments : BD TOPO de l\'IGN. La mer dessinée est un calcul, pas une image du moment : les vagues ont la taille, la cadence et la direction prévues, et cassent là où le fond les arrête, mais ce ne sont pas celles que l\'on filmerait à cet instant. Le vent local, les courants et le renvoi des vagues par les murs ne sont pas calculés. Carte de curiosité : elle ne dit pas si une plage, une digue ou un rocher est sûr.'
+  });
+  const { map } = app; carte = map;
+  // Ciel et brume : la mer se perd à l'horizon au lieu de s'arrêter net.
+  map.setSky({ 'sky-color': '#7fb2dc', 'horizon-color': '#dbe8f0', 'fog-color': '#dbe8f0', 'fog-ground-blend': 0.75, 'horizon-fog-blend': 0.6, 'sky-horizon-blend': 0.7 });
+
+  // Côté espagnol, la photo du Gouvernement basque, sous celle de l'IGN qui s'arrête à la frontière.
+  map.addSource('euskadi', { type: 'raster', tileSize: 512, minzoom: 9, maxzoom: 18, bounds: [-2.30, 43.10, -1.72, 43.42], attribution: 'Photo : Eusko Jaurlaritza / Gobierno Vasco, geoEuskadi',
+    tiles: ['https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ORTO_2025&STYLES=default&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg'] });
+  map.addLayer({ id: 'euskadi', type: 'raster', source: 'euskadi', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, 'ortho');
+  map.addLayer({ id: 'vg-loin', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#9fb0a6' } }, 'euskadi');   // au-delà des deux photos : un lointain neutre plutôt que du blanc
+  const photoBasque = () => { for (const id of ['euskadi', 'vg-loin']) map.setLayoutProperty(id, 'visibility', app.fond === 'ortho' ? 'visible' : 'none'); };
+  app.surFond.push(photoBasque); photoBasque();
+
+  const mer = await Socle.vagues.installer(app, { donnees: './' });
+
+  // De loin, et au-delà du calcul : l'eau teintée par sa profondeur, comme sur la carte de la baie (socle/mer.js).
+  map.addSource('vg-relief', { type: 'raster-dem', tiles: ['vagues://{z}/{x}/{y}'], tileSize: 512, maxzoom: 16, encoding: 'terrarium' });
+  map.addLayer({ id: 'vg-eau', type: 'color-relief', source: 'vg-relief', paint: { 'color-relief-color': Socle.mer.regle(0.4), 'color-relief-opacity': 1 } }, 'analyses');
+  const DESSINENT_LA_MER = ['littoral', 'scan25'];
+  const accorder = () => map.setPaintProperty('vg-eau', 'color-relief-opacity', DESSINENT_LA_MER.includes(app.fond) ? 0 : 1);
+  app.surFond.push(accorder); accorder();
+
+  // ---------- Prévision : houle au large, et hauteur de la mer ----------
+  /* Le niveau moyen du modèle d'Open-Meteo est à −0,34 m sur un an, celui de la mer à Saint-Jean-de-Luz à +0,34 m des cartes
+     terrestres (Références altimétriques du Shom) : d'où 0,68 m d'écart à rattraper. */
+  const maree = Socle.maree.creer(app, { refs: [{ nom: 'large de Biarritz', p: [-1.62, 43.52] }], decal: 0.68 });
+  const fr = (v, n) => v.toFixed(n == null ? 1 : n).replace('.', ','), signe = v => (v < 0 ? '−' : '+') + fr(Math.abs(v)) + ' m';
+  const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: F }).replace(':', ' h ').replace(' h 00', ' h'), jourDe = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: F });
+  const ROSE = ['du nord', 'du nord-nord-est', 'du nord-est', 'de l\'est-nord-est', 'de l\'est', 'de l\'est-sud-est', 'du sud-est', 'du sud-sud-est', 'du sud', 'du sud-sud-ouest', 'du sud-ouest', 'de l\'ouest-sud-ouest', 'de l\'ouest', 'de l\'ouest-nord-ouest', 'du nord-ouest', 'du nord-nord-ouest'];
+  const vient = d => ROSE[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
+  let prevision = null;
+  async function lirePrevision() {
+    if (prevision) return prevision;
+    const [j, s] = await Promise.all([app.meteo('https://marine-api.open-meteo.com/v1/marine?latitude=43.52&longitude=-1.62&hourly=wave_height,wave_direction,wave_period&timezone=GMT&past_days=1&forecast_days=5'), maree.lire().catch(() => null)]);
+    const h = j && j.hourly; if (!h || !h.wave_height) return null;
+    const l = h.time.map((t, k) => ({ t: Date.parse(t + ':00Z'), H: h.wave_height[k], dir: h.wave_direction[k], T: h.wave_period[k] })).filter(p => p.H != null && p.T != null && p.dir != null);
+    return l.length > 12 ? (prevision = { l, s, t0: l[0].t, t1: l[l.length - 1].t }) : null;
+  }
+  // La mer à l'instant t : houle entre deux heures de prévision, et marée.
+  function aTelleHeure(P, t) {
+    const x = Math.max(0, Math.min(P.l.length - 1.001, (t - P.t0) / 36e5)), k = Math.floor(x), f = x - k, a = P.l[k], b = P.l[k + 1], d = ((b.dir - a.dir + 540) % 360) - 180, n = P.s ? maree.niveau(P.s, t) : NaN;
+    return { t, H: a.H + (b.H - a.H) * f, T: a.T + (b.T - a.T) * f, dir: (a.dir + d * f + 360) % 360, N: n === n ? n : 0.4, sansMaree: !(n === n) };
+  }
+  function poserMer(e) { courant = e; mer.etat(e); map.setPaintProperty('vg-eau', 'color-relief-color', Socle.mer.regle(e.N)); }
+  const grosses = H => H * 1.55;   // la plus haute d'une centaine de vagues ; les bouées d'Anglet et de Saint-Jean-de-Luz donnent 1,52 et 1,53 le 24/12/2026
+
+  // Au point touché : combien d'eau, quelles vagues, et si elles y cassent.
+  function dire(ll) {
+    const p = mer.lire(ll.lng, ll.lat); if (!p) { app.bulle(ll, 'Rapproche-toi : les vagues sont calculées autour de la vue, de près.'); return; }
+    if (p.terre) { app.bulle(ll, p.R > 0.05 && p.z < courant.N + p.R * 2.2 ? '<span class="fort">Là où l\'eau monte</span><small>entre deux vagues, le sable est à nu</small>' : `À terre<small>${fr(p.z - courant.N)} m au-dessus de la mer</small>`); return; }
+    if (!p.atteint) { app.bulle(ll, `<span class="fort">À l'abri</span><small>${fr(p.d)} m d'eau ; la houle n'y entre pas</small>`); return; }
+    // Une vague casse quand sa hauteur dépasse 0,78 fois la profondeur : B la compare à cette limite, pour la vague moyenne du tiers le plus haut.
+    const part = Math.exp(-2 / (p.B * p.B)), casse = p.B <= 0.45 ? 'aucune n\'y casse' : part < 0.02 ? 'seules les plus grosses y cassent' : part < 0.5 ? `environ une sur ${['', '', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'][Math.max(2, Math.round(1 / part))] || Math.round(1 / part)} y a déjà cassé` : 'presque toutes y ont cassé';
+    app.bulle(ll, `<span class="fort">Vagues de ${fr(p.H)} m</span>${p.Hmax > p.H + 0.2 ? `, jusqu'à ${fr(p.Hmax)} m` : ''}<small>sur ${fr(p.d)} m d'eau</small><small>${casse}</small>`);
+  }
+
+  // ---------- 1. Les vagues, à cette heure et dans les jours qui viennent ----------
+  const heuresRondes = P => { const l = []; for (let k = 0; k < P.l.length; k++) { const h = +new Date(P.l[k].t).toLocaleString('fr-FR', { hour: '2-digit', hour12: false, timeZone: F }).slice(0, 2) % 24; if (h % 6 === 0) l.push({ v: k, texte: h ? h + ' h' : jourDe(P.l[k].t) }); } return l; };
+  // La frise : hauteur des vagues au large (aplat), marée (trait) et l'heure choisie.
+  function frise(P, t) {
+    const W = 320, H = 84, bas = 66, x = u => (u - P.t0) / (P.t1 - P.t0) * W, max = Math.max(3, Math.ceil(Math.max(...P.l.map(p => p.H)))), y = v => bas - v / max * 54;
+    const jours = P.l.filter(p => new Date(p.t).toLocaleString('fr-FR', { hour: '2-digit', hour12: false, timeZone: F }).startsWith('00'));
+    let m = ''; if (P.s) for (let u = P.t0; u <= P.t1; u += 18e5) { const n = maree.niveau(P.s, u); if (n === n) m += (m ? 'L' : 'M') + x(u).toFixed(1) + ' ' + (bas - 27 - n * 8).toFixed(1); }
+    const pic = P.l.reduce((a, b) => b.H > a.H ? b : a), xp = Math.max(24, Math.min(W - 24, x(pic.t)));
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Hauteur des vagues au large et marée, sur cinq jours" style="display:block;margin:6px 0 2px">
+      ${jours.map(p => `<line x1="${x(p.t).toFixed(1)}" x2="${x(p.t).toFixed(1)}" y1="6" y2="${bas}" stroke="currentColor" opacity="0.18"/>${x(p.t) < W - 40 ? `<text x="${(x(p.t) + 4).toFixed(1)}" y="${H - 5}" font-size="10" fill="currentColor" opacity="0.75">${jourDe(p.t)}</text>` : ''}`).join('')}
+      <path d="M0 ${bas}${P.l.map(p => `L${x(p.t).toFixed(1)} ${y(p.H).toFixed(1)}`).join('')}L${W} ${bas}Z" fill="#3f9fb8" opacity="0.75"/>
+      <path d="${m}" fill="none" stroke="#e3c477" stroke-width="1.3"/>
+      <text x="${xp.toFixed(1)}" y="${Math.max(9, y(pic.H) - 3).toFixed(1)}" font-size="10" font-weight="600" fill="currentColor" text-anchor="middle">${fr(pic.H)} m</text>
+      <line x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="2" y2="${bas}" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  }
+  let heure = null;   // l'heure choisie ; rien : maintenant
+  const VUES = [['Grande Plage', 'Grande Plage'], ['Du front de mer', 'Du front de mer'], ['Le long de la vague', 'Le long de la vague'], ['Rocher de la Vierge', 'La Vierge'], ['Côte des Basques', 'Côte des Basques'], ['Belharra', 'Belharra'], ['Saint-Jean-de-Luz', 'Saint-Jean'], ['Hendaye', 'Hendaye'], ['Saint-Sébastien, Zurriola', 'Zurriola']];
+  const puces = () => `<div class="puces vues">${VUES.map(([n, t]) => `<button data-vue="${n}">${t}</button>`).join('')}</div>`;
+  const voler = v => { if (!app.relief3d) app.mettre3d(true); map.flyTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing, duration: 2200 }); };
+  const brancherVues = c => c.querySelectorAll('[data-vue]').forEach(b => { b.onclick = () => voler(app.cfg.signets.find(s => s.nom === b.dataset.vue)); });
+  const panne = 'La prévision de houle ne répond pas pour l\'instant. La mer dessinée est une houle ordinaire de 2 m ; « Et si ? » permet de la régler.';
+  const q1 = {
+    plein: () => ({ bloc: '.frise', lecture: '.quand' }),
+    theme: 'Vagues', libelle: 'Quelles vagues, et quand ?',
+    aide: 'La houle prévue au large (Open-Meteo) est conduite jusqu\'au rivage sur le vrai fond : elle ralentit et tourne quand l\'eau devient mince, se dresse, et casse quand sa hauteur dépasse 0,78 fois la profondeur. L\'endroit et la hauteur viennent de ce calcul ; la forme du rouleau, l\'écume et les gerbes sont dessinées. Les vagues n\'ont pas toutes la même taille : comme en mer, elles vont par séries. La hauteur annoncée est la moyenne du tiers le plus haut, comme dans les bulletins ; une vague sur cent la dépasse de moitié. Pas de vent local, de courant, ni de vagues renvoyées par les murs et les falaises.',
+    async ouvrir(app) {
+      app.occupe(true, 'Lecture de la houle…'); const P = await lirePrevision(); app.occupe(false); if (app.active !== q1) return;
+      if (!P) { const c = app.repondre(q1.libelle, `<p class="etat">${panne}</p>${puces()}`); brancherVues(c); return; }
+      const k0 = Math.round(((heure || Date.now()) - P.t0) / 36e5);
+      const c = app.repondre(q1.libelle, `<p class="etat"></p><p class="mare petit2"></p><div class="ligne"><span class="quand fort"></span><input type="range" class="h" min="0" max="${P.l.length - 1}" step="1" value="${Math.max(0, Math.min(P.l.length - 1, k0))}" style="flex:1;min-width:130px" aria-label="Heure"><button class="nowm">Maintenant</button></div>
+        <div class="frise"></div>${puces()}
+        <div class="legende"><span><i style="background:#3f9fb8"></i>vagues au large</span><span><i style="background:#e3c477"></i>marée</span></div>
+        <p class="petit">Touche la mer pour lire la hauteur des vagues et la profondeur à cet endroit.</p>`);
+      const h = c.querySelector('.h'); let attente = 0;
+      const dessiner = tout => {
+        if (app.active !== q1) return; const t = heure || Date.now(), e = aTelleHeure(P, t);
+        c.querySelector('.quand').textContent = `${jourDe(t)}, ${hm(t)}`;
+        c.querySelector('.etat').innerHTML = `Au large : <span class="fort">${fr(e.H)} m</span>, les plus grosses vers <span class="fort">${fr(grosses(e.H))} m</span>, toutes les <span class="fort">${Math.round(e.T)} s</span>, ${vient(e.dir)}.`;
+        if (e.sansMaree) c.querySelector('.mare').textContent = 'Marée indisponible : la mer est dessinée à mi-hauteur.';
+        else { const n = maree.extremes(P.s, t, t + 13 * 36e5)[0]; c.querySelector('.mare').textContent = `Mer à ${signe(e.N)} (cartes terrestres)${n ? `, ${n.pm ? 'pleine' : 'basse'} mer vers ${hm(n.t)}` : ''}.`; }
+        c.querySelector('.frise').innerHTML = frise(P, t); clearTimeout(attente); attente = setTimeout(() => { if (app.active === q1) poserMer(e); }, tout ? 0 : 180);
+      };
+      h.reperes = () => heuresRondes(P);
+      h.oninput = () => { heure = P.t0 + h.value * 36e5; if (Math.abs(heure - Date.now()) < 18e5) heure = null; dessiner(); };
+      c.querySelector('.nowm').onclick = () => { heure = null; h.value = Math.round((Date.now() - P.t0) / 36e5); dessiner(true); };
+      brancherVues(c); dessiner(true);
+    },
+    toucher(app, ll) { dire(ll); }
+  };
+
+  // ---------- 2. Une mer que l'on règle ----------
+  const REGLAGES = {
+    H: { nom: 'Hauteur', min: 0.5, max: 12, pas: 0.1, dit: v => fr(v) + ' m' },
+    T: { nom: 'Période', min: 5, max: 22, pas: 0.5, dit: v => fr(v, v % 1 ? 1 : 0) + ' s' },
+    dir: { nom: 'Direction', min: 250, max: 345, pas: 5, dit: v => Math.round(v) + '°' },
+    N: { nom: 'Marée', min: -2.2, max: 3, pas: 0.1, dit: v => signe(v) }
+  };
+  const MERS = [['Été', { H: 0.9, T: 9, dir: 305, N: 0.4 }], ['Belle houle', { H: 2.5, T: 14, dir: 300, N: 0.4 }], ['Grosse houle', { H: 5, T: 17, dir: 300, N: 0.4 }], ['Tempête, pleine mer', { H: 7, T: 16, dir: 290, N: 2.4 }]];
+  let libre = null, quoi = 'H';
+  const q2 = {
+    plein: () => ({ curseur: '.h', lecture: '.val', rangees: ['.quoi', '.mers'] }),
+    theme: 'Et si ?', libelle: 'Et si la houle était de… ?',
+    aide: 'Une mer réglée à la main. La hauteur est celle du large (moyenne du tiers le plus haut) ; la période est le temps entre deux vagues : plus elle est longue, plus la vague porte d\'énergie et se dresse en arrivant. La direction est celle d\'où vient la houle : 270° pour l\'ouest, 315° pour le nord-ouest. La marée se règle en altitude des cartes terrestres : les plus basses mers descendent vers −2,2 m, les plus hautes montent vers +2,8 m. À marée haute les vagues cassent plus près du mur, à marée basse plus au large.',
+    ouvrir(app) {
+      if (!libre) libre = { H: +courant.H.toFixed(1), T: Math.round(courant.T * 2) / 2, dir: Math.max(250, Math.min(345, Math.round(courant.dir / 5) * 5)), N: +courant.N.toFixed(1) };
+      let attente = 0;
+      const afficher = () => {
+        const R = REGLAGES[quoi], c = app.repondre(q2.libelle, `<p class="etat"></p><div class="puces quoi">${Object.keys(REGLAGES).map(k => `<button data-r="${k}" aria-pressed="${k === quoi}">${REGLAGES[k].nom}</button>`).join('')}</div>
+          <div class="ligne"><span class="val fort"></span><input type="range" class="h" min="${R.min}" max="${R.max}" step="${R.pas}" value="${libre[quoi]}" style="flex:1;min-width:130px" aria-label="${R.nom}"></div>
+          <div class="puces mers">${MERS.map(([n], k) => `<button data-m="${k}">${n}</button>`).join('')}</div>${puces()}
+          <p class="petit">Touche la mer pour lire la hauteur des vagues et la profondeur à cet endroit.</p>`);
+        const h = c.querySelector('.h'); h.graduer = v => R.dit(v);
+        const dessiner = tout => {
+          if (app.active !== q2) return; c.querySelector('.val').textContent = R.dit(libre[quoi]);
+          c.querySelector('.etat').innerHTML = `Vagues de <span class="fort">${fr(libre.H)} m</span> au large, toutes les <span class="fort">${REGLAGES.T.dit(libre.T)}</span>, venues ${vient(libre.dir)}, mer à <span class="fort">${signe(libre.N)}</span>.`;
+          clearTimeout(attente); attente = setTimeout(() => { if (app.active === q2) poserMer({ ...libre }); }, tout ? 0 : 180);
+        };
+        h.oninput = () => { libre[quoi] = +h.value; dessiner(); };
+        c.querySelectorAll('[data-r]').forEach(b => { b.onclick = () => { quoi = b.dataset.r; afficher(); }; });
+        c.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { libre = { ...MERS[+b.dataset.m][1] }; afficher(); }; });
+        brancherVues(c); dessiner(true);
+      };
+      afficher();
+    },
+    toucher(app, ll) { dire(ll); },
+    fermer() { revenir(); }
+  };
+
+  // ---------- 3. Belharra ----------
+  /* Le haut-fond de Belharra ne lève sa vague que par très grosse houle longue. Le calcul donne, au point le plus favorable du
+     haut-fond, ce que devient la hauteur (K) et l'eau qu'il y a (d) ; les vagues suivant la loi de Rayleigh, la part de
+     celles qui dépassent la limite de déferlement est exp(−2 / B²), avec B = H·K / (0,78·d). */
+  let sommet = null;   // { K, d0 (profondeur sous le zéro des cartes terrestres), T }
+  function lireSommet() {
+    const r = mer.res && mer.res.r; if (!r) return null; let best = null;
+    for (let a = -24; a <= 24; a++) for (let b = -24; b <= 24; b++) { const p = mer.lire(BELHARRA[0] + a * 2.2e-4, BELHARRA[1] + b * 1.6e-4); if (p && p.mer && p.atteint && p.d < 30) { const v = p.K / p.d; if (!best || v > best.v) best = { v, K: p.K, d0: p.d - r.sc.N, T: r.sc.T }; } }
+    return best;
+  }
+  const levee = (T, d) => { const c0 = 9.81 * T / (4 * Math.PI), w = 4 * Math.PI ** 2 * d / (9.81 * T * T), k = 2 * Math.PI / (9.81 * T * T / (2 * Math.PI) * Math.pow(Math.tanh(Math.pow(w, 0.75)), 2 / 3)), kd = k * d, cg = Math.PI / (T * k) * (1 + 2 * kd / Math.sinh(2 * kd)); return Math.sqrt(c0 / cg); };
+  function parHeure(e) { const d = sommet.d0 + e.N, B = e.H * sommet.K * levee(e.T, d) / levee(sommet.T, d) / (0.78 * d); return 3600 / e.T * Math.exp(-2 / (B * B)); }
+  const q3 = {
+    plein: () => ({ bloc: '.meilleur' }),
+    theme: 'Belharra', libelle: 'Belharra peut-elle casser ?',
+    aide: 'Belharra est un haut-fond à deux kilomètres au large de Socoa. L\'eau y est trop profonde pour les vagues ordinaires : il faut une houle énorme et longue pour qu\'elle y casse, quelques jours par hiver au plus. Son sommet est à 17 m sous le zéro des cartes terrestres, soit 15 m d\'eau aux plus basses mers. La carte calcule combien de vagues dépasseraient la limite (0,78 fois la profondeur) en une heure, pour la houle et la marée prévues, avec la forme du haut-fond relevée par le Shom et l\'IGN. Pour comparer, le bouton « Comme le 7 janvier 2014 » pose la houle d\'un grand jour de surf à Belharra : 8 m et 20 s d\'après Futura, à mi-marée. C\'est un ordre de grandeur : une houle un peu plus haute ou plus longue que prévu change beaucoup le compte. Ce n\'est ni un avis pour surfer, ni une consigne de sécurité : par une telle houle, la corniche, les digues et les rochers sont balayés.',
+    async ouvrir(app) {
+      app.occupe(true, 'Lecture de la houle…'); const P = await lirePrevision(); app.occupe(false); if (app.active !== q3) return;
+      const essai = { H: 8, T: 20, dir: 292, N: 0 }; let grosse = !P;
+      voler(app.cfg.signets.find(s => s.nom === 'Belharra'));
+      const c = app.repondre(q3.libelle, `<p class="etat">Calcul sur le haut-fond…</p><div class="puces"><button class="vraie"${P ? '' : ' disabled'}>La mer prévue</button><button class="enorme">Comme le 7 janvier 2014</button></div><p class="meilleur"></p>`);
+      const dit = n => n < 0.05 ? 'aucune vague n\'y casserait' : n < 1 ? 'une vague pourrait y casser, rarement' : n < 2 ? 'environ une vague par heure y casserait' : `environ ${Math.round(n)} vagues par heure y casseraient`;
+      const lire = () => {
+        if (app.active !== q3) return; const s = lireSommet(); if (!s) return; sommet = s;
+        const e = grosse ? essai : aTelleHeure(P, heure || Date.now()), n = parHeure(e);
+        c.querySelector('.etat').innerHTML = `${grosse ? 'Le 7 janvier 2014' : heure ? `${jourDe(heure)}, ${hm(heure)}` : 'Maintenant'}, avec ${fr(e.H)} m toutes les ${Math.round(e.T)} s : <span class="fort">${dit(n)}</span>.`;
+        if (P) { const m = P.l.filter(p => p.t > Date.now()).map(p => ({ t: p.t, n: parHeure(aTelleHeure(P, p.t)) })).reduce((a, b) => b.n > a.n ? b : a, { n: -1 }); c.querySelector('.meilleur').innerHTML = m.n < 0.05 ? 'Rien en vue dans les quatre jours qui viennent.' : `Au mieux d'ici quatre jours : ${jourDe(m.t)} vers ${hm(m.t)}, ${dit(m.n)}.`; }
+      };
+      const choisir = g => { grosse = g; c.querySelector('.vraie').setAttribute('aria-pressed', !g); c.querySelector('.enorme').setAttribute('aria-pressed', g); poserMer(g ? { ...essai } : aTelleHeure(P, heure || Date.now())); lire(); };
+      c.querySelector('.vraie').onclick = () => choisir(false); c.querySelector('.enorme').onclick = () => choisir(true);
+      q3.lire = lire; choisir(grosse);
+    },
+    toucher(app, ll) { dire(ll); },
+    fermer() { q3.lire = null; revenir(); }
+  };
+  mer.surCalcul.push(() => { if (q3.lire) q3.lire(); });
+
+  // La mer du moment, dès l'ouverture et quand un thème se referme.
+  async function revenir() { const P = await lirePrevision(); if (app.active === q2 || app.active === q3) return; poserMer(P ? aTelleHeure(P, heure || Date.now()) : { H: 2, T: 13, dir: 300, N: 0.4 }); }
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  famille('Mer', q1); famille('Mer', q2); famille('Mer', q3);
+  await revenir();
+  // Sans vue dans l'adresse, la carte s'ouvre le long de la vague, à la même hauteur sur tous les écrans.
+  if (!partagee) { const v = app.cfg.signets.find(s => s.nom === 'Le long de la vague'); map.jumpTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }); }
+  { const P = prevision; app.sousTitre(P ? `Au large : ${fr(courant.H)} m, ${Math.round(courant.T)} s` : null); }
+  // La carte laissée ouverte suit l'heure.
+  setInterval(() => { if (!document.hidden && heure == null && app.active !== q2 && app.active !== q3) { if (prevision && Date.now() > prevision.t0 + 30 * 36e5) prevision = null; revenir(); } }, 6e5);
+})();
+</script>
+</body>
+</html>
