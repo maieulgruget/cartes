@@ -9,6 +9,7 @@
    Rien n'est chargé avant le zoom 10 ; sans un geste pendant une minute et demie, la mer se fige (batterie).
 
    Socle.vaguesDuMoment(app, laMer, { points: [{ nom, p: [lon, lat] }] })   points : où lire la prévision ; le plus proche de la vue sert.
+   releve : la carte garde un relief 3D où la mer est à plat, sans ses fonds (carte Marées).
    large : [ouest, sud, est, nord], où montrer les crêtes à plat (à défaut, le secteur relevé). */
 (function () {
   'use strict';
@@ -34,7 +35,7 @@
       if (!e) { if (mer) mer.montrer(false); dit = 'prévision indisponible pour l\'instant'; return; }   // sans prévision, la mer reste celle de la carte
       dit = `${fr(e.H)} m toutes les ${Math.round(e.T)} s ${e.nom}`;
       if (!mer) {
-        if (!charge && essais++ < 3) charge = S.charger('vagues.js').then(() => S.vagues.installer(app, { genre: 'plongee', emprise: E, voile: true, discret: true, repos: 90 })).catch(x => { console.warn('Vagues :', x); charge = null; return null; });
+        if (!charge && essais++ < 3) charge = S.charger('vagues.js').then(() => S.vagues.installer(app, { genre: 'plongee', emprise: E, voile: true, discret: true, repos: 90, releve: !!opts.releve })).catch(x => { console.warn('Vagues :', x); charge = null; return null; });
         mer = await charge; if (!mer) return; if (!voulues()) { mer.montrer(false); return; }
       }
       if (!mer.montree) mer.montrer(true);

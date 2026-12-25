@@ -29,7 +29,9 @@
   const COMMUN = `#version 300 es
     precision highp float; precision highp int; precision highp sampler2D;
     const float PI = 3.14159265, PI2 = 6.28318531;
-    uniform mat4 u_m; uniform vec3 u_oeil; uniform float u_H, u_T, u_om, u_t, u_N, u_lc, u_pl, u_voile;`;   // u_voile : la carte a déjà peint l'eau et son fond, la nappe n'y ajoute que les vagues
+    uniform mat4 u_m; uniform vec3 u_oeil; uniform float u_H, u_T, u_om, u_t, u_N, u_lc, u_pl, u_voile, u_leve;
+    // Sur une carte dont le relief 3D porte la mer à plat (0 m) au lieu de ses fonds, l'eau basse passerait dessous : elle est relevée au-delà du bord.
+    float leve(float d) { return u_leve * max(0., .35 - u_N) * smoothstep(.1, 1.2, d); }`;   // u_voile : la carte a déjà peint l'eau et son fond, la nappe n'y ajoute que les vagues
   /* La taille d'une vague (en part de la hauteur significative) : le module d'un bruit gaussien qui change lentement d'une
      vague à l'autre et le long de la crête. Sa loi est celle de Rayleigh, et les grosses vagues viennent par séries. */
   const VAGUE = `
@@ -70,16 +72,16 @@
   const VS_NAPPE = COMMUN + VAGUE + LIRE + POSER + `
     layout(location=0) in vec2 a_p; layout(location=1) in vec4 a_b;   // point du carreau (0 à 32, -1 et 33 : la jupe), carreau : coin et pas en mailles
     out vec3 v_p, v_n; out vec4 v_e;   // v_e : fond, épaisseur d'eau, hauteur relative, écume
-    out float v_s;
+    out vec4 v_s;   // phase, finesse de la crête, forces du fil et de la teinte : en voile, la crête est tracée point par point
     void main() {
-      vec2 q = clamp(a_p, 0., 32.), c = min(a_b.xy + q * a_b.z, u_g.xy - 1.001); vec2 m = enMetres(c); vec4 A = doux(u_A, c), B = doux(u_B, c); float z = A.w, d = u_N - z, t = u_t, psi = u_om * t - A.x, n, a, h = 0., haut = 0., ec = 0.; vec3 nor = vec3(0., 0., 1.); vec2 u = B.yz; float lu = length(u); u = lu > .01 ? u / lu : vec2(1., 0.);
+      vec2 q = clamp(a_p, 0., 32.), c = min(a_b.xy + q * a_b.z, u_g.xy - 1.001); vec2 m = enMetres(c); vec4 A = doux(u_A, c), B = doux(u_B, c); float z = A.w, d = u_N - z, t = u_t, psi = u_om * t - A.x, n, a, h = 0., haut = 0., ec = 0.; vec4 trace = vec4(0.); vec3 nor = vec3(0., 0., 1.); vec2 u = B.yz; float lu = length(u); u = lu > .01 ? u / lu : vec2(1., 0.);
       bool sable = A.z < -.5; float Zf = -99.;
       if (A.z > -.5 && d > 0.) {
         float k = nombreOnde(d), couvert = u_g.w > .5 ? texelFetch(u_C, ivec2(c), 0).r : 0.; n = floor(psi / PI2 + .5); a = psi - PI2 * n;
         float f = taille(n, B.x), r = f * A.z, tenu = couvert * smoothstep(.55, .8, r) * smoothstep(.25, .8, d);
         float Hb = hauteur(f, A.y, r); a = mod(a - tenu * k * (.35 * Hb + 1.2) + PI, PI2) - PI; Hb *= 1. - tenu * mix(.16, .55, smoothstep(1.02, 1.3, r));   // sous un rouleau, la nappe s'efface un peu
         float p = finesse(Hb, d, k), s = smoothstep(.5, 1., r), pf = p * (a < 0. ? 1. + 3. * s : 1. - .3 * s), C = pow(max(1e-4, .5 + .5 * cos(a)), pf);
-        float moy = hauteur(.63, A.y, .63 * A.z), pm = finesse(moy, d, k); h = Hb * C - moy / sqrt(PI * pm); haut = C * mix(smoothstep(.2, 1.4, Hb), .62 * smoothstep(.03, .6, Hb) + .25 * smoothstep(.6, 2., Hb), u_voile);
+        float moy = hauteur(.63, A.y, .63 * A.z), pm = finesse(moy, d, k); h = Hb * C - moy / sqrt(PI * pm); haut = C * smoothstep(.2, 1.4, Hb); trace = vec4(psi, pf, smoothstep(.05, 1.4, Hb), .62 * smoothstep(.02, .5, Hb) + .25 * smoothstep(.6, 2., Hb));
         float pente = clamp(k * Hb * pf * tan(clamp(a, -3., 3.) * .5) * C, -1.6, 1.6); nor = normalize(vec3(-pente * u, 1.));
         // Écume : ce que laissent derrière elles les deux dernières vagues cassées.
         for (float w = 0.; w < 2.; w++) { float nn = floor(psi / PI2) - w, age = (psi - PI2 * nn) / u_om, rr = taille(nn, B.x) * A.z; ec += smoothstep(1., 1.25, rr) * exp(-age / 7.) * smoothstep(-.1, .5, age); }
@@ -90,19 +92,22 @@
         float monte = u_N + Zf - z; if (d <= 0.) { h = z - u_N + clamp(monte * .30, -.6, .45); ec = max(ec, smoothstep(.55, .05, monte) * .95 + .35 * exp(-t0 / 4.)); haut = 0.; }
         else h = max(h, Zf * .30 * exp(-d / .5));
       } else if (d <= 0.) h = min(-d, 0.) - 1.;
-      v_p = vec3(m, u_N + h); v_n = nor; v_e = vec4(max(d, 0.), u_N + h - z, haut, ec); v_s = A.z; if (a_p != q) v_p.z -= 2.5 * smoothstep(.6, 3., d) * (1. - u_voile);   // pas de jupe là où l'eau est mince ou en voile : on la verrait au travers
+      v_p = vec3(m, u_N + h + leve(d)); v_n = nor; v_e = vec4(max(d, 0.), u_N + h - z, haut, ec); v_s = trace; if (a_p != q) v_p.z -= 2.5 * smoothstep(.6, 3., d) * (1. - u_voile);   // pas de jupe là où l'eau est mince ou en voile : on la verrait au travers
       gl_Position = poser(v_p, 1.6);
     }`;
   const FS_NAPPE = COMMUN + COULEUR + `
-    uniform vec4 u_trou, u_g; in vec3 v_p, v_n; in vec4 v_e; in float v_s; out vec4 o; uniform float u_vu;
+    uniform vec4 u_trou, u_g; in vec3 v_p, v_n; in vec4 v_e; in vec4 v_s; out vec4 o; uniform float u_vu;
     void main() {
       if (u_voile > .5 && u_g.w > .5 ? any(greaterThan(abs(v_p.xy), u_trou.xy)) : all(lessThan(abs(v_p.xy - u_trou.xy), u_trou.zw))) discard;   // la nappe du large laisse la place à la nappe fine ; en voile, l'une finit exactement où l'autre commence
       if (v_e.y < .015) discard;
       vec2 q = v_p.xy; float dent = .62 * texture(u_bruit, q / 17. + u_t * vec2(.004, -.003)).g + .38 * texture(u_bruit, q / 5.1 - u_t * vec2(.006, .004)).g;
-      vec4 c = mer(v_p, normalize(v_n), v_e.x, v_e.z, v_e.w, dent);
+      float crete = u_voile > .5 && v_s.w > 0. ? pow(max(1e-4, .5 + .5 * cos(mod(v_s.x + PI, PI2) - PI)), max(1., v_s.y)) : 0.;
+      vec4 c = mer(v_p, normalize(v_n), v_e.x, mix(v_e.z, crete * v_s.w, u_voile), v_e.w, dent);
       if (u_voile > .5) {   // l'écart entre l'eau modelée et la même eau plate : clair sur les crêtes, sombre dans les creux, et l'écume. Le fond peint par la carte reste visible.
         vec4 plat = mer(v_p, vec3(0., 0., 1.), v_e.x, 0., 0., 0.); float e = c.a * smoothstep(0., .06, v_e.y), ecart = dot((c.rgb - plat.rgb) * (1. - c.a), vec3(.3, .55, .15)), a = clamp(abs(ecart) * 2.7, 0., .5) * smoothstep(0., .5, v_e.y);
-        vec3 t = ecart > 0. ? vec3(.80, .95, .94) : vec3(.03, .20, .31); o = vec4(mix(t * a, c.rgb, e), a * (1. - e) + e) * u_vu; return; }
+        vec3 t = ecart > 0. ? vec3(.80, .95, .94) : vec3(.03, .20, .31); float fil = .42 * smoothstep(.80, .985, crete) * v_s.z * (1. - e) * smoothstep(.2, 1., v_e.y); vec4 r = vec4(mix(t * a, vec3(.955, .98, .985), e), a * (1. - e) + e);
+        o = (r * (1. - fil) + vec4(.945, .98, .985, 1.) * fil) * u_vu; return; }   // le fil clair de la crête prolonge les crêtes à plat vues de plus loin
+     
       float al = smoothstep(.0, .22, v_e.y) * mix(.45, .97, smoothstep(.1, 2.2, v_e.y)); al = max(al, c.a * smoothstep(.0, .06, v_e.y) * .95) * u_vu;
       o = vec4(c.rgb * al, al); }`;
 
@@ -111,7 +116,7 @@
      s'approche, les autres viennent en fondu s'intercaler entre elles. Leur tracé (réfraction, abri) est le vrai. */
   const VS_CRETE = COMMUN + LIRE + POSER + `
     layout(location=0) in vec2 a_p; layout(location=1) in vec4 a_b; out vec2 v_c;
-    void main() { v_c = min(clamp(a_p, 0., 32.) * a_b.z, u_g.xy - 1.001); gl_Position = poser(vec3(enMetres(v_c), u_N + .3), 1.); }`;
+    void main() { v_c = min(clamp(a_p, 0., 32.) * a_b.z, u_g.xy - 1.001); gl_Position = poser(vec3(enMetres(v_c), u_N + .3 + leve(9.)), 1.); }`;
   const FS_CRETE = COMMUN + VAGUE + LIRE + `
     uniform float u_vu, u_lref, u_dpr; in vec2 v_c; out vec4 o;
     void main() {
@@ -130,7 +135,7 @@
           trait = max(trait, fort * exp(-px * px / 1.5)); dos = max(dos, fort * smoothstep(0., 1.5, px) * exp(-px / 6.)); if (gros > .999) break;
         } E *= 2.;
       }
-      float H = u_H * K, force = smoothstep(.06, .4, H) * mix(.38, .85, smoothstep(.3, 2.5, H)) * smoothstep(.1, 1.6, d); vec2 b = min(c, u_g.xy - c) / u_g.xy; force *= smoothstep(0., .1, min(b.x, b.y)) * smoothstep(.4, .9, sw) * u_vu;
+      float H = u_H * K, force = smoothstep(.06, .4, H) * mix(.24, .85, smoothstep(.25, 2.2, H)) * smoothstep(.1, 1.6, d); vec2 b = min(c, u_g.xy - c) / u_g.xy; force *= smoothstep(0., .1, min(b.x, b.y)) * smoothstep(.4, .9, sw) * u_vu;
       float ab = trait * force, bb = dos * force * .30 * (1. - ab); o = vec4(vec3(.945, .98, .985) * ab + vec3(.62, .84, .87) * bb, ab + bb); }`;
 
   /* Un rouleau : pour chaque vague et chaque rayon remonté depuis le rivage, le profil de la crête, tendu jusqu'au rayon voisin. */
@@ -166,7 +171,7 @@
       float g = Bo * smoothstep(0., 3., j) * (1. - smoothstep(24., 26., j)), br = bruit1(rD.y / 6.5 + a_r.y * 13.7 + u_t * .35) * .75 + bruit1(rD.y / 2.6 + j * .23 + a_r.y * 3.1 - u_t * 1.1) * .55 + bruit1(rD.y / 1.3 - j * .55 + u_t * 2.3) * .4; p += g * vec2(.20, .15 * smoothstep(-.05, .25, p.y)) * br;
       float frise = U * (1. - Bo) * smoothstep(11., 14., j) * (1. - smoothstep(14., 16., j)); p += frise * vec2(.10, .06) * bruit1(rD.y / 1.1 + a_r.y * 5.3);   // la lèvre n'est pas droite
       float tenu = smoothstep(.6, .82, r) * smoothstep(.12, .45, d) * smoothstep(0., 1., rbord) * (la ? 1. : 0.), moy = hauteur(.63, rA.z, .63 * rA.w), bas = -moy / sqrt(PI * finesse(moy, d, k));
-      float bout = smoothstep(0., mix(2., 4., Bo), j) * (1. - smoothstep(23., 26., j)); v_p = vec3(rp + ru * p.x * Hn, u_N + bas + p.y * Hn - (1. - bout) * .22 - (1. - tenu) * (Hn * .25 + .4));
+      float bout = smoothstep(0., mix(2., 4., Bo), j) * (1. - smoothstep(23., 26., j)); v_p = vec3(rp + ru * p.x * Hn, u_N + bas + p.y * Hn - (1. - bout) * .22 - (1. - tenu) * (Hn * .25 + .4) + leve(rD.x));
       v_n = normalize(vec3(ru * nn.x, nn.y)); float lev = U * (1. - Bo);
       float ec = max(Bo * mix(.95, 1.25, smoothstep(0., 6., j)), lev * smoothstep(10., 14., j) * (1. - smoothstep(15., 18., j)) * .95); ec = max(ec, casse * smoothstep(.75 * Tp, Tp * 1.15, tau) * smoothstep(8., 11., j)); ec = max(ec, .5 * smoothstep(.9, 1., r) * smoothstep(6.5, 8., j) * (1. - smoothstep(9., 11., j)));
       v_q = vec4(j / 26., ec, p.y * smoothstep(.2, 1.4, Hn), d); v_l = vec2(rD.y, j < 19.5 ? p.x * Hn : p.x * Hn + p.y * Hn * 1.4); v_tenu = tenu * smoothstep(.70, .96, r); v_h = Hn * St * St;
@@ -179,7 +184,8 @@
       float face = smoothstep(.70, .80, v_q.x) * (1. - smoothstep(.96, 1., v_q.x)); float ec = max(v_q.y, face * .42 * smoothstep(.35, .8, fil));   // l'écume du creux est aspirée le long de la face
       float grain = texture(u_bruit, v_l / 2.6 + u_t * vec2(.05, .13)).r; n = normalize(n + (vec3(texture(u_bruit, v_l / 3.7 - u_t * .06).ba - .5, 0.)) * (.25 + 1.1 * v_q.y));
       vec4 c = mer(v_p, n, max(1.2, v_q.w * .8), v_q.z, ec, dent); c.rgb *= mix(1., .90 + .16 * grain, clamp(v_q.y, 0., 1.)); c.rgb *= 1. - .26 * face * (1. - v_q.z) * smoothstep(.9, 2.8, v_h);
-      float al = mix(.97, 1., c.a) * smoothstep(0., .5, v_tenu) * mix(smoothstep(0., .24, v_q.x), 1., .6 * clamp(v_q.y, 0., 1.)) * u_vu; al *= mix(1., clamp(c.a * 1.1 + .9 * smoothstep(1.2, 2.6, v_h), 0., 1.), u_voile); if (al < .01) discard;   // le dos se fond dans la nappe
+      if (u_voile > .5) c.rgb = mix(vec3(.47, .66, .65), vec3(.955, .98, .985) * (.88 + .12 * grain), c.a);
+      float al = mix(.97, 1., c.a) * smoothstep(0., .5, v_tenu) * mix(smoothstep(0., .24, v_q.x), 1., .6 * clamp(v_q.y, 0., 1.)) * u_vu; al *= mix(1., clamp(c.a * 1.1 - .06 + .6 * smoothstep(2., 3.6, v_h), 0., 1.), u_voile); if (al < .01) discard;   // le dos se fond dans la nappe
       o = vec4(c.rgb * al, al); }`;
 
   // Embruns : là où la lèvre retombe. Chaque goutte est un point qui suit une trajectoire de chute.
@@ -191,7 +197,7 @@
       float id = float(gl_VertexID), f; vec2 g1 = gauss(ivec2(int(a_r.x) * 31 + gl_VertexID, int(a_r.y))), g2 = gauss(ivec2(int(a_r.x) * 31 + gl_VertexID, int(a_r.y) + 5000)); bool la = rayon(a_r.x, a_r.y, f); v_g = fract(g1.x * 7.3);
       float r = f * rA.w, H = hauteur(f, rA.z, r), tau = (rs - rb) / u_om, Tp = 1.5 * sqrt(2. * H / 9.81) * mix(.55, 1., u_pl), fin = step(id, 2.5), t = tau - (fin > .5 ? Tp * .25 : Tp * .8) - abs(g2.x) * .35;
       float vie = fin > .5 ? 1.5 : 1.3, x = (fin > .5 ? .1 : 1.15) * H, vz = fin > .5 ? .7 : sqrt(2. * 9.81 * H * (.28 + .3 * abs(g2.y))); vec2 lat = vec2(-ru.y, ru.x);
-      vec3 p = vec3(rp + ru * (x + (fin > .5 ? -2.2 : 1.6 * g1.y) * t) + lat * g1.x * 2.2, u_N + (fin > .5 ? .95 : .25) * H + vz * t - 4.4 * t * t); p.z = max(p.z, u_N - .2);
+      vec3 p = vec3(rp + ru * (x + (fin > .5 ? -2.2 : 1.6 * g1.y) * t) + lat * g1.x * 2.2, u_N + (fin > .5 ? .95 : .25) * H + vz * t - 4.4 * t * t); p.z = max(p.z, u_N - .2) + leve(rD.x);
       bool ok = la && r >= 1. && t > 0. && t < vie && H > .7; gl_Position = goutte(p, (fin > .5 ? .35 : .45) + .10 * H * abs(g1.x) + t * .6, ok ? (fin > .5 ? .30 : .55) * (1. - t / vie) * smoothstep(.7, 1.6, H) : 0.); }`;
   // Gerbes : la vague frappe un rocher, l'eau jaillit et retombe.
   const VS_GERBE = COMMUN + VAGUE + LIRE + POSER + GOUTTE + `
@@ -199,7 +205,7 @@
     void main() {
       ivec2 g = ivec2(int(a_c.x) * 57 + gl_VertexID, int(a_c.y)); float psi = u_om * u_t - a_c.z, n = floor(psi / PI2), tau = (psi - PI2 * n) / u_om; vec2 g1 = gauss(g + ivec2(0, int(n) * 911)), g2 = gauss(g + ivec2(3, int(n) * 911 + 77)); v_g = fract(g1.y * 5.1);
       float f = taille(n, a_c.w), H = min(f * a_d.x, .85 * a_d.y), haut = min(H * (1.1 + 1.5 * f * f), a_d.z + 5.) * (.35 + .5 * abs(g1.x)), v0 = sqrt(2. * 9.81 * max(haut, .01)), t = tau - abs(g2.y) * .28, vie = 1.9 * v0 / 9.81 + .35; vec2 no = vec2(a_d.w, -a_e.x);
-      vec3 p = vec3(enMetres(a_c.xy) + no * (1.2 + (.8 + .9 * abs(g2.x)) * t) + vec2(-no.y, no.x) * (g1.y * 2.6 + g2.x * .9 * t), u_N + v0 * t - 4.9 * t * t); p.z = max(p.z, u_N - .3);
+      vec3 p = vec3(enMetres(a_c.xy) + no * (1.2 + (.8 + .9 * abs(g2.x)) * t) + vec2(-no.y, no.x) * (g1.y * 2.6 + g2.x * .9 * t), u_N + v0 * t - 4.9 * t * t); p.z = max(p.z, u_N - .3) + leve(a_d.y);
       bool ok = t > 0. && t < vie && H > .45; gl_Position = goutte(p, .55 + .16 * haut + t * .8, ok ? .8 * (1. - t / vie) * smoothstep(.45, 1.1, H) : 0.); }`;
   const FS_GOUTTE = `#version 300 es
     precision highp float; uniform sampler2D u_bruit; uniform float u_vu; in float v_a, v_g; out vec4 o;
@@ -217,6 +223,8 @@
     return a.map(l => l.slice(4));
   }
   // Bruits qui se répètent sans couture, 256 × 256. R : nuages ; V : dentelle d'écume ; B, A : pente des rides.
+  // L'œil : le point que la matrice envoie à l'infini.
+  function oeilDe(m) { const I = inverse(m); if (!I) return null; const h = [I[0][2], I[1][2], I[2][2], I[3][2]]; return [h[0] / h[3], h[1] / h[3], h[2] / h[3]]; }
   function bruits() {
     const n = 256, alea = (() => { let s = 12345; return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); })();
     const champ = c => { const g = Float32Array.from({ length: c * c }, alea), o = new Float32Array(n * n); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = i * c / n, y = j * c / n, a = x | 0, b = y | 0; let u = x - a, v = y - b; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const q = (p, r) => g[(r % c) * c + p % c]; o[j * n + i] = (q(a, b) * (1 - u) + q(a + 1, b) * u) * (1 - v) + (q(a, b + 1) * (1 - u) + q(a + 1, b + 1) * u) * v; } return o; };
@@ -358,11 +366,11 @@
         if (vue && z > ZPLAT && z < (dehors ? 15.6 : ZMIN + .6) && montant < 1) this.plat(gl, z, mpp, temps, repere, (1 - montant) * Math.min(1, (z - ZPLAT) / .7), prochaine);
         if (!pres) return;
         plancher(); const m = repere(this.ox, this.oy, this.ech, this.fond.sc.N);
-        const I = inverse(m); if (!I) return; const h = [I[0][2], I[1][2], I[2][2], I[3][2]], oeil = [h[0] / h[3], h[1] / h[3], h[2] / h[3]];   // l'œil : le point que la matrice envoie à l'infini
+        const oeil = oeilDe(m); if (!oeil) return;
         const { fond: F, large: L } = this, sc = F.sc, t = temps, om = DEUXPI / sc.T, vu = montant;
         const L0 = 1.5613 * sc.T * sc.T, pl = Math.max(0, Math.min(1, (.045 / Math.sqrt(sc.H / L0) - .25) / .35));   // tendance au plongeon : houle longue et basse sur pente donnée (nombre d'Iribarren)
         const dedans = (x, y, r) => { for (const [a, b] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const n = [m[3] + b * m[a], m[7] + b * m[4 + a], m[11] + b * m[8 + a], m[15] + b * m[12 + a]]; if (n[0] * x + n[1] * y + n[3] < -r * Math.hypot(n[0], n[1], n[2])) return false; } return true; };
-        const comm = p => { gl.useProgram(p.p); const u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); }; gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', sc.H); s('u_T', sc.T); s('u_om', om); s('u_t', t); s('u_N', sc.N); s('u_lc', Math.max(opts.voile ? 150 : 70, Math.min(420, L0 * .55))); s('u_pl', pl); s('u_vu', vu); s('u_voile', opts.voile ? 1 : 0); s('u_soleil', -.46, .30, .835); s('u_brume', 1); s('u_px', 2 * 512 * Math.pow(2, z) / (TERRE * Math.cos(map.getCenter().lat * RAD)) * map.transform.cameraToCenterDistance * gl.drawingBufferHeight / map.transform.height); return s; };
+        const comm = p => { gl.useProgram(p.p); const u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); }; gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', sc.H); s('u_T', sc.T); s('u_om', om); s('u_t', t); s('u_N', sc.N); s('u_lc', Math.max(opts.voile ? 150 : 70, Math.min(420, L0 * .55))); s('u_pl', pl); s('u_vu', vu); s('u_voile', opts.voile ? 1 : 0); s('u_leve', rel && opts.releve ? 1 : 0); s('u_soleil', -.46, .30, .835); s('u_brume', 1); s('u_px', 2 * 512 * Math.pow(2, z) / (TERRE * Math.cos(map.getCenter().lat * RAD)) * map.transform.cameraToCenterDistance * gl.drawingBufferHeight / map.transform.height); return s; };
         const lier = (p, l) => l.forEach(([n, x], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, x); if (p.u[n]) gl.uniform1i(p.u[n], k); });
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, true);
 
@@ -411,7 +419,8 @@
       }
       const demi = G.w / 2 * G.pasM, m = repere((G.x0 + demi + R) / (2 * R), (R - G.y1 + demi) / (2 * R), G.pasM / G.pas / (2 * R), sc.N), p = this.crete, u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); };
       const L0 = 1.5613 * sc.T * sc.T, d0 = 12, lref = L0 * Math.pow(Math.tanh(Math.pow(DEUXPI * d0 / L0, .75)), 2 / 3), arrive = horloge == null ? Math.min(1, (performance.now() - this.vueDepuis) / 700) : 1;
-      gl.useProgram(p.p); gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', 0, 0, 1); s('u_H', voulu ? voulu.H : sc.H); s('u_T', sc.T); s('u_om', DEUXPI / sc.T); s('u_t', t); s('u_N', sc.N); s('u_lc', lref); s('u_pl', 0); s('u_vu', vu * arrive); s('u_lref', lref); s('u_g', G.w, G.h, G.pas, 0); s('u_dec', 0, 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width);
+      const oeil = oeilDe(m); if (!oeil) return;
+      gl.useProgram(p.p); gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', voulu ? voulu.H : sc.H); s('u_T', sc.T); s('u_om', DEUXPI / sc.T); s('u_t', t); s('u_N', sc.N); s('u_leve', map.getTerrain() && opts.releve ? 1 : 0); s('u_lc', lref); s('u_pl', 0); s('u_vu', vu * arrive); s('u_lref', lref); s('u_g', G.w, G.h, G.pas, 0); s('u_dec', 0, 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width);
       [['u_A', this.t.vA], ['u_B', this.t.vB]].forEach(([k, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); if (u[k]) gl.uniform1i(u[k], i); });
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, true);
       gl.bindVertexArray(this.vaoN); gl.bindBuffer(gl.ARRAY_BUFFER, this.bB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, G.w / 32, 0]), gl.DYNAMIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0, 1);
@@ -419,7 +428,13 @@
       prochaine(arrive < 1 ? 40 : Math.max(90, Math.min(500, 330 * mpp * sc.T / lref)));
     };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) map.triggerRepaint(); });
-    { const t = map.getStyle().layers.find(l => l.id === 'batiments3d' || l.type === 'symbol'); map.addLayer(calque, t && t.id); }
+    { const t = map.getStyle().layers.find(l => l.id === 'batiments3d' || l.type === 'symbol'); map.addLayer(calque, t && t.id);
+      /* En 3D, un calque qui ne se drape pas (les cercles des puits et des pylônes du fond gris) placé entre deux calques drapés
+         coupe l'image du sol en deux, et MapLibre 5.24, qui range les deux au même endroit, les refait alors toutes à chaque
+         image. Montés juste sous les vagues, ils la laissent d'un seul tenant : dix fois moins de travail par image. */
+      const DRAPES = new Set(['background', 'fill', 'line', 'raster', 'hillshade', 'color-relief']);
+      for (const id of map.getLayersOrder()) { if (id === 'vagues') break; const l = map.getLayer(id); if (l.type !== 'custom' && !DRAPES.has(l.type)) map.moveLayer(id, 'vagues'); }
+    }
 
     function lire(lon, lat) {
       const r = res && res.r; if (!r) return null; const [x, y] = S.versMerc(lon, lat), i = Math.floor((x - r.x0) / r.pasM), j = Math.floor((r.y1 - y) / r.pasM); if (i < 0 || j < 0 || i >= r.w || j >= r.h) return null; const c = j * r.w + i, N = r.sc.N;
