@@ -80,7 +80,7 @@
   const P = await Socle.plongee.installer(app, {
     id: 'plongee-baie', donnees: '../plongee-baie/',   // les fonds de la carte de plongée Bretagne, qui couvre la même baie fuseau: F, centreMeteo: [-2.62, 48.66], nomMeteo: 'au milieu de la baie',
     // Marée : points de référence au large, et niveau moyen de la mer au-dessus du zéro des cartes terrestres (les mêmes que la carte Marées).
-    maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.45 },
+    maree: { refs: [{ nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy', p: [-2.45, 48.67] }], decal: 0.92 },
     especes: Socle.plongee.especesManche,
     large: true,        // la mer de toute la Bretagne autour du secteur, dans le même style (socle/mer.js)
     zoomMonde: 10,      // au-delà du secteur, la mer prend ses fonds dans le relief mondial du zoom 10
@@ -89,7 +89,7 @@
     trouble: 0.15,   // eau de la Manche côtière, chargée : un ordre de grandeur
     textes: { releve: 'relevé Litto3D (lidar ou sondeur, 5 m)', autre: 'comblé entre deux relevés : ordre de grandeur', credit: 'Fonds : Litto3D® Shom-IGN-Région Bretagne, carte sédimentaire Shom' },
     aide: {
-      profondeurs: 'Ici la profondeur change d\'heure en heure : la marée fait varier le niveau de plus de douze mètres en vive-eau. Les teintes donnent donc la hauteur d\'eau sous le niveau choisi : celui de maintenant, d\'une basse mer, d\'une pleine mer, ou n\'importe lequel au curseur, jusqu\'à vider la baie. Le fond est le relevé Litto3D du Shom, de l\'IGN et de la Région Bretagne (2018 à 2021) : lidar aéroporté sur l\'estran et les petits fonds, sondeur au large, ramené à 5 m. Entre deux relevés, la carte comble par une pente douce et le dit au toucher. Le niveau de la mer vient d\'un modèle (Open-Meteo), prolongé par un calcul d\'ondes de marée : fiable à 20 cm près le plus souvent, 60 au pire, et il ignore les surcotes de tempête. Les niveaux sont des altitudes des cartes terrestres (IGN 69), pas des cotes au-dessus du zéro des cartes marines. Ni carte marine, ni annuaire des marées, ni instrument de navigation.',
+      profondeurs: 'Ici la profondeur change d\'heure en heure : la marée fait varier le niveau de plus de douze mètres en vive-eau. Les teintes donnent donc la hauteur d\'eau sous le niveau choisi : celui de maintenant, d\'une basse mer, d\'une pleine mer, ou n\'importe lequel au curseur, jusqu\'à vider la baie. Le fond est le relevé Litto3D du Shom, de l\'IGN et de la Région Bretagne (2018 à 2021) : lidar aéroporté sur l\'estran et les petits fonds, sondeur au large, ramené à 5 m. Entre deux relevés, la carte comble par une pente douce et le dit au toucher. Le niveau de la mer vient d\'un modèle (Open-Meteo), prolongé par un calcul d\'ondes de marée : fiable à 25 cm près le plus souvent, 90 au pire, et il ignore les surcotes de tempête. Les niveaux sont des altitudes des cartes terrestres (IGN 69), pas des cotes au-dessus du zéro des cartes marines. Ni carte marine, ni annuaire des marées, ni instrument de navigation.',
       lumiere: 'L\'eau absorbe les couleurs dans l\'ordre : le rouge dès les premiers mètres, puis l\'orange et le jaune ; le vert va le plus loin dans une eau chargée. Calcul pour une eau de Manche côtière moyennement chargée : à l\'absorption de l\'eau pure (Pope et Fry 1997) s\'ajoute celle des particules et du plancton, prise ici comme un ordre de grandeur. Après un coup de vent ou par grande marée, l\'eau est bien plus trouble et tout s\'éteint plus vite ; par beau temps de morte-eau, c\'est l\'inverse. La ligne dorée suit la profondeur choisie sous la mer de maintenant. La part de lumière tient compte de la hauteur du soleil.',
       poissons: 'Les espèces sont placées là où leur milieu existe (nature du fond, hauteur d\'eau à cette heure, pente), sur des points tous les 150 m. Personne ne cartographie les poissons : la carte montre ce qu\'on peut croiser, pas ce qui est là. Les dessins sont des pictogrammes ; tailles et vitesses sont pensées pour l\'écran. La nature du fond vient d\'une carte générale : une tête de roche isolée, une épave ou un banc de maërl n\'y figurent pas, alors qu\'ils concentrent la vie.',
       natures: 'Natures de fond de la carte sédimentaire mondiale du Shom (Licence Ouverte), qui assemble ici des cartes anciennes à moyenne échelle : sédiment et roche généralisés. Une limite peut être décalée de plus de cent mètres, et les têtes de roche isolées, le maërl et les herbiers de zostères n\'y figurent pas. Le relief relevé au sondeur montre souvent mieux la roche que cette carte.',
@@ -105,7 +105,9 @@
   await (async function () {
   // Points de référence au large, pour le modèle de marée.
   const REFS = [{ nom: 'Bréhat', p: [-2.95, 48.88] }, { nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy et Fréhel', p: [-2.40, 48.70] }];
-  const DECAL = 0.45;   // niveau moyen de la mer au-dessus du zéro NGF sur cette côte (ordre de grandeur, à affiner)
+  /* Calage du modèle sur le marégraphe de Saint-Quay-Portrieux (Shom, un an d'heures, 25/12/2026) : il est 0,92 m trop bas par
+     rapport au zéro IGN 69, et une demi-heure en avance (relais/niveau_mer.py refait le contrôle). */
+  const DECAL = 0.92, RETARD = 18e5;
   const series = new Map();
   /* Marée d'un jour quelconque. On lit un an de hauteurs horaires du modèle, puis on y ajuste les ondes de marée
      (moindres carrés sur 23 ondes) : la marée astronomique se prolonge alors à n'importe quelle date.
@@ -137,7 +139,7 @@
       const j = await app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${ref.p[1]}&longitude=${ref.p[0]}&hourly=sea_level_height_msl&timezone=GMT&start_date=${iso(new Date(Date.now() - 365 * 864e5))}&end_date=${iso(new Date(Date.now() + 6 * 864e5))}`);
       const v = j && j.hourly && j.hourly.sea_level_height_msl;
       if (v && v.some(x => x != null)) {
-        const tt = j.hourly.time.map(s => Date.parse(s + ':00Z')), hh = v.map(x => x == null ? NaN : x + DECAL);
+        const tt = j.hourly.time.map(s => Date.parse(s + ':00Z') + RETARD), hh = v.map(x => x == null ? NaN : x + DECAL);
         let fin = hh.length - 1; while (fin > 0 && hh[fin] !== hh[fin]) fin--;
         series.set(ref.nom, { ref, t: tt, h: hh, fin: tt[fin], modele: ajuster(tt, hh) });
       } else series.set(ref.nom, null);
@@ -163,7 +165,7 @@
     ch.onchange = () => { if (ch.value) { jourChoisi = ch.value === Socle.lumiere.maintenant('Europe/Paris').jour ? null : ch.value; apres(); } };
     c.querySelector('.nowm').onclick = () => { jourChoisi = null; ch.value = Socle.lumiere.maintenant('Europe/Paris').jour; apres(); };
   }
-  const mention = (s, t) => calculee(s, t) ? ' <span class="petit">Marée calculée pour cette date (sans le vent ni la pression) : compter ±20 cm, parfois 60.</span>' : '';
+  const mention = (s, t) => calculee(s, t) ? ' <span class="petit">Marée calculée pour cette date (sans le vent ni la pression) : compter ±25 cm, parfois 90.</span>' : '';
   function extremes(s, t0, t1) {
     const r = []; let av = niveau(s, t0), sens = 0;
     for (let t = t0 + 6e5; t <= t1; t += 6e5) { const v = niveau(s, t), ns = Math.sign(v - av); if (sens && ns && ns !== sens) r.push({ t: t - 6e5, h: av, pm: sens > 0 }); if (ns) sens = ns; av = v; }
@@ -192,7 +194,7 @@
   const q1 = {
     plein: () => ({ bloc: '.horaire' }),
     theme: 'Marée', libelle: 'Où est la mer maintenant ?',
-    aide: 'La mer couvre tout ce qui est plus bas que son niveau, sur le relevé de l\'estran de l\'IGN. Le niveau vient du modèle de marée d\'Open-Meteo ; pour un jour éloigné, il est calculé à partir d\'un an de ce modèle (écart type de 18 cm sur mon contrôle, 60 cm au pire). Ce n\'est pas l\'annuaire du Shom : compter plusieurs dizaines de centimètres et de minutes d\'écart possibles, davantage par vent fort.',
+    aide: 'La mer couvre tout ce qui est plus bas que son niveau, sur le relevé de l\'estran de l\'IGN. Le niveau vient du modèle de marée d\'Open-Meteo ; pour un jour éloigné, il est calculé à partir d\'un an de ce modèle (écart type de 23 cm avec le marégraphe de Saint-Quay sur deux mois, 90 cm au pire). Ce n\'est pas l\'annuaire du Shom : compter plusieurs dizaines de centimètres et de minutes d\'écart possibles, davantage par vent fort.',
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q1.libelle, sansMaree); return; }
       const c = app.repondre(q1.libelle, champJour() + `<p class="etat"></p><div class="ligne"><button class="anim">▶ Animer 24 h</button><input type="range" class="h" min="0" max="288" value="0" style="flex:1;min-width:120px"></div><p class="horaire petit"></p>
