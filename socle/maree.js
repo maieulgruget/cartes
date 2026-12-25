@@ -2,15 +2,18 @@
    Même méthode que la carte Marées (dont ce module reprend le calcul) : on lit un an de hauteurs horaires du modèle
    d'Open-Meteo au point de référence le plus proche, on y ajuste 23 ondes de marée par moindres carrés, et la marée
    astronomique se prolonge alors à n'importe quelle date. Dans la fenêtre du modèle (jusqu'à une semaine devant), on
-   garde ses valeurs, qui tiennent compte du temps qu'il fait. Contrôle fait sur 30 jours tenus à l'écart : écart type
-   de 18 cm, 60 cm au pire. Ce n'est pas l'annuaire du Shom : un ordre de grandeur fiable, pas un horaire officiel.
+   garde ses valeurs, qui tiennent compte du temps qu'il fait. Contre le marégraphe de Saint-Quay (Shom) : écart type de
+   15 cm dans la fenêtre du modèle, de 23 cm au-delà, 1 m au pire. Pas l'annuaire du Shom : pas un horaire officiel.
+   Le modèle a une demi-heure d'avance sur les marégraphes, de Dunkerque à Toulon (31 à 39 min en Bretagne) : ses heures
+   sont donc retardées de RETARD. relais/niveau_mer.py refait le contrôle.
 
    Socle.maree.creer(app, { refs: [{ nom, p: [lon, lat] }], decal }) → { lire(), niveau(s, t), extremes(s, t0, t1), calculee(s, t) }
-   decal : niveau moyen de la mer au-dessus du zéro IGN 69 sur cette côte. */
+   decal : ce qu'il faut ajouter au modèle pour compter depuis le zéro IGN 69 sur cette côte (m). */
 (function () {
   'use strict';
   const ONDES = [28.9841042, 30, 28.4397295, 30.0821373, 15.0410686, 13.9430356, 14.9589314, 13.3986609, 57.9682084, 58.9841042, 57.4238337, 86.9523127,
     29.5284789, 27.8953548, 27.9682084, 28.5125831, 29.9589333, 87.9682084, 43.4761563, 0.0410686, 0.0821373, 0.5443747, 1.0980331].map(v => v * Math.PI / 180);   // radians par heure
+  const RETARD = 18e5;
   function ajuster(tt, hh) {
     const n = 2 * ONDES.length + 1, A = Array.from({ length: n }, () => new Float64Array(n + 1)), ligne = new Float64Array(n), t0 = tt[0];
     for (let k = 0; k < tt.length; k++) {
@@ -39,7 +42,7 @@
           const j = await app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${ref.p[1]}&longitude=${ref.p[0]}&hourly=sea_level_height_msl&timezone=GMT&start_date=${iso(new Date(Date.now() - 365 * 864e5))}&end_date=${iso(new Date(Date.now() + 6 * 864e5))}`);
           const v = j && j.hourly && j.hourly.sea_level_height_msl;
           if (!v || !v.some(x => x != null)) return null;
-          const tt = j.hourly.time.map(s => Date.parse(s + ':00Z')), hh = v.map(x => x == null ? NaN : x + decal);
+          const tt = j.hourly.time.map(s => Date.parse(s + ':00Z') + RETARD), hh = v.map(x => x == null ? NaN : x + decal);
           let fin = hh.length - 1; while (fin > 0 && hh[fin] !== hh[fin]) fin--;
           return { ref, t: tt, h: hh, fin: tt[fin], modele: ajuster(tt, hh) };
         })());
