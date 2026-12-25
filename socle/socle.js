@@ -633,6 +633,8 @@
     const r = await (atelier && atelier.ouvert ? atelier.demander(genre, args, signal) : travailler(genre, args, signal));
     return { data: r instanceof ImageData ? await createImageBitmap(r) : r };
   });
+  // Les octets d'une tuile préparée, pour un calcul (les vagues lisent ainsi le relief sans occuper le fil de la page).
+  const tuile = (genre, args) => atelier && atelier.ouvert ? atelier.demander(genre, args.map(String)) : travailler(genre, args.map(String));
   function brancherRelief() { if (brancherRelief.fait) return; brancherRelief.fait = true; Object.keys(TRAVAUX).forEach(brancher); }
   // Charge à la demande un fichier du dossier socle/ (une seule fois), avec la même marque de version que ce fichier-ci.
   const adresse = nom => { const u = new URL(nom, SOCLE_ICI); u.search = new URL(SOCLE_ICI).search; return u.href; };
@@ -1970,5 +1972,5 @@
     };
   }
 
-  window.Socle = { charger, module, RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts, editeurPoints };
+  window.Socle = { charger, module, tuile, RGEALTI, altitudeMonde, planMer, creer, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, versMerc, versGeo, distKm, wmts, GEOPF, remparts, editeurPoints };
 })();

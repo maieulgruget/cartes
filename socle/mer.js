@@ -10,6 +10,7 @@
      mer.glisser(N, { haut })      un thème prend la main : la mer glisse vers N ; haut : la dernière pleine mer (sable découvert en dessous)
      mer.rendre()                  le thème rend la main : retour au niveau du moment
      mer.montrer(oui)              tout afficher ou tout retirer
+   socle/vagues-moment.js y pose, de près, les vagues du moment en volume.
    Sur les fonds qui portent leur propre dessin de la mer (carte marine, carte au 1/25 000, cartes et photos anciennes), la mer
    s'efface d'elle-même pour les laisser lire ; un thème de marée ouvert n'y pose qu'un voile d'eau.
 
@@ -62,7 +63,7 @@
     // qui ne partagent pas la même source. Au-delà du zoom des tuiles, le relief est recalculé (adouci) jusqu'au zoom 17 plutôt
     // qu'étiré par la carte graphique : très grossie, une maille du relevé laissait voir ses carrés.
     map.addSource('pl-relief', { type: 'raster-dem', tiles: ['plongee://{z}/{x}/{y}'], tileSize: 512, maxzoom: Math.max(zt, 17), encoding: 'terrarium' });
-    let base = opts.niveau || 0, vu = base, voulu = null, haut = null, pris = false, image1 = 0, allumee = true;
+    let base = opts.niveau || 0, vu = base, voulu = null, haut = null, pris = false, image1 = 0, allumee = true; const surEtat = [];
     map.addLayer({ id: 'pl-eau', type: 'color-relief', source: 'pl-relief', paint: { 'color-relief-color': regle(base), 'color-relief-opacity': 1 } }, 'analyses');
 
     const peindre = () => map.setPaintProperty('pl-eau', 'color-relief-color', regle(vu, { haut }));
@@ -72,7 +73,7 @@
       const theme = pris || (opts.themes && opts.themes(app.active));
       v('pl-large', allumee && !carte); v('pl-fond', allumee && !carte); v('pl-eau', allumee && (!carte || theme));
       if (carte && theme) map.setPaintProperty('pl-eau', 'color-relief-opacity', 0.45); else if (accorder.voile) map.setPaintProperty('pl-eau', 'color-relief-opacity', 1);
-      accorder.voile = carte && theme;
+      accorder.voile = carte && theme; for (const f of surEtat) f();
     }
     if (app.surFond) app.surFond.push(accorder);
     app.auChoix(() => setTimeout(accorder, 0));
@@ -83,8 +84,9 @@
       const de = vu, t0 = performance.now(), pas = t => { const f = Math.min(1, (t - t0) / ms); vu = de + (N - de) * f; peindre(); if (f < 1) image1 = requestAnimationFrame(pas); }; image1 = requestAnimationFrame(pas);
     }
     const api = {
-      regle, zt, index, indexFond, tuiles, get niveau() { return voulu == null ? base : voulu; }, get prise() { return pris; },
-      direct(N) { base = N; if (!pris) { cancelAnimationFrame(image1); voulu = null; vu = N; peindre(); } },
+      regle, zt, index, indexFond, tuiles, get niveau() { return voulu == null ? base : voulu; }, get prise() { return pris; }, get visible() { return allumee && !DESSINENT_LA_MER.has(app.fond); }, surEtat,   // surEtat : prévenus quand la mer se montre, s'efface, est prise ou rendue par un thème
+     
+      direct(N) { const bouge = Math.abs(N - base) > 0.05; base = N; if (bouge) for (const f of surEtat) f(); if (!pris) { cancelAnimationFrame(image1); voulu = null; vu = N; peindre(); } },
       glisser(N, o) { if (!(N === N)) return; const h = o && o.haut != null ? o.haut : null, change = haut !== h; haut = h; const avant = pris; pris = true; if (!avant) accorder(); if (voulu === N && !change) return; vers(N, o && o.ms != null ? o.ms : 260); },
       rendre() { if (!pris) return; pris = false; haut = null; accorder(); voulu = null; vers(base, 400); voulu = null; },
       montrer(oui) { allumee = oui; accorder(); }, accorder

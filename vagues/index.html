@@ -76,13 +76,15 @@
     tiles: ['https://www.geo.euskadi.eus/WMS_ORTOARGAZKIAK?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=ORTO_2025&STYLES=default&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg'] });
   map.addLayer({ id: 'euskadi', type: 'raster', source: 'euskadi', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, 'ortho');
   map.addLayer({ id: 'vg-loin', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#9fb0a6' } }, 'euskadi');   // au-delà des deux photos : un lointain neutre plutôt que du blanc
-  const photoBasque = () => { for (const id of ['euskadi', 'vg-loin']) map.setLayoutProperty(id, 'visibility', app.fond === 'ortho' ? 'visible' : 'none'); };
+  const photoBasque = () => { for (const id of ['euskadi', 'vg-loin', 'vg-fond']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', app.fond === 'ortho' ? 'visible' : 'none'); };
   app.surFond.push(photoBasque); photoBasque();
 
   const mer = await Socle.vagues.installer(app, { donnees: './' });
 
   // De loin, et au-delà du calcul : l'eau teintée par sa profondeur, comme sur la carte de la baie (socle/mer.js).
   map.addSource('vg-relief', { type: 'raster-dem', tiles: ['vagues://{z}/{x}/{y}'], tileSize: 512, maxzoom: 16, encoding: 'terrarium' });
+  // Au large, la photo de l'IGN s'arrête en carreaux blancs, taillés en escalier : dès 8 m de fond, un ton uni, celui de sa mer, prend le relais.
+  map.addLayer({ id: 'vg-fond', type: 'color-relief', source: 'vg-relief', layout: { visibility: app.fond === 'ortho' ? 'visible' : 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -8, 'rgba(40,74,85,1)', -3, 'rgba(40,74,85,0)'], 'color-relief-opacity': 1 } }, 'analyses');
   map.addLayer({ id: 'vg-eau', type: 'color-relief', source: 'vg-relief', paint: { 'color-relief-color': Socle.mer.regle(0.4), 'color-relief-opacity': 1 } }, 'analyses');
   const DESSINENT_LA_MER = ['littoral', 'scan25'];
   const accorder = () => map.setPaintProperty('vg-eau', 'color-relief-opacity', DESSINENT_LA_MER.includes(app.fond) ? 0 : 1);
