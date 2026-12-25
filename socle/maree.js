@@ -7,13 +7,20 @@
    Le modèle a une demi-heure d'avance sur les marégraphes, de Dunkerque à Toulon (31 à 39 min en Bretagne) : ses heures
    sont donc retardées de RETARD. relais/niveau_mer.py refait le contrôle.
 
-   Socle.maree.creer(app, { refs: [{ nom, p: [lon, lat] }], decal }) → { lire(), niveau(s, t), extremes(s, t0, t1), calculee(s, t) }
-   decal : ce qu'il faut ajouter au modèle pour compter depuis le zéro IGN 69 sur cette côte (m). */
+   Socle.maree.creer(app, { cote: 'saint-brieuc', attente }) → { lire(), niveau(s, t), extremes(s, t0, t1), calculee(s, t) }
+   cote : une des côtes de COTES ci-dessous, seul endroit où sont écrits les points de lecture et le calage ;
+   ou bien refs: [{ nom, p: [lon, lat] }] et decal, pour une côte qui n'y est pas encore. attente : message pendant la lecture. */
 (function () {
   'use strict';
   const ONDES = [28.9841042, 30, 28.4397295, 30.0821373, 15.0410686, 13.9430356, 14.9589314, 13.3986609, 57.9682084, 58.9841042, 57.4238337, 86.9523127,
     29.5284789, 27.8953548, 27.9682084, 28.5125831, 29.9589333, 87.9682084, 43.4761563, 0.0410686, 0.0821373, 0.5443747, 1.0980331].map(v => v * Math.PI / 180);   // radians par heure
   const RETARD = 18e5;
+  // decal : ce qu'il faut ajouter au modèle pour compter depuis le zéro IGN 69 (m), mesuré par relais/niveau_mer.py.
+  const COTES = {
+    'saint-brieuc': { decal: 0.92, refs: [{ nom: 'Bréhat', p: [-2.95, 48.88] }, { nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy et Fréhel', p: [-2.40, 48.70] }] },   // marégraphe de Saint-Quay-Portrieux
+    'pays-basque': { decal: 0.80, refs: [{ nom: 'large de Biarritz', p: [-1.62, 43.52] }] }   // marégraphe de Saint-Jean-de-Luz (Socoa)
+  };
+  const series = new Map();   // commun à toute la page : deux thèmes qui demandent la même côte ne la lisent et ne l'ajustent qu'une fois
   function ajuster(tt, hh) {
     const n = 2 * ONDES.length + 1, A = Array.from({ length: n }, () => new Float64Array(n + 1)), ligne = new Float64Array(n), t0 = tt[0];
     for (let k = 0; k < tt.length; k++) {
@@ -33,21 +40,22 @@
   const iso = d => d.toISOString().slice(0, 10);
 
   function creer(app, opts) {
-    const series = new Map(), decal = opts.decal || 0;
-    // Série du point de référence le plus proche du centre de la carte (lue une fois, puis gardée).
+    const { refs, decal = 0 } = opts.cote ? COTES[opts.cote] : opts;
+    // Série du point de référence le plus proche du centre de la carte (lue une fois, puis gardée ; une lecture ratée est refaite à la demande suivante).
     async function lire() {
-      const c = app.map.getCenter(), ref = opts.refs.reduce((a, b) => app.distKm([c.lng, c.lat], a.p) < app.distKm([c.lng, c.lat], b.p) ? a : b);
-      if (!series.has(ref.nom)) {
-        series.set(ref.nom, (async () => {
+      const c = app.map.getCenter(), ref = refs.reduce((a, b) => app.distKm([c.lng, c.lat], a.p) < app.distKm([c.lng, c.lat], b.p) ? a : b), cle = ref.p + '/' + decal;
+      if (!series.has(cle)) {
+        if (opts.attente) app.occupe(true, opts.attente);
+        series.set(cle, (async () => {
           const j = await app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${ref.p[1]}&longitude=${ref.p[0]}&hourly=sea_level_height_msl&timezone=GMT&start_date=${iso(new Date(Date.now() - 365 * 864e5))}&end_date=${iso(new Date(Date.now() + 6 * 864e5))}`);
           const v = j && j.hourly && j.hourly.sea_level_height_msl;
-          if (!v || !v.some(x => x != null)) return null;
+          if (!v || !v.some(x => x != null)) { series.delete(cle); return null; }
           const tt = j.hourly.time.map(s => Date.parse(s + ':00Z') + RETARD), hh = v.map(x => x == null ? NaN : x + decal);
           let fin = hh.length - 1; while (fin > 0 && hh[fin] !== hh[fin]) fin--;
           return { ref, t: tt, h: hh, fin: tt[fin], modele: ajuster(tt, hh) };
-        })());
+        })().finally(() => { if (opts.attente) app.occupe(false); }));
       }
-      return series.get(ref.nom);
+      return series.get(cle);
     }
     function niveau(s, t) {
       const i = Math.floor((t - s.t[0]) / 36e5);
@@ -64,5 +72,5 @@
     }
     return { lire, niveau, extremes, calculee };
   }
-  window.Socle.maree = { creer };
+  window.Socle.maree = { creer, COTES };
 })();

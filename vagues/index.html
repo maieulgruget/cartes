@@ -93,7 +93,7 @@
   // ---------- Prévision : houle au large, et hauteur de la mer ----------
   /* Le niveau moyen du modèle d'Open-Meteo est à −0,34 m sur un an, celui de la mer à Saint-Jean-de-Luz à +0,34 m des cartes
      terrestres (Références altimétriques du Shom) : d'où 0,68 m d'écart à rattraper. */
-  const maree = Socle.maree.creer(app, { refs: [{ nom: 'large de Biarritz', p: [-1.62, 43.52] }], decal: 0.8 });
+  const maree = Socle.maree.creer(app, { cote: 'pays-basque' });
   const fr = (v, n) => v.toFixed(n == null ? 1 : n).replace('.', ','), signe = v => (v < 0 ? '−' : '+') + fr(Math.abs(v)) + ' m';
   const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: F }).replace(':', ' h ').replace(' h 00', ' h'), jourDe = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: F });
   const ROSE = ['du nord', 'du nord-nord-est', 'du nord-est', 'de l\'est-nord-est', 'de l\'est', 'de l\'est-sud-est', 'du sud-est', 'du sud-sud-est', 'du sud', 'du sud-sud-ouest', 'du sud-ouest', 'de l\'ouest-sud-ouest', 'de l\'ouest', 'de l\'ouest-nord-ouest', 'du nord-ouest', 'du nord-nord-ouest'];

@@ -5,7 +5,7 @@
     python3 relais/niveau_mer.py --jours 60
 
 Il donne, pour chaque marégraphe : l'avance du modèle (min) et ce qu'il faut lui ajouter pour compter depuis le zéro
-IGN 69 (m), à reporter dans RETARD et decal (socle/maree.js, baie/, marees/, maison-baie/, plongee-baie/, vagues/).
+IGN 69 (m), à reporter dans RETARD et COTES (socle/maree.js), seul endroit où ces réglages sont écrits.
 
 Sources : hauteurs mesurées, réseau REFMAR/RONIM (Shom), au-dessus du zéro des cartes marines ; cote de ce zéro par rapport
 à l'IGN 69, Références altimétriques maritimes (Shom, Licence Ouverte) ; modèle, Open-Meteo Marine. Heures en temps universel.
