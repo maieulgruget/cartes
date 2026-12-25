@@ -318,7 +318,8 @@
     let t0 = performance.now() / 1000 - 400, touche = performance.now(), dort = 0;
     /* Repos : sans un geste pendant opts.repos secondes, la mer se fige et la carte ne redessine plus rien (batterie d'un
        téléphone laissé ouvert) ; elle repart où elle en était au premier toucher. */
-    if (opts.repos) for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { touche = performance.now(); if (dort) { t0 += (touche - dort) / 1000; dort = 0; map.triggerRepaint(); } }, { passive: true, capture: true });
+    const calme = matchMedia('(prefers-reduced-motion: reduce)').matches;   // « réduire les animations » sur l'appareil : les vagues sont dessinées, immobiles
+    if (opts.repos && !calme) for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { touche = performance.now(); if (dort) { t0 += (touche - dort) / 1000; dort = 0; map.triggerRepaint(); } }, { passive: true, capture: true });
     let horloge = null;   // horloge : pour figer l'instant (essais, captures)
     const calque = {
       id: 'vagues', type: 'custom', renderingMode: '3d', nouveau: false,
@@ -360,7 +361,7 @@
         if (!allumee) return; const z = map.getZoom(), M = args.defaultProjectionData.mainMatrix, rel = map.getTerrain();
         // Repère local d'un calcul. En 3D, la mer suit l'exagération du relief ; à plat, sa surface est posée sur la carte, sinon les vagues se décaleraient du rivage peint.
         const repere = (ox, oy, e, N) => { const m = new Array(16), ez = e * (rel ? rel.exaggeration || 1 : 1), z0 = rel ? 0 : N; for (let r = 0; r < 4; r++) { m[r] = M[r] * e; m[4 + r] = -M[4 + r] * e; m[8 + r] = M[8 + r] * ez; m[12 + r] = M[r] * ox + M[4 + r] * oy + M[12 + r] - M[8 + r] * ez * z0; } return m; };
-        const prochaine = ms => { if (horloge == null && !dort && opts.repos && performance.now() - touche > opts.repos * 1000) dort = performance.now(); if (horloge == null && !dort && !document.hidden) { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => map.triggerRepaint(), ms); } };
+        const prochaine = ms => { if (horloge == null && !dort && opts.repos && (calme || performance.now() - touche > opts.repos * 1000)) dort = performance.now(); if (horloge == null && !dort && !document.hidden) { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => map.triggerRepaint(), ms); } };
         const temps = horloge == null ? (dort || performance.now()) / 1000 - t0 : horloge, mpp = TERRE * Math.cos(map.getCenter().lat * RAD) / (512 * Math.pow(2, z));
         const pres = res && !dehors && z >= ZMIN && !(this.nouveau && (this.envoyer(gl), !this.pret)) && this.pret, montant = pres ? Math.min(1, (z - ZMIN) / .5) * Math.min(1, (performance.now() - this.depuis) / 900 + (horloge == null ? 0 : 1)) : 0;
         if (vue && z > ZPLAT && z < (dehors ? 15.6 : ZMIN + .6) && montant < 1) this.plat(gl, z, mpp, temps, repere, (1 - montant) * Math.min(1, (z - ZPLAT) / .7), prochaine);
