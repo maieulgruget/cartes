@@ -3,8 +3,9 @@
    hauteur), poussé jusqu'au sable : chaque vague est suivie une par une, avec sa propre hauteur, et l'on garde de quoi savoir où
    elle casse.
 
-   Deux calculs emboîtés : un large, à maille lâche (une quinzaine de kilomètres), qui amène la houle du large ; un fin, autour
-   de la vue, qui reçoit sur ses bords la phase et l'énergie du premier. Les crêtes passent de l'un à l'autre sans couture.
+   Des calculs emboîtés : le champ, à grosse maille, pour toute la côte de la carte ; un large (une quinzaine de kilomètres) ;
+   un fin, autour de la vue. Chacun reçoit sur ses bords la phase et l'énergie du précédent : les crêtes et les zones d'abri
+   sont donc les mêmes à toutes les échelles, et passent de l'un à l'autre sans couture.
 
    Entrée  G  : { w, h, pas (m), z: altitudes IGN 69 (ligne 0 au nord), x0, y1, pasM : coin nord-ouest et maille en Mercator }
            sc : { H (hauteur significative au large, m), T (période, s), dir (d'où elle vient, °), N (niveau de la mer, m IGN 69) }
@@ -77,8 +78,10 @@
     const d = new Float32Array(n), pk = new Float32Array(n), cg = new Float32Array(n), NT = 6001, tk = new Float32Array(NT), tc = new Float32Array(NT);
     for (let i = 0; i < NT; i++) { const p = Math.max(0.15, i / 40); tk[i] = onde(T, p); tc[i] = groupe(T, tk[i], p); }
     const eau = new Uint8Array(n); for (let c = 0; c < n; c++) { d[c] = N - z[c]; if (d[c] > 0.03) eau[c] = 1; else d[c] = Math.min(d[c], 0); }
-    // Une vague ne sent pas les bosses bien plus courtes qu'elle : sa vitesse se calcule sur un fond adouci.
-    const ds = lisser(Float32Array.from(d), eau, w, h, large ? 4 : 24);
+    /* Une vague ne sent pas les bosses bien plus courtes qu'elle : sa vitesse se calcule sur un fond adouci. Pour les crêtes à plat
+       (opts.doux), l'adoucissement va jusqu'à la moitié d'une longueur d'onde : un chenal étroit y pliait les crêtes en épingle. */
+    const tours = opts && opts.doux ? Math.max(4, Math.min(40, Math.round(Math.pow(1.2 * g * T * T / DEUXPI / pas, 2)))) : large ? 4 : 24;
+    const ds = lisser(Float32Array.from(d), eau, w, h, tours);
     for (let c = 0; c < n; c++) if (eau[c]) { const i = Math.min(NT - 1, Math.round(ds[c] * 40)); pk[c] = tk[i] * pas; cg[c] = tc[i]; }
     const E = new Float32Array(n), Q = new Float32Array(n), S = new Float32Array(n), ux = new Float32Array(n), uy = new Float32Array(n), L = new Float32Array(n), bon = new Uint8Array(n), entree = new Float32Array(n), dirs = []; let ordre = null, m = 0, bord = null;
     // Une houle longue, venue de loin, arrive bien groupée en direction ; une mer courte, levée ici, s'étale deux fois plus.
@@ -86,7 +89,7 @@
     /* Profondeur d'entrée du calcul large : l'onde y ignore encore le fond (le quart de sa longueur au large, 40 m au plus). Une baie
        peu profonde n'en a pas : on prend alors l'eau la plus profonde de ses bords. */
     let creux = 0; for (let i = 0; i < w; i++) creux = Math.max(creux, d[i], d[n - w + i]); for (let j = 0; j < h; j++) creux = Math.max(creux, d[j * w], d[j * w + w - 1]);
-    const seuil = Math.min(40, 0.25 * g * T * T / DEUXPI, 0.6 * creux);
+    const seuil = Math.min(40, 0.25 * g * T * T / DEUXPI, 0.6 * creux), partout = !!(opts && opts.partout);
     ETALEMENT.forEach(([dd, poids], rang) => {
       const a = (sc.dir + dd * eventail + 180) * RAD, px = Math.sin(a), py = -Math.cos(a), P = new Float32Array(n).fill(1e9), graine = new Uint8Array(n), centre = !dd;
       /* L'onde entre par les bords tournés vers elle. Calcul large : une onde plane, par les bords où l'eau est assez profonde
@@ -99,12 +102,23 @@
         graine[c] = 1; P[c] = p; q0[c] = lireP(pd.q, x, y) || 0; if (centre) { L[c] = lireP(parent.L, x, y); entree[c] = lireP(parent.B, x, y) || 0; }
       };
       for (let i = 0; i < w; i++) { semer(i, 0, 0, 1); semer(i, h - 1, 0, -1); } for (let j = 0; j < h; j++) { semer(0, j, 1, 0); semer(w - 1, j, -1, 0); }
+      /* Une mer levée ici, par un vent de terre, n'entre par aucun bord : elle naît partout, et grossit avec l'eau libre qu'elle a
+         derrière elle. L'onde plane est alors posée sur toute l'eau d'au moins 3 m ; le reste se calcule comme d'habitude. */
+      if (partout) {
+        if (parent) { for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const c = j * w + i; if (graine[c] || !pd || !(d[c] > 3)) continue; const x = G.x0 + (i + .5) * G.pasM, y = G.y1 - (j + .5) * G.pasM, p = lireP(pd.P, x, y); if (!(p === p)) continue; graine[c] = 1; P[c] = p; q0[c] = lireP(pd.q, x, y) || 0; if (centre) L[c] = lireP(parent.L, x, y); } }
+        else {
+          const libre = new Float32Array(n), ax = Math.abs(px), ay = Math.abs(py), si = px > 0 ? -1 : 1, sj = py > 0 ? -1 : 1;
+          for (let b = 0; b < h; b++) for (let a2 = 0; a2 < w; a2++) { const i = si < 0 ? a2 : w - 1 - a2, j = sj < 0 ? b : h - 1 - b, c = j * w + i; if (!eau[c]) continue; const fx = i + si >= 0 && i + si < w ? libre[c + si] : 3e4, fy = j + sj >= 0 && j + sj < h ? libre[c + sj * w] : 3e4; libre[c] = pas + (ax * fx + ay * fy) / (ax + ay); }
+          for (let c = 0; c < n; c++) if (d[c] > 3) { const i = c % w, j = (c - i) / w; graine[c] = 1; P[c] = k0 * (px * i + py * j) * pas; q0[c] = Math.min(1, (libre[c] + 800) / 12000); if (centre) L[c] = (i * -py + j * px) * pas; }
+        }
+      }
       let mn = 1e9; for (let c = 0; c < n; c++) if (graine[c] && P[c] < mn) mn = P[c]; if (mn === 1e9) { dirs.push(null); return; } if (!parent) for (let c = 0; c < n; c++) if (graine[c]) P[c] -= mn;
       const maj = (c, i) => {
         if (!(d[c] > 0) || graine[c]) return; const f = pk[c], ax = Math.min(i > 0 ? P[c - 1] : 1e9, i < w - 1 ? P[c + 1] : 1e9), ay = Math.min(c >= w ? P[c - w] : 1e9, c < n - w ? P[c + w] : 1e9); if (ax === 1e9 && ay === 1e9) return;
-        const df = ax - ay, u = df >= f || -df >= f ? Math.min(ax, ay) + f : (ax + ay + Math.sqrt(2 * f * f - df * df)) / 2; if (u < P[c]) P[c] = u;
+        const df = ax - ay, u = df >= f || -df >= f ? Math.min(ax, ay) + f : (ax + ay + Math.sqrt(2 * f * f - df * df)) / 2; if (u < P[c]) { if (P[c] - u > 0.02) bouge++; P[c] = u; }
       };
-      for (let t = 0; t < 2; t++) {
+      let bouge = 1; for (let t = 0; t < 10 && bouge; t++) {   // jusqu'à ce que plus rien ne change
+        bouge = 0;
         for (let j = 0; j < h; j++) for (let i = 0, c = j * w; i < w; i++, c++) maj(c, i); for (let j = 0; j < h; j++) for (let i = w - 1, c = j * w + i; i >= 0; i--, c--) maj(c, i);
         for (let j = h - 1; j >= 0; j--) for (let i = 0, c = j * w; i < w; i++, c++) maj(c, i); for (let j = h - 1; j >= 0; j--) for (let i = w - 1, c = j * w + i; i >= 0; i--, c--) maj(c, i);
       }
@@ -116,15 +130,15 @@
         const M = Uint8Array.from(bon); for (let c = 0; c < n; c++) if (sec[c] && bord.pred[c] >= 0 && bord.dist[c] < 16) { M[c] = 1; P[c] = P[bord.pred[c]] + Math.min(1, pk[bord.pred[c]]) * bord.dist[c]; }
         lisser(P, M, w, h, 30); for (let c = 0; c < n; c++) if (M[c] && !bon[c]) bon[c] = 2;   // 2 : sable, prolongé
       } else lisser(P, bon, w, h, large ? 6 : 4);
-      let smax = 0;
+      let smax = 0, smin = 1e9;
       const vx = centre ? ux : new Float32Array(n), vy = centre ? uy : new Float32Array(n);
       for (let c = 0; c < n; c++) {
-        if (!bon[c]) continue; if (P[c] > smax && bon[c] === 1) smax = P[c]; const i = c % w, l = i > 0 && bon[c - 1], r = i < w - 1 && bon[c + 1], t = c >= w && bon[c - w], b = c < n - w && bon[c + w];
+        if (!bon[c]) continue; if (bon[c] === 1) { if (P[c] > smax) smax = P[c]; if (P[c] < smin) smin = P[c]; } const i = c % w, l = i > 0 && bon[c - 1], r = i < w - 1 && bon[c + 1], t = c >= w && bon[c - w], b = c < n - w && bon[c + w];
         const gx = l && r ? (P[c + 1] - P[c - 1]) / 2 : r ? P[c + 1] - P[c] : l ? P[c] - P[c - 1] : 0, gy = t && b ? (P[c + w] - P[c - w]) / 2 : b ? P[c + w] - P[c] : t ? P[c] - P[c - w] : 0, q = Math.hypot(gx, gy);
         vx[c] = q > 1e-6 ? gx / q : px; vy[c] = q > 1e-6 ? gy / q : py;
       }
-      const NB = 1 << 16, cpt = new Uint32Array(NB + 1), or = new Int32Array(n), e2 = (NB - 1) / (smax || 1); m = 0;   // de l'amont vers l'aval : tri par phase croissante
-      for (let c = 0; c < n; c++) if (bon[c] === 2) bon[c] = 0; for (let c = 0; c < n; c++) if (bon[c]) cpt[((Math.max(0, P[c]) * e2) | 0) + 1]++; for (let b = 0; b < NB; b++) cpt[b + 1] += cpt[b]; for (let c = 0; c < n; c++) if (bon[c]) { or[cpt[(Math.max(0, P[c]) * e2) | 0]++] = c; m++; }
+      const NB = 1 << 16, cpt = new Uint32Array(NB + 1), or = new Int32Array(n), e2 = (NB - 1) / (smax - smin || 1), casier = c => Math.min(NB - 1, Math.max(0, (P[c] - smin) * e2)) | 0; m = 0;   // de l'amont vers l'aval : tri par phase croissante
+      for (let c = 0; c < n; c++) if (bon[c] === 2) bon[c] = 0; for (let c = 0; c < n; c++) if (bon[c]) cpt[casier(c) + 1]++; for (let b = 0; b < NB; b++) cpt[b + 1] += cpt[b]; for (let c = 0; c < n; c++) if (bon[c]) { or[cpt[casier(c)]++] = c; m++; }
       /* L'énergie passe de maille en maille, vers l'aval, sans se perdre : là où deux trains de crêtes se rejoignent derrière un
          haut-fond, elle s'additionne et file avec eux (la vague de Belharra). Chaque maille donne à ses voisines d'aval, à
          proportion de sa direction ; si l'une est déjà passée, l'autre reçoit tout. */
@@ -242,6 +256,20 @@
     return { w, h, pas, x0: G.x0, y1: G.y1, pasM: G.pasM, sc: { H: sc.H, T, dir: sc.dir, N }, S, K, B, L, R, ux, uy, d, bon, couvert, rayons, chocs: Float32Array.from(pris.flat()) };
   }
 
+  /* Le champ de toute la côte, calé sur la prévision. La prévision est lue en plusieurs points (points : x, y en Mercator, H) ;
+     le calcul, lui, part d'une houle uniforme au large. On corrige donc sa hauteur pour qu'elle passe par ces points, sinon l'abri
+     compterait deux fois : la prévision du milieu de la baie en tient déjà compte. Si la houle n'atteint presque pas les points où
+     la prévision en annonce, c'est qu'elle est née sur place : elle est posée partout. */
+  function champ(G, sc, points) {
+    let W = calculer(G, sc, null, { large: true, doux: true }); if (!points || !points.length) return W;
+    const autour = (R, q) => { if (!R) return 0; const i0 = Math.floor((q.x - G.x0) / G.pasM), j0 = Math.floor((G.y1 - q.y) / G.pasM); let s = 0, k = 0; for (let j = j0 - 3; j <= j0 + 3; j++) for (let i = i0 - 3; i <= i0 + 3; i++) if (i >= 0 && j >= 0 && i < G.w && j < G.h && R.bon[j * G.w + i]) { s += R.K[j * G.w + i]; k++; } return k > 5 ? s / k : 0; };
+    let k = points.map(q => autour(W, q)); const mil = k.slice().sort((a, b) => a - b)[k.length >> 1];
+    if (mil < 0.3) { const V = calculer(G, sc, null, { large: true, partout: true, doux: true }); if (V) { W = V; W.partout = true; k = points.map(q => autour(W, q)); } } if (!W) return null;
+    const f = points.map((q, i) => ({ x: q.x, y: q.y, f: Math.max(0.4, Math.min(3, q.H / sc.H / Math.max(0.3, k[i]))) })), u = G.pas / G.pasM / 1000;
+    for (let j = 0, c = 0; j < G.h; j++) for (let i = 0; i < G.w; i++, c++) { if (!W.bon[c]) continue; const x = G.x0 + (i + .5) * G.pasM, y = G.y1 - (j + .5) * G.pasM; let s = 0, p = 0; for (const q of f) { const a = (x - q.x) * u, b = (y - q.y) * u, e = 1 / (a * a + b * b + 9); s += e * q.f; p += e; } s /= p; W.K[c] = Math.min(2.6, W.K[c] * s); W.B[c] *= s; for (const D of W.dirs) if (D) D.q[c] *= s * s; }
+    return W;
+  }
+
   // Trait de côte au niveau N, en lignes ordonnées (carrés de Marching Squares), là où la houle arrive.
   function contour(z, N, w, h, bon) {
     const seg = new Map(), cle = (c, v) => c * 2 + v, pt = k => { const c = k >> 1, i = c % w, j = (c - i) / w; if (k & 1) { const a = z[c] - N, b = z[c + w] - N; return [i, j + a / (a - b)]; } const a = z[c] - N, b = z[c + 1] - N; return [i + a / (a - b), j]; };
@@ -256,21 +284,27 @@
     return R.filter(l => l.length > 6).map(l => { let p = l.map(pt); for (let t = 0; t < 3; t++) p = p.map((q, i) => i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q); return p; });
   }
 
-  racine.VAGUES = { calculer, stockdon, onde, groupe };
+  racine.VAGUES = { calculer, champ, stockdon, onde, groupe };
   if (typeof WorkerGlobalScope !== 'undefined' && racine instanceof WorkerGlobalScope) {
     /* La page envoie les deux reliefs quand la vue change, puis des états de mer. Le calcul large ne sert qu'ici ; la page n'en
        reçoit que ce qu'elle dessine au loin. */
-    let F = null, C = null;
+    let F = null, C = null, GW = null, W = null;
     racine.onmessage = e => {
-      const m = e.data;
+      const m = e.data, t0 = performance.now();
+      if (m.champ) {   // le champ de toute la côte, dont les autres calculs héritent
+        if (m.W) GW = m.W; let v = null, erreur = null; W = null;
+        try { W = champ(GW, m.sc, m.points); if (W) v = { G: W.G, sc: W.sc, S: W.S, K: W.K, B: W.B, L: W.L, d: W.d, bon: W.bon, partout: W.partout }; } catch (x) { erreur = String(x && x.stack || x); }
+        racine.postMessage({ id: m.id, v, erreur, ms: performance.now() - t0 }); return;
+      }
+      const o = { large: true, partout: !!(W && W.partout) };
       if (m.V) {   // la vue entière, à grosse maille : les crêtes à plat, sans rivage
-        let v = null, erreur = null; try { const p = calculer(m.V, m.sc, null, { large: true }); if (p) v = { G: p.G, sc: p.sc, S: p.S, K: p.K, B: p.B, L: p.L, d: p.d, bon: p.bon }; } catch (x) { erreur = String(x && x.stack || x); }
-        racine.postMessage({ id: m.id, v, erreur }, v ? [v.S, v.K, v.B, v.L, v.d, v.bon].map(a => a.buffer) : []); return;
+        let v = null, erreur = null; try { const p = calculer(m.V, m.sc, W, { ...o, doux: true }); if (p) v = { G: p.G, sc: p.sc, S: p.S, K: p.K, B: p.B, L: p.L, d: p.d, bon: p.bon }; } catch (x) { erreur = String(x && x.stack || x); }
+        racine.postMessage({ id: m.id, v, erreur, ms: performance.now() - t0 }, v ? [v.S, v.K, v.B, v.L, v.d, v.bon].map(a => a.buffer) : []); return;
       }
       if (m.F) F = m.F; if (m.C) C = m.C; let r = null, l = null, erreur = null;
-      try { const p = calculer(C, m.sc, null, { large: true }); if (p) { r = calculer(F, m.sc, p); l = { G: p.G, S: p.S, K: p.K, B: p.B, L: p.L, ux: p.ux, uy: p.uy, d: p.d, bon: p.bon }; } } catch (x) { erreur = String(x && x.stack || x); }
+      try { const p = calculer(C, m.sc, W, o); if (p) { r = calculer(F, m.sc, p, { partout: o.partout }); l = { G: p.G, S: p.S, K: p.K, B: p.B, L: p.L, ux: p.ux, uy: p.uy, d: p.d, bon: p.bon }; } } catch (x) { erreur = String(x && x.stack || x); }
       const T = r ? [r.S, r.K, r.B, r.L, r.R, r.ux, r.uy, r.d, r.bon, r.couvert, r.rayons.A, r.rayons.D, r.rayons.suite, r.chocs, l.S, l.K, l.B, l.L, l.ux, l.uy, l.d, l.bon] : [];
-      racine.postMessage({ id: m.id, r, l, erreur }, T.map(a => a.buffer));
+      racine.postMessage({ id: m.id, r, l, erreur, ms: performance.now() - t0 }, T.map(a => a.buffer));
     };
   }
   if (typeof module !== 'undefined') module.exports = racine.VAGUES;
