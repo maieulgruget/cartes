@@ -83,6 +83,10 @@
     const E = new Float32Array(n), Q = new Float32Array(n), S = new Float32Array(n), ux = new Float32Array(n), uy = new Float32Array(n), L = new Float32Array(n), bon = new Uint8Array(n), entree = new Float32Array(n), dirs = []; let ordre = null, m = 0, bord = null;
     // Une houle longue, venue de loin, arrive bien groupée en direction ; une mer courte, levée ici, s'étale deux fois plus.
     const eventail = Math.max(0.45, Math.min(1, 1 - (T - 8) / 8 * 0.55));
+    /* Profondeur d'entrée du calcul large : l'onde y ignore encore le fond (le quart de sa longueur au large, 40 m au plus). Une baie
+       peu profonde n'en a pas : on prend alors l'eau la plus profonde de ses bords. */
+    let creux = 0; for (let i = 0; i < w; i++) creux = Math.max(creux, d[i], d[n - w + i]); for (let j = 0; j < h; j++) creux = Math.max(creux, d[j * w], d[j * w + w - 1]);
+    const seuil = Math.min(40, 0.25 * g * T * T / DEUXPI, 0.6 * creux);
     ETALEMENT.forEach(([dd, poids], rang) => {
       const a = (sc.dir + dd * eventail + 180) * RAD, px = Math.sin(a), py = -Math.cos(a), P = new Float32Array(n).fill(1e9), graine = new Uint8Array(n), centre = !dd;
       /* L'onde entre par les bords tournés vers elle. Calcul large : une onde plane, par les bords où l'eau est assez profonde
@@ -90,7 +94,7 @@
       const q0 = new Float32Array(n), pd = parent && parent.dirs[rang];
       const semer = (i, j, nx, ny) => {
         const c = j * w + i; if (graine[c] || !eau[c]) return;
-        if (!parent) { if (d[c] < 40 || px * nx + py * ny < 0.05) return; graine[c] = 1; P[c] = k0 * (px * i + py * j) * pas; q0[c] = 1; if (centre) L[c] = (i * -py + j * px) * pas; return; }
+        if (!parent) { if (d[c] < seuil || px * nx + py * ny < 0.05) return; graine[c] = 1; P[c] = k0 * (px * i + py * j) * pas; q0[c] = 1; if (centre) L[c] = (i * -py + j * px) * pas; return; }
         if (!pd) return; const x = G.x0 + (i + .5) * G.pasM, y = G.y1 - (j + .5) * G.pasM, p = lireP(pd.P, x, y); if (!(p === p) || lireP(pd.vx, x, y) * nx + lireP(pd.vy, x, y) * ny < 0.02) return;
         graine[c] = 1; P[c] = p; q0[c] = lireP(pd.q, x, y) || 0; if (centre) { L[c] = lireP(parent.L, x, y); entree[c] = lireP(parent.B, x, y) || 0; }
       };
@@ -258,7 +262,12 @@
        reçoit que ce qu'elle dessine au loin. */
     let F = null, C = null;
     racine.onmessage = e => {
-      const m = e.data; if (m.F) F = m.F; if (m.C) C = m.C; let r = null, l = null, erreur = null;
+      const m = e.data;
+      if (m.V) {   // la vue entière, à grosse maille : les crêtes à plat, sans rivage
+        let v = null, erreur = null; try { const p = calculer(m.V, m.sc, null, { large: true }); if (p) v = { G: p.G, sc: p.sc, S: p.S, K: p.K, B: p.B, L: p.L, d: p.d, bon: p.bon }; } catch (x) { erreur = String(x && x.stack || x); }
+        racine.postMessage({ id: m.id, v, erreur }, v ? [v.S, v.K, v.B, v.L, v.d, v.bon].map(a => a.buffer) : []); return;
+      }
+      if (m.F) F = m.F; if (m.C) C = m.C; let r = null, l = null, erreur = null;
       try { const p = calculer(C, m.sc, null, { large: true }); if (p) { r = calculer(F, m.sc, p); l = { G: p.G, S: p.S, K: p.K, B: p.B, L: p.L, ux: p.ux, uy: p.uy, d: p.d, bon: p.bon }; } } catch (x) { erreur = String(x && x.stack || x); }
       const T = r ? [r.S, r.K, r.B, r.L, r.R, r.ux, r.uy, r.d, r.bon, r.couvert, r.rayons.A, r.rayons.D, r.rayons.suite, r.chocs, l.S, l.K, l.B, l.L, l.ux, l.uy, l.d, l.bon] : [];
       racine.postMessage({ id: m.id, r, l, erreur }, T.map(a => a.buffer));

@@ -22,13 +22,14 @@
   'use strict';
   const S = window.Socle, RAD = Math.PI / 180, R = 20037508.342789244, DEUXPI = 2 * Math.PI, TERRE = 40075016.68557849;
   const COTE = Math.min(innerWidth, innerHeight) < 700 ? 768 : 896, LOIN = 512, ZF = 14, ZL = 11, ZMIN = 13.6;   // mailles du calcul fin et du large, zooms des tuiles qui les nourrissent, zoom où la mer prend du volume
+  const ZPLAT = 10.2, COTEV = 512;                                                                                  // de plus loin, une vague n'a plus de sens à l'écran ; mailles du calcul de la vue entière
   const J = 27, MAXR = 9000;                                                                                       // points du profil d'un rouleau, brins de rouleau dessinés au plus
 
   // ---------- Programmes de la carte graphique ----------
   const COMMUN = `#version 300 es
     precision highp float; precision highp int; precision highp sampler2D;
     const float PI = 3.14159265, PI2 = 6.28318531;
-    uniform mat4 u_m; uniform vec3 u_oeil; uniform float u_H, u_T, u_om, u_t, u_N, u_lc, u_pl;`;
+    uniform mat4 u_m; uniform vec3 u_oeil; uniform float u_H, u_T, u_om, u_t, u_N, u_lc, u_pl, u_voile;`;   // u_voile : la carte a déjà peint l'eau et son fond, la nappe n'y ajoute que les vagues
   /* La taille d'une vague (en part de la hauteur significative) : le module d'un bruit gaussien qui change lentement d'une
      vague à l'autre et le long de la crête. Sa loi est celle de Rayleigh, et les grosses vagues viennent par séries. */
   const VAGUE = `
@@ -62,7 +63,7 @@
       vec3 v = u_oeil - p; float D = length(v); v /= D; n = normalize(n - rides(p.xy, D) * .55); if (dot(n, v) < .02) n = normalize(n + v * (.02 - dot(n, v)) * 1.2);
       float nv = clamp(dot(n, v), 0., 1.), fr = .02 + .75 * pow(1. - nv, 4.), dif = clamp(dot(n, u_soleil), 0., 1.); vec3 rf = reflect(-v, n);
       vec3 c = eau(d) * (.72 + .42 * dif); c = mix(c, vec3(.33, .74, .70), .62 * smoothstep(.30, 1., haut) * (1. - .55 * mousse));   // la crête laisse passer la lumière
-      c = mix(c, ciel(rf), fr); c += vec3(1., .96, .86) * pow(max(dot(rf, u_soleil), 0.), 160.) * .45 * smoothstep(3000., 300., D);
+      c = mix(c, ciel(rf), fr); c += vec3(1., .96, .86) * pow(max(dot(rf, u_soleil), 0.), 160.) * .45 * smoothstep(3000., 300., D) * (1. - .9 * u_voile);
       float m = clamp(mousse, 0., 1.), e = smoothstep(1.02 - m, 1.22 - m * .82, dentelle) * smoothstep(0., .12, m); c = mix(c, mix(vec3(.74, .85, .91), vec3(1.), .35 + .65 * dif), e);
       return vec4(mix(c, vec3(.80, .87, .92), u_brume * smoothstep(1500., 9000., D) * .75), e); }`;
 
@@ -78,7 +79,7 @@
         float f = taille(n, B.x), r = f * A.z, tenu = couvert * smoothstep(.55, .8, r) * smoothstep(.25, .8, d);
         float Hb = hauteur(f, A.y, r); a = mod(a - tenu * k * (.35 * Hb + 1.2) + PI, PI2) - PI; Hb *= 1. - tenu * mix(.16, .55, smoothstep(1.02, 1.3, r));   // sous un rouleau, la nappe s'efface un peu
         float p = finesse(Hb, d, k), s = smoothstep(.5, 1., r), pf = p * (a < 0. ? 1. + 3. * s : 1. - .3 * s), C = pow(max(1e-4, .5 + .5 * cos(a)), pf);
-        float moy = hauteur(.63, A.y, .63 * A.z), pm = finesse(moy, d, k); h = Hb * C - moy / sqrt(PI * pm); haut = C * smoothstep(.2, 1.4, Hb);
+        float moy = hauteur(.63, A.y, .63 * A.z), pm = finesse(moy, d, k); h = Hb * C - moy / sqrt(PI * pm); haut = C * mix(smoothstep(.2, 1.4, Hb), .62 * smoothstep(.03, .6, Hb) + .25 * smoothstep(.6, 2., Hb), u_voile);
         float pente = clamp(k * Hb * pf * tan(clamp(a, -3., 3.) * .5) * C, -1.6, 1.6); nor = normalize(vec3(-pente * u, 1.));
         // Écume : ce que laissent derrière elles les deux dernières vagues cassées.
         for (float w = 0.; w < 2.; w++) { float nn = floor(psi / PI2) - w, age = (psi - PI2 * nn) / u_om, rr = taille(nn, B.x) * A.z; ec += smoothstep(1., 1.25, rr) * exp(-age / 7.) * smoothstep(-.1, .5, age); }
@@ -89,17 +90,48 @@
         float monte = u_N + Zf - z; if (d <= 0.) { h = z - u_N + clamp(monte * .30, -.6, .45); ec = max(ec, smoothstep(.55, .05, monte) * .95 + .35 * exp(-t0 / 4.)); haut = 0.; }
         else h = max(h, Zf * .30 * exp(-d / .5));
       } else if (d <= 0.) h = min(-d, 0.) - 1.;
-      v_p = vec3(m, u_N + h); v_n = nor; v_e = vec4(max(d, 0.), u_N + h - z, haut, ec); v_s = A.z; if (a_p != q) v_p.z -= 2.5 * smoothstep(.6, 3., d);   // pas de jupe là où l'eau est mince : on la verrait au travers
+      v_p = vec3(m, u_N + h); v_n = nor; v_e = vec4(max(d, 0.), u_N + h - z, haut, ec); v_s = A.z; if (a_p != q) v_p.z -= 2.5 * smoothstep(.6, 3., d) * (1. - u_voile);   // pas de jupe là où l'eau est mince ou en voile : on la verrait au travers
       gl_Position = poser(v_p, 1.6);
     }`;
   const FS_NAPPE = COMMUN + COULEUR + `
-    uniform vec4 u_trou; in vec3 v_p, v_n; in vec4 v_e; in float v_s; out vec4 o; uniform float u_vu;
+    uniform vec4 u_trou, u_g; in vec3 v_p, v_n; in vec4 v_e; in float v_s; out vec4 o; uniform float u_vu;
     void main() {
-      if (all(lessThan(abs(v_p.xy - u_trou.xy), u_trou.zw))) discard;   // la nappe du large laisse la place à la nappe fine
+      if (u_voile > .5 && u_g.w > .5 ? any(greaterThan(abs(v_p.xy), u_trou.xy)) : all(lessThan(abs(v_p.xy - u_trou.xy), u_trou.zw))) discard;   // la nappe du large laisse la place à la nappe fine ; en voile, l'une finit exactement où l'autre commence
       if (v_e.y < .015) discard;
       vec2 q = v_p.xy; float dent = .62 * texture(u_bruit, q / 17. + u_t * vec2(.004, -.003)).g + .38 * texture(u_bruit, q / 5.1 - u_t * vec2(.006, .004)).g;
-      vec4 c = mer(v_p, normalize(v_n), v_e.x, v_e.z, v_e.w, dent); float al = smoothstep(.0, .22, v_e.y) * mix(.45, .97, smoothstep(.1, 2.2, v_e.y)); al = max(al, c.a * smoothstep(.0, .06, v_e.y) * .95) * u_vu;
+      vec4 c = mer(v_p, normalize(v_n), v_e.x, v_e.z, v_e.w, dent);
+      if (u_voile > .5) {   // l'écart entre l'eau modelée et la même eau plate : clair sur les crêtes, sombre dans les creux, et l'écume. Le fond peint par la carte reste visible.
+        vec4 plat = mer(v_p, vec3(0., 0., 1.), v_e.x, 0., 0., 0.); float e = c.a * smoothstep(0., .06, v_e.y), ecart = dot((c.rgb - plat.rgb) * (1. - c.a), vec3(.3, .55, .15)), a = clamp(abs(ecart) * 2.7, 0., .5) * smoothstep(0., .5, v_e.y);
+        vec3 t = ecart > 0. ? vec3(.80, .95, .94) : vec3(.03, .20, .31); o = vec4(mix(t * a, c.rgb, e), a * (1. - e) + e) * u_vu; return; }
+      float al = smoothstep(.0, .22, v_e.y) * mix(.45, .97, smoothstep(.1, 2.2, v_e.y)); al = max(al, c.a * smoothstep(.0, .06, v_e.y) * .95) * u_vu;
       o = vec4(c.rgb * al, al); }`;
+
+  /* Les crêtes à plat, à l'échelle de la baie. Une vague de 60 m n'y est plus lisible une à une : on n'en garde qu'une sur deux,
+     sur quatre, sur huit… selon l'échelle. Les niveaux sont emboîtés : la crête que l'on suit de loin reste à sa place quand on
+     s'approche, les autres viennent en fondu s'intercaler entre elles. Leur tracé (réfraction, abri) est le vrai. */
+  const VS_CRETE = COMMUN + LIRE + POSER + `
+    layout(location=0) in vec2 a_p; layout(location=1) in vec4 a_b; out vec2 v_c;
+    void main() { v_c = min(clamp(a_p, 0., 32.) * a_b.z, u_g.xy - 1.001); gl_Position = poser(vec3(enMetres(v_c), u_N + .3), 1.); }`;
+  const FS_CRETE = COMMUN + VAGUE + LIRE + `
+    uniform float u_vu, u_lref, u_dpr; in vec2 v_c; out vec4 o;
+    void main() {
+      vec2 c = clamp(v_c, vec2(0.), u_g.xy - 1.001); ivec2 i = ivec2(c); vec2 f = c - vec2(i); vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y);
+      vec4 a0 = texelFetch(u_A, i, 0), a1 = texelFetch(u_A, i + ivec2(1, 0), 0), a2 = texelFetch(u_A, i + ivec2(0, 1), 0), a3 = texelFetch(u_A, i + ivec2(1, 1), 0);
+      float d = dot(w, vec4(a0.w, a1.w, a2.w, a3.w)); w *= vec4(a0.z, a1.z, a2.z, a3.z); float sw = dot(w, vec4(1.)); vec4 q = w / max(sw, 1e-4);   // seules les mailles que la houle atteint comptent
+      float S = dot(q, vec4(a0.x, a1.x, a2.x, a3.x)), K = dot(q, vec4(a0.y, a1.y, a2.y, a3.y)), L = dot(q, vec4(texelFetch(u_B, i, 0).x, texelFetch(u_B, i + ivec2(1, 0), 0).x, texelFetch(u_B, i + ivec2(0, 1), 0).x, texelFetch(u_B, i + ivec2(1, 1), 0).x));
+      vec2 g = vec2(dFdx(S), dFdy(S)); float parPoint = max(length(g), 1e-5) * u_dpr;   // radians par point d'écran, perspective comprise
+      if (sw < .4 || d < .1) discard;
+      float k = nombreOnde(d), lpx = PI2 / parPoint * k * u_lref / PI2, psi = u_om * u_t - S, trait = 0., dos = 0., E = 1.;
+      for (int l = 0; l < 7; l++) {
+        float gros = smoothstep(15., 32., lpx * E); if (gros > .001) {
+          float n = floor(psi / (PI2 * E) + .5), a = psi - PI2 * E * n, px = a / parPoint, lc = u_lref * E * 5.;
+          vec2 t = vec2(n * 1.7 + float(l) * 31., L / lc + n * .37), r = fract(t); ivec2 j = ivec2(floor(t)); r = r * r * (3. - 2. * r); float al = length(mix(gauss(ivec2(j.x, j.y)), gauss(ivec2(j.x, j.y + 1)), r.y)) * .8;   // la crête s'enfle et s'efface sur sa longueur
+          float fort = gros * smoothstep(.25, 1.15, al) * (l == 0 ? 1. : 1.);
+          trait = max(trait, fort * exp(-px * px / 1.5)); dos = max(dos, fort * smoothstep(0., 1.5, px) * exp(-px / 6.)); if (gros > .999) break;
+        } E *= 2.;
+      }
+      float H = u_H * K, force = smoothstep(.06, .4, H) * mix(.38, .85, smoothstep(.3, 2.5, H)) * smoothstep(.1, 1.6, d); vec2 b = min(c, u_g.xy - c) / u_g.xy; force *= smoothstep(0., .1, min(b.x, b.y)) * smoothstep(.4, .9, sw) * u_vu;
+      float ab = trait * force, bb = dos * force * .30 * (1. - ab); o = vec4(vec3(.945, .98, .985) * ab + vec3(.62, .84, .87) * bb, ab + bb); }`;
 
   /* Un rouleau : pour chaque vague et chaque rayon remonté depuis le rivage, le profil de la crête, tendu jusqu'au rayon voisin. */
   const RAYON = `
@@ -138,7 +170,7 @@
       v_n = normalize(vec3(ru * nn.x, nn.y)); float lev = U * (1. - Bo);
       float ec = max(Bo * mix(.95, 1.25, smoothstep(0., 6., j)), lev * smoothstep(10., 14., j) * (1. - smoothstep(15., 18., j)) * .95); ec = max(ec, casse * smoothstep(.75 * Tp, Tp * 1.15, tau) * smoothstep(8., 11., j)); ec = max(ec, .5 * smoothstep(.9, 1., r) * smoothstep(6.5, 8., j) * (1. - smoothstep(9., 11., j)));
       v_q = vec4(j / 26., ec, p.y * smoothstep(.2, 1.4, Hn), d); v_l = vec2(rD.y, j < 19.5 ? p.x * Hn : p.x * Hn + p.y * Hn * 1.4); v_tenu = tenu * smoothstep(.70, .96, r); v_h = Hn * St * St;
-      if (Hn < .12) v_tenu = 0.; gl_Position = poser(v_p, 1.75); }`;   // un sommet sans rouleau reste à sa place, transparent : envoyé hors de l'écran, il étirait le brin en lame
+      v_tenu *= smoothstep(.12, .55, Hn); gl_Position = poser(v_p, 1.75); }`;   // un sommet sans rouleau reste à sa place, transparent : envoyé hors de l'écran, il étirait le brin en lame
   const FS_ROULEAU = COMMUN + COULEUR + `
     in vec3 v_p, v_n; in vec4 v_q; in vec2 v_l; in float v_tenu, v_h; out vec4 o; uniform float u_vu;
     void main() {
@@ -147,7 +179,7 @@
       float face = smoothstep(.70, .80, v_q.x) * (1. - smoothstep(.96, 1., v_q.x)); float ec = max(v_q.y, face * .42 * smoothstep(.35, .8, fil));   // l'écume du creux est aspirée le long de la face
       float grain = texture(u_bruit, v_l / 2.6 + u_t * vec2(.05, .13)).r; n = normalize(n + (vec3(texture(u_bruit, v_l / 3.7 - u_t * .06).ba - .5, 0.)) * (.25 + 1.1 * v_q.y));
       vec4 c = mer(v_p, n, max(1.2, v_q.w * .8), v_q.z, ec, dent); c.rgb *= mix(1., .90 + .16 * grain, clamp(v_q.y, 0., 1.)); c.rgb *= 1. - .26 * face * (1. - v_q.z) * smoothstep(.9, 2.8, v_h);
-      float al = mix(.97, 1., c.a) * smoothstep(0., .5, v_tenu) * mix(smoothstep(0., .24, v_q.x), 1., .6 * clamp(v_q.y, 0., 1.)) * u_vu; if (al < .01) discard;   // le dos se fond dans la nappe
+      float al = mix(.97, 1., c.a) * smoothstep(0., .5, v_tenu) * mix(smoothstep(0., .24, v_q.x), 1., .6 * clamp(v_q.y, 0., 1.)) * u_vu; al *= mix(1., clamp(c.a * 1.1 + .9 * smoothstep(1.2, 2.6, v_h), 0., 1.), u_voile); if (al < .01) discard;   // le dos se fond dans la nappe
       o = vec4(c.rgb * al, al); }`;
 
   // Embruns : là où la lèvre retombe. Chaque goutte est un point qui suit une trajectoire de chute.
@@ -198,21 +230,27 @@
   }
 
   async function installer(app, opts) {
-    const map = app.map, racine = new URL(opts.donnees || './', location.href).href, index = await (await fetch(racine + 'relief/index.json')).json(), surCalcul = [];
-    const tuiles = await S.module('vagues', 'vagues-tuiles.js', { racine, index });
-    // Le relief de la carte devient celui-ci : la terre et les fonds, d'un seul tenant.
-    { const t = map.getTerrain(); if (t) map.setTerrain(null); map.getSource('relief').setTiles(['vagues://{z}/{x}/{y}']); if (t) map.once('idle', () => { if (!map.getTerrain()) map.setTerrain(t); }); }
+    opts = opts || {}; const map = app.map, racine = new URL(opts.donnees || './', location.href).href, index = opts.genre ? { emprise: opts.emprise } : await (await fetch(racine + 'relief/index.json')).json(), surCalcul = [];
+    const tuiles = opts.genre ? null : await S.module('vagues', 'vagues-tuiles.js', { racine, index });
+    // Le relief de la carte devient celui-ci : la terre et les fonds, d'un seul tenant. Une carte qui prête ses altitudes garde le sien.
+    if (tuiles) { const t = map.getTerrain(); if (t) map.setTerrain(null); map.getSource('relief').setTiles(['vagues://{z}/{x}/{y}']); if (t) map.once('idle', () => { if (!map.getTerrain()) map.setTerrain(t); }); }
 
     // ---------- Le calcul, dans un fil à part ----------
-    const adresse = new URL('../socle/vagues-calcul.js', racine); adresse.search = new URL(document.querySelector('script[src*="socle/vagues.js"]').src).search;
+    const ici0 = document.querySelector('script[src*="socle/vagues.js"]').src, adresse = new URL('vagues-calcul.js', ici0); adresse.search = new URL(ici0).search;
     const fil = new Worker(adresse.href), attente = new Map(); let num = 0, dehors = false;
     fil.onmessage = e => { const f = attente.get(e.data.id); attente.delete(e.data.id); if (f) f(e.data); };
     const demander = m => new Promise(res => { const id = ++num; attente.set(id, res); fil.postMessage({ ...m, id }); });
     // Une grille d'altitudes, prise telle quelle dans les tuiles du zoom z (ou dans leurs parentes).
+    async function altitudes(z, x, y) {   // hors de l'emprise, ou de loin : la tuile de relief de la carte, relue
+      const im = await createImageBitmap(new Blob([await S.tuile(opts.genre || 'vagues', [z, x, y])]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const c = document.createElement('canvas'); c.width = c.height = 512; const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(im, 0, 0);
+      const d = ctx.getImageData(0, 0, 512, 512).data, a = new Float32Array(262144); for (let k = 0, q = 0; k < 262144; k++, q += 4) a[k] = d[q] * 256 + d[q + 1] + d[q + 2] / 256 - 32768; return a;
+    }
     async function grille(z, lon, lat, cote) {
       const pasM = 2 * R / ((1 << z) * 512), [x, y] = S.versMerc(lon, lat), i0 = Math.round((x + R) / pasM) - cote / 2, j0 = Math.round((R - y) / pasM) - cote / 2, o = new Float32Array(cote * cote).fill(50), L = [];
       for (let ty = Math.floor(j0 / 512); ty <= Math.floor((j0 + cote - 1) / 512); ty++) for (let tx = Math.floor(i0 / 512); tx <= Math.floor((i0 + cote - 1) / 512); tx++) L.push((async () => {
-        const p = tuiles.parente(z, tx, ty), a = p && await tuiles.altis(...p); if (!a) return; const lire = p[0] === z ? (i, j) => a[j * 512 + i] : tuiles.lecteur(a, 512, p[0], z, tx, ty);
+        let lire; if (tuiles && z >= ZL) { const p = tuiles.parente(z, tx, ty), a = p && await tuiles.altis(...p); if (!a) return; lire = p[0] === z ? (i, j) => a[j * 512 + i] : tuiles.lecteur(a, 512, p[0], z, tx, ty); }
+        else { const a = await altitudes(z, tx, ty).catch(() => null); if (!a) return; lire = (i, j) => a[j * 512 + i]; }
         for (let j = Math.max(j0, ty * 512); j < Math.min(j0 + cote, ty * 512 + 512); j++) for (let i = Math.max(i0, tx * 512); i < Math.min(i0 + cote, tx * 512 + 512); i++) o[(j - j0) * cote + i - i0] = lire(i - tx * 512, j - ty * 512);
       })()); await Promise.all(L);
       return { w: cote, h: cote, pasM, pas: pasM * Math.cos(lat * RAD), x0: i0 * pasM - R, y1: R - j0 * pasM, z: o, lon, lat };
@@ -224,9 +262,9 @@
     function lieu() { const c = map.getCenter(), a = (voulu ? voulu.dir : 300) * RAD, k = 1 / (TERRE * Math.cos(c.lat * RAD) / 360); return [c.lng + 420 * Math.sin(a) * k, c.lat + 420 * Math.cos(a) / 111320]; }
     async function suivre() {
       if (enCours || !voulu || !allumee || map.getZoom() < ZMIN - .3) return;
-      const p = lieu(), e = index.emprise; if (p[0] < e[0] || p[0] > e[2] || p[1] < e[1] || p[1] > e[3]) { dehors = true; return; } dehors = false;
+      const p = lieu(), e = index.emprise; if (p[0] < e[0] || p[0] > e[2] || p[1] < e[1] || p[1] > e[3]) { if (!dehors) { dehors = true; suivreVue(); map.triggerRepaint(); } return; } dehors = false;
       const loin = !ici || app.distKm(p, ici) > .75, cle = cleDe(voulu); if (!loin && cle === fait) return;
-      enCours = true; const sc = { ...voulu }, premier = !res; if (premier && app.occupe) app.occupe(true, 'Calcul des vagues…');
+      enCours = true; const sc = { ...voulu }, premier = !res && !opts.discret; if (premier && app.occupe) app.occupe(true, 'Calcul des vagues…');
       try {
         let m = { sc }; if (loin) { const [F, C] = await Promise.all([grille(ZF, p[0], p[1], COTE), grille(ZL, p[0] + .035 * Math.sin(sc.dir * RAD), p[1] + .025 * Math.cos(sc.dir * RAD), LOIN)]); m = { sc, F, C }; }
         const r = await demander(m); if (r.erreur) throw new Error(r.erreur);
@@ -234,12 +272,28 @@
       } catch (x) { console.warn('Vagues :', x); refaire++; } finally { enCours = false; if (premier && app.occupe) app.occupe(false); }
       if (refaire < 4) setTimeout(suivre, 60);   // la vue ou la houle ont pu changer pendant ce temps
     }
-    map.on('moveend', () => { refaire = 0; suivre(); });
+    /* À l'échelle de la baie : la vue entière, à grosse maille (2 à 4 points d'écran), pour les crêtes à plat. Un calcul d'une
+       seconde, refait seulement quand la vue sort du précédent ou que la mer change. */
+    let vue = null, cleVue = null, vueEnCours = false;
+    async function suivreVue() {
+      const z = map.getZoom(); if (vueEnCours || !voulu || !allumee || z < ZPLAT - .2 || z > (dehors ? 15.6 : ZMIN + .5)) return;
+      const c = map.getCenter(), zl = Math.max(8, Math.min(ZL, Math.floor(z - Math.log2(1.35 * Math.max(innerWidth, innerHeight) / COTEV)))), sc = { ...voulu, N: Math.round(voulu.N * 2) / 2 };
+      const cle = [zl, sc.T.toFixed(1), Math.round(sc.dir / 3), sc.N].join('/'), cote = COTEV * TERRE * Math.cos(c.lat * RAD) / 1000 / ((1 << zl) * 512);   // côté de la fenêtre, en km
+      if (cle === cleVue && vue && app.distKm([c.lng, c.lat], vue.centre) < cote * .14) return;
+      vueEnCours = true; const centre = [c.lng, c.lat];
+      try { const r = await demander({ V: await grille(zl, c.lng, c.lat, COTEV), sc }); if (r.erreur) throw new Error(r.erreur); cleVue = cle; if (r.v) { vue = r.v; vue.centre = centre; calque.nouvelleVue = true; map.triggerRepaint(); } }
+      catch (x) { console.warn('Vagues, vue entière :', x); cleVue = cle; } finally { vueEnCours = false; }
+      setTimeout(suivreVue, 80);
+    }
+    const toutSuivre = () => { refaire = 0; suivre(); suivreVue(); };
+    map.on('moveend', toutSuivre);
     /* La carte pose le centre de la vue sur le relief : en mer, c'était le fond, et la caméra passait sous l'eau. On lui dit que
        le sol, là, est la surface. Réglage interne à MapLibre 5.24 (lecture d'altitude du terrain) : à relire en changeant de version. */
     function plancher() {
       const T = map.terrain; if (!T || T._surface) return; T._surface = true;
-      for (const f of ['getElevationForLngLatZoom', 'getElevationForLngLat']) if (T[f]) { const g = T[f].bind(T); T[f] = (...a) => { const v = g(...a); return allumee && voulu ? Math.max(v, voulu.N + .4) : v; }; }
+      for (const f of ['getElevationForLngLatZoom', 'getElevationForLngLat']) if (T[f]) { const g = T[f].bind(T); T[f] = (...a) => { const v = g(...a); return allumee && voulu && map.getZoom() >= ZMIN ? Math.max(v, (voulu.N + .4) * (T.exaggeration || 1)) : v; }; }
+      // La caméra visant la surface, le plan de coupe lointain, calé sur la tuile du centre, coupait les fonds plus creux qu'elle : la carte y disparaissait.
+      if (T.getMinTileElevationForLngLatZoom) { const g = T.getMinTileElevationForLngLatZoom.bind(T); T.getMinTileElevationForLngLatZoom = (...a) => { const v = g(...a); return allumee && voulu ? Math.min(v, 0) - 80 * (T.exaggeration || 1) : v; }; }
     }
     map.on('terrain', plancher); plancher();
     /* En 3D, MapLibre garde l'image drapée de chaque morceau de terrain et ne la refait que si ses tuiles changent. En 5.24, un
@@ -253,11 +307,15 @@
     map.on('render', drape);
 
     // ---------- Le dessin ----------
-    const t0 = performance.now() / 1000 - 400; let horloge = null;   // horloge : pour figer l'instant (essais, captures)
+    let t0 = performance.now() / 1000 - 400, touche = performance.now(), dort = 0;
+    /* Repos : sans un geste pendant opts.repos secondes, la mer se fige et la carte ne redessine plus rien (batterie d'un
+       téléphone laissé ouvert) ; elle repart où elle en était au premier toucher. */
+    if (opts.repos) for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchstart']) addEventListener(e, () => { touche = performance.now(); if (dort) { t0 += (touche - dort) / 1000; dort = 0; map.triggerRepaint(); } }, { passive: true, capture: true });
+    let horloge = null;   // horloge : pour figer l'instant (essais, captures)
     const calque = {
       id: 'vagues', type: 'custom', renderingMode: '3d', nouveau: false,
       onAdd(m, gl) {
-        this.gl = gl; this.nappe = programme(gl, VS_NAPPE, FS_NAPPE); this.rouleau = programme(gl, VS_ROULEAU, FS_ROULEAU); this.embrun = programme(gl, VS_EMBRUN, FS_GOUTTE); this.gerbe = programme(gl, VS_GERBE, FS_GOUTTE);
+        this.gl = gl; this.nappe = programme(gl, VS_NAPPE, FS_NAPPE); this.rouleau = programme(gl, VS_ROULEAU, FS_ROULEAU); this.embrun = programme(gl, VS_EMBRUN, FS_GOUTTE); this.gerbe = programme(gl, VS_GERBE, FS_GOUTTE); this.crete = programme(gl, VS_CRETE, FS_CRETE);
         // Le carreau : 32 × 32 mailles et sa jupe, qui cache les joints entre carreaux de finesses différentes.
         const v = [], ix = []; for (let j = -1; j <= 33; j++) for (let i = -1; i <= 33; i++) v.push(i, j); for (let j = 0; j < 34; j++) for (let i = 0; i < 34; i++) { const a = j * 35 + i; ix.push(a, a + 1, a + 35, a + 1, a + 36, a + 35); }
         const tampon = (c, d, u) => { const b = gl.createBuffer(); gl.bindBuffer(c, b); gl.bufferData(c, d, u || gl.STATIC_DRAW); return b; };
@@ -268,10 +326,10 @@
         gl.bindVertexArray(this.vaoG); gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); for (const [k, n, o] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, o); gl.vertexAttribDivisor(k, 1); } gl.bindVertexArray(null);
         const tex = (min, mag, wrap) => { const x = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, x); for (const [k, u] of [[gl.TEXTURE_MIN_FILTER, min], [gl.TEXTURE_MAG_FILTER, mag], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, u); return x; };
         gl.activeTexture(gl.TEXTURE0); this.tb = tex(gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR, gl.REPEAT); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, bruits()); gl.generateMipmap(gl.TEXTURE_2D);
-        this.t = {}; for (const k of ['fA', 'fB', 'fC', 'lA', 'lB', 'RA', 'RD']) this.t[k] = tex(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
-        if (res) this.nouveau = true;
+        this.t = {}; for (const k of ['fA', 'fB', 'fC', 'lA', 'lB', 'RA', 'RD', 'vA', 'vB']) this.t[k] = tex(gl.NEAREST, gl.NEAREST, gl.CLAMP_TO_EDGE);
+        if (res) this.nouveau = true; if (vue) this.nouvelleVue = true;
       },
-      onRemove(m, gl) { for (const k of ['nappe', 'rouleau', 'embrun', 'gerbe']) if (this[k]) gl.deleteProgram(this[k].p); for (const k in this.t || {}) gl.deleteTexture(this.t[k]); gl.deleteTexture(this.tb); this.pret = false; },
+      onRemove(m, gl) { for (const k of ['nappe', 'rouleau', 'embrun', 'gerbe', 'crete']) if (this[k]) gl.deleteProgram(this[k].p); for (const k in this.t || {}) gl.deleteTexture(this.t[k]); gl.deleteTexture(this.tb); this.pret = false; },
       envoyer(gl) {
         const { r, l } = res, f32 = (k, w, h, d) => { gl.bindTexture(gl.TEXTURE_2D, this.t[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, w, h, 0, gl.RGBA, gl.FLOAT, d); };
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -283,18 +341,28 @@
         gl.bindTexture(gl.TEXTURE_2D, this.t.fC); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, r.w, r.h, 0, gl.RED, gl.UNSIGNED_BYTE, r.couvert.map(v => v ? 255 : 0));
         if (r.rayons.n) { f32('RA', r.rayons.m, r.rayons.n, r.rayons.A); f32('RD', r.rayons.m, r.rayons.n, r.rayons.D); }
         gl.bindBuffer(gl.ARRAY_BUFFER, this.bC); gl.bufferData(gl.ARRAY_BUFFER, r.chocs, gl.STATIC_DRAW); this.nC = r.chocs.length / 10;
+        for (const G of [r, l.G]) {   // les carreaux sans une goutte d'eau ne sont pas dessinés
+          const q = G === r ? r : l, bw = Math.ceil(G.w / 32), bh = Math.ceil(G.h / 32), m = G.mouille = new Uint8Array(bw * bh); G.bw = bw; for (let j = 0, c = 0; j < G.h; j++) for (let i = 0; i < G.w; i++, c++) if (q.d[c] > -1.5) m[(j >> 5) * bw + (i >> 5)] = 1;
+        }
         // Repère local : l'origine au centre de la grille fine, x vers l'est, y vers le nord, z vers le haut, en mètres.
         const demi = r.w / 2 * r.pasM; this.ox = (r.x0 + demi + R) / (2 * R); this.oy = (R - r.y1 + demi) / (2 * R); this.ech = r.pasM / r.pas / (2 * R);
         const dl = l.G.w / 2 * l.G.pasM, k = r.pas / r.pasM; this.dec = [(l.G.x0 + dl - r.x0 - demi) * k, (l.G.y1 - dl - r.y1 + demi) * k]; this.fond = r; this.large = l; this.nouveau = false; this.pret = true; if (!this.depuis) this.depuis = performance.now();
       },
       render(gl, args) {
-        if (!allumee || !res) return; const z = map.getZoom(); if (z < ZMIN) return; if (this.nouveau) this.envoyer(gl); if (!this.pret) return;
-        plancher(); const M = args.defaultProjectionData.mainMatrix, e = this.ech, m = new Array(16); for (let r = 0; r < 4; r++) { m[r] = M[r] * e; m[4 + r] = -M[4 + r] * e; m[8 + r] = M[8 + r] * e; m[12 + r] = M[r] * this.ox + M[4 + r] * this.oy + M[12 + r]; }
+        if (!allumee) return; const z = map.getZoom(), M = args.defaultProjectionData.mainMatrix, rel = map.getTerrain();
+        // Repère local d'un calcul. En 3D, la mer suit l'exagération du relief ; à plat, sa surface est posée sur la carte, sinon les vagues se décaleraient du rivage peint.
+        const repere = (ox, oy, e, N) => { const m = new Array(16), ez = e * (rel ? rel.exaggeration || 1 : 1), z0 = rel ? 0 : N; for (let r = 0; r < 4; r++) { m[r] = M[r] * e; m[4 + r] = -M[4 + r] * e; m[8 + r] = M[8 + r] * ez; m[12 + r] = M[r] * ox + M[4 + r] * oy + M[12 + r] - M[8 + r] * ez * z0; } return m; };
+        const prochaine = ms => { if (horloge == null && !dort && opts.repos && performance.now() - touche > opts.repos * 1000) dort = performance.now(); if (horloge == null && !dort && !document.hidden) { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => map.triggerRepaint(), ms); } };
+        const temps = horloge == null ? (dort || performance.now()) / 1000 - t0 : horloge, mpp = TERRE * Math.cos(map.getCenter().lat * RAD) / (512 * Math.pow(2, z));
+        const pres = res && !dehors && z >= ZMIN && !(this.nouveau && (this.envoyer(gl), !this.pret)) && this.pret, montant = pres ? Math.min(1, (z - ZMIN) / .5) * Math.min(1, (performance.now() - this.depuis) / 900 + (horloge == null ? 0 : 1)) : 0;
+        if (vue && z > ZPLAT && z < (dehors ? 15.6 : ZMIN + .6) && montant < 1) this.plat(gl, z, mpp, temps, repere, (1 - montant) * Math.min(1, (z - ZPLAT) / .7), prochaine);
+        if (!pres) return;
+        plancher(); const m = repere(this.ox, this.oy, this.ech, this.fond.sc.N);
         const I = inverse(m); if (!I) return; const h = [I[0][2], I[1][2], I[2][2], I[3][2]], oeil = [h[0] / h[3], h[1] / h[3], h[2] / h[3]];   // l'œil : le point que la matrice envoie à l'infini
-        const { fond: F, large: L } = this, sc = F.sc, t = horloge == null ? performance.now() / 1000 - t0 : horloge, om = DEUXPI / sc.T, vu = Math.min(1, (z - ZMIN) / .5) * Math.min(1, (performance.now() - this.depuis) / 900 + (horloge == null ? 0 : 1));
+        const { fond: F, large: L } = this, sc = F.sc, t = temps, om = DEUXPI / sc.T, vu = montant;
         const L0 = 1.5613 * sc.T * sc.T, pl = Math.max(0, Math.min(1, (.045 / Math.sqrt(sc.H / L0) - .25) / .35));   // tendance au plongeon : houle longue et basse sur pente donnée (nombre d'Iribarren)
         const dedans = (x, y, r) => { for (const [a, b] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const n = [m[3] + b * m[a], m[7] + b * m[4 + a], m[11] + b * m[8 + a], m[15] + b * m[12 + a]]; if (n[0] * x + n[1] * y + n[3] < -r * Math.hypot(n[0], n[1], n[2])) return false; } return true; };
-        const comm = p => { gl.useProgram(p.p); const u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); }; gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', sc.H); s('u_T', sc.T); s('u_om', om); s('u_t', t); s('u_N', sc.N); s('u_lc', Math.max(70, Math.min(420, L0 * .55))); s('u_pl', pl); s('u_vu', vu); s('u_soleil', -.46, .30, .835); s('u_brume', 1); s('u_px', 2 * 512 * Math.pow(2, z) / (TERRE * Math.cos(map.getCenter().lat * RAD)) * map.transform.cameraToCenterDistance * gl.drawingBufferHeight / map.transform.height); return s; };
+        const comm = p => { gl.useProgram(p.p); const u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); }; gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', sc.H); s('u_T', sc.T); s('u_om', om); s('u_t', t); s('u_N', sc.N); s('u_lc', Math.max(opts.voile ? 150 : 70, Math.min(420, L0 * .55))); s('u_pl', pl); s('u_vu', vu); s('u_voile', opts.voile ? 1 : 0); s('u_soleil', -.46, .30, .835); s('u_brume', 1); s('u_px', 2 * 512 * Math.pow(2, z) / (TERRE * Math.cos(map.getCenter().lat * RAD)) * map.transform.cameraToCenterDistance * gl.drawingBufferHeight / map.transform.height); return s; };
         const lier = (p, l) => l.forEach(([n, x], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, x); if (p.u[n]) gl.uniform1i(p.u[n], k); });
         gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, true);
 
@@ -302,13 +370,13 @@
         const dist = (x, y) => Math.hypot(x - oeil[0], y - oeil[1], oeil[2]); let s = comm(this.nappe);
         const carreaux = (G, dx, dy, fin) => {
           const o = [], cote = G.w * G.pas / 2, faire = (i, j, pas) => {
-            const T = 32 * pas; if (i >= G.w - 1 || j >= G.h - 1) return; const x = (i + T / 2 - G.w / 2) * G.pas + dx, y = (G.h / 2 - j - T / 2) * G.pas + dy, r = T * G.pas * .72; if (!dedans(x, y, r + 30)) return;
+            const T = 32 * pas; if (i >= G.w - 1 || j >= G.h - 1) return; { let eau = 0; for (let b = j >> 5; !eau && b <= (Math.min(G.h, j + T) - 1) >> 5; b++) for (let a = i >> 5; a <= (Math.min(G.w, i + T) - 1) >> 5; a++) if (G.mouille[b * G.bw + a]) { eau = 1; break; } if (!eau) return; } const x = (i + T / 2 - G.w / 2) * G.pas + dx, y = (G.h / 2 - j - T / 2) * G.pas + dy, r = T * G.pas * .72; if (!dedans(x, y, r + 30)) return;
             if (!fin && Math.abs(x) + r * .7 < F.w * F.pas / 2 - 40 && Math.abs(y) + r * .7 < F.h * F.pas / 2 - 40) return;
             const D = Math.max(1, dist(x, y) - r), cible = fin ? Math.max(.5, D / 170) : Math.max(1, D / 2600); if (pas > cible * 1.4 && pas > (fin ? .5 : 1)) { const q = pas / 2; faire(i, j, q); faire(i + 16 * pas, j, q); faire(i, j + 16 * pas, q); faire(i + 16 * pas, j + 16 * pas, q); } else o.push(i, j, pas, 0); }; const P = 8; for (let j = 0; j < G.h; j += 32 * P) for (let i = 0; i < G.w; i += 32 * P) faire(i, j, P); return o; };
-        gl.bindVertexArray(this.vaoN);
+        gl.bindVertexArray(this.vaoN); let vues = 0;
         for (const fin of [true, false]) {
-          const G = fin ? F : L.G, dx = fin ? 0 : this.dec[0], dy = fin ? 0 : this.dec[1], b = carreaux(G, dx, dy, fin); if (!b.length) continue;
-          lier(this.nappe, [['u_A', this.t[fin ? 'fA' : 'lA']], ['u_B', this.t[fin ? 'fB' : 'lB']], ['u_C', this.t.fC], ['u_bruit', this.tb]]); s('u_g', G.w, G.h, G.pas, fin ? 1 : 0); s('u_dec', dx, dy); if (fin) s('u_trou', 0, 0, -1, -1); else s('u_trou', 0, 0, F.w * F.pas / 2 - 12, F.h * F.pas / 2 - 12);
+          const G = fin ? F : L.G, dx = fin ? 0 : this.dec[0], dy = fin ? 0 : this.dec[1], b = carreaux(G, dx, dy, fin); if (!b.length) continue; vues++;
+          lier(this.nappe, [['u_A', this.t[fin ? 'fA' : 'lA']], ['u_B', this.t[fin ? 'fB' : 'lB']], ['u_C', this.t.fC], ['u_bruit', this.tb]]); s('u_g', G.w, G.h, G.pas, fin ? 1 : 0); s('u_dec', dx, dy); if (fin) { if (opts.voile) s('u_trou', F.w * F.pas / 2 - 12, F.h * F.pas / 2 - 12, 0, 0); else s('u_trou', 0, 0, -1, -1); } else s('u_trou', 0, 0, F.w * F.pas / 2 - 12, F.h * F.pas / 2 - 12);
           gl.bindBuffer(gl.ARRAY_BUFFER, this.bB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b), gl.DYNAMIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0, b.length / 4);
         }
 
@@ -328,8 +396,27 @@
         }
         if (this.nC && z > 14.6) { gl.depthMask(false); s = comm(this.gerbe); lier(this.gerbe, [['u_bruit', this.tb]]); s('u_g', F.w, F.h, F.pas, 1); s('u_dec', 0, 0); gl.bindVertexArray(this.vaoG); gl.drawArraysInstanced(gl.POINTS, 0, 34, this.nC); }
         gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
-        if (horloge == null && !document.hidden) { clearTimeout(this.minuterie); this.minuterie = setTimeout(() => map.triggerRepaint(), 30); }
+        if (vues) prochaine(z < 14.6 ? 60 : 30);   // de plus loin, la mer avance moins vite à l'écran : moins d'images suffisent
       }
+    };
+    /* Les crêtes à plat : un seul carreau posé sur la mer, tout est dans la couleur. L'image suivante attend que les crêtes
+       aient bougé d'un tiers de point : deux à dix images par seconde selon l'échelle. */
+    calque.plat = function (gl, z, mpp, t, repere, vu, prochaine) {
+      const G = vue.G, n = G.w * G.h, sc = vue.sc;
+      if (this.nouvelleVue) {
+        this.nouvelleVue = false; const A = new Float32Array(4 * n), B = new Float32Array(4 * n); for (let c = 0, o = 0; c < n; c++, o += 4) { A[o] = vue.S[c]; A[o + 1] = vue.K[c]; A[o + 2] = vue.bon[c] ? 1 : 0; A[o + 3] = vue.d[c]; B[o] = vue.L[c]; B[o + 1] = vue.B[c]; }
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+        for (const [k, d] of [['vA', A], ['vB', B]]) { gl.bindTexture(gl.TEXTURE_2D, this.t[k]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, G.w, G.h, 0, gl.RGBA, gl.FLOAT, d); }
+        this.bV = this.bV || gl.createBuffer(); this.vueDepuis = performance.now();
+      }
+      const demi = G.w / 2 * G.pasM, m = repere((G.x0 + demi + R) / (2 * R), (R - G.y1 + demi) / (2 * R), G.pasM / G.pas / (2 * R), sc.N), p = this.crete, u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); };
+      const L0 = 1.5613 * sc.T * sc.T, d0 = 12, lref = L0 * Math.pow(Math.tanh(Math.pow(DEUXPI * d0 / L0, .75)), 2 / 3), arrive = horloge == null ? Math.min(1, (performance.now() - this.vueDepuis) / 700) : 1;
+      gl.useProgram(p.p); gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', 0, 0, 1); s('u_H', voulu ? voulu.H : sc.H); s('u_T', sc.T); s('u_om', DEUXPI / sc.T); s('u_t', t); s('u_N', sc.N); s('u_lc', lref); s('u_pl', 0); s('u_vu', vu * arrive); s('u_lref', lref); s('u_g', G.w, G.h, G.pas, 0); s('u_dec', 0, 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width);
+      [['u_A', this.t.vA], ['u_B', this.t.vB]].forEach(([k, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); if (u[k]) gl.uniform1i(u[k], i); });
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, true);
+      gl.bindVertexArray(this.vaoN); gl.bindBuffer(gl.ARRAY_BUFFER, this.bB); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, G.w / 32, 0]), gl.DYNAMIC_DRAW); gl.drawElementsInstanced(gl.TRIANGLES, this.nI, gl.UNSIGNED_SHORT, 0, 1);
+      gl.depthMask(true); gl.bindVertexArray(null); gl.activeTexture(gl.TEXTURE0);
+      prochaine(arrive < 1 ? 40 : Math.max(90, Math.min(500, 330 * mpp * sc.T / lref)));
     };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) map.triggerRepaint(); });
     { const t = map.getStyle().layers.find(l => l.id === 'batiments3d' || l.type === 'symbol'); map.addLayer(calque, t && t.id); }
@@ -341,8 +428,8 @@
     }
     return {
       tuiles, index, surCalcul, lire, calque, get res() { return res; }, get dehors() { return dehors; }, get voulu() { return voulu; }, zoomMin: ZMIN,
-      etat(s) { voulu = { H: Math.max(.15, s.H), T: Math.max(4, s.T), dir: s.dir, N: s.N }; refaire = 0; suivre(); },
-      montrer(oui) { allumee = oui; if (oui) suivre(); map.triggerRepaint(); }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours)
+      etat(s) { voulu = { H: Math.max(.15, s.H), T: Math.max(4, s.T), dir: s.dir, N: s.N }; toutSuivre(); },
+      montrer(oui) { if (oui && !allumee) calque.depuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours)
     };
   }
   S.vagues = { installer };
