@@ -874,7 +874,7 @@ body.bureau .geolegende { left: auto; right: 66px; width: 440px; bottom: 16px; }
 /* Dans une activité : ses thèmes à plat, et rien que les boutons qui lui servent. */
 body.enactivite .questions:not(.activite), body.enactivite .sousthemes { display: none; }
 body:not(.enactivite) .questions.activite { display: none; }
-body[data-sans~="arbres"] .outils button.arbres, body[data-sans~="bati"] .outils button.bati, body[data-sans~="vagues"] .outils button.moment { display: none; }
+body[data-sans~="arbres"] .outils button.arbres, body[data-sans~="bati"] .outils button.bati { display: none; }
 .p-activite { display: flex; align-items: center; gap: 4px; padding: 4px 11px 4px 9px; min-height: 36px; background: none; border-color: var(--line); color: var(--gold); }
 .p-activite svg { width: 24px; height: 24px; }
 .p-activite span { color: var(--muted); font-size: 19px; line-height: 1; margin-top: -3px; }

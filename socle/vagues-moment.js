@@ -1,10 +1,12 @@
 /* Les vagues du moment, en volume, sur une carte qui a déjà sa mer (socle/mer.js) : la houle et la mer du vent de l'heure
    (Open-Meteo), conduites sur le fond de la carte jusqu'à l'estran par le moteur de la carte « Vagues » (socle/vagues.js).
    Elles font partie de ce que la carte montre « en ce moment » : allumées d'office, éteintes d'un toucher (« Vagues » dans la
-   liste des fonds, ou le bouton « En ce moment »), choix gardé. Elles s'effacent sur les fonds qui dessinent leur propre mer, et
-   quand un thème s'ouvre, sauf s'il les accueille. Un thème le dit par sa propriété « vagues » : { des, heure }
+   liste des fonds, ou le bouton « En ce moment »), choix gardé. Elles s'effacent sur les fonds qui dessinent leur propre mer.
+   Les thèmes les gardent. La mer et sa houle sont toujours de la même heure : celle que le thème donne à la mer (mer.glisser, t), sinon
+   maintenant. Un thème peut préciser, par sa propriété « vagues » : false, s'il retire l'eau pour montrer le fond ; ou { des, heure, eclat }
      des    le zoom autour duquel elles viennent d'elles-mêmes dans ce thème (à défaut, celui de la carte) ;
-     heure  () => ms, l'instant que montre le thème : la houle est celle de cette heure-là, sur la mer au niveau du thème.
+     heure  () => ms, l'instant montré, quand le thème ne passe pas par mer.glisser ;
+     eclat  de 0 à 1, pour un thème qui assombrit la carte (les phares, la nuit).
    Trois échelles, en fondu : de très loin (avant le zoom 9), rien ; à l'échelle de la baie, des crêtes à plat, une vague sur deux,
    quatre, huit… avec leur vraie courbure et leurs zones d'abri ; de près (zoom 13,6), la mer en volume, là où le fond est relevé
    finement (laMer.index.emprise) : ailleurs, une maille de 50 m ne dit pas où une vague casse, et les crêtes restent à plat.
@@ -25,8 +27,8 @@
     let mer = null, charge = null, dit = 'la houle prévue, animée sur la mer', essais = 0, derniere = 0;
     const seuil = typeof opts.defaut === 'number' ? opts.defaut : null; let enVue = false;
     const allume = app.enDirect ? app.enDirect('vagues', 'Vagues', { toString: () => dit }, oui => accorder(oui), seuil != null ? () => enVue && map.getZoom() >= bord() - .4 : opts.defaut !== false, 'Vagues du moment') : () => true;
-    // Le thème ouvert accueille-t-il les vagues ? Sans thème, la carte les accueille toujours.
-    const accueil = () => app.active ? app.active.vagues || null : {}, bord = () => { const a = accueil(); return a && a.des != null ? a.des : seuil; };
+    // Ce que le thème ouvert dit des vagues ; null s'il n'en veut pas.
+    const accueil = () => app.active && app.active.vagues === false ? null : app.active && app.active.vagues || {}, bord = () => { const a = accueil(); return a && a.des != null ? a.des : seuil; };
     const seules = () => !!(allume.sansChoix && allume.sansChoix());   // personne n'y a touché : elles suivent le zoom
     // La mer est-elle dans la vue ? Lu dans le relief de la carte (maille de 25 m) : à terre, rien n'est chargé ni calculé.
     const reliefs = new Map(), altis = (x, y) => { const c = x + '/' + y; if (!reliefs.has(c)) reliefs.set(c, S.tuile('plongee', [11, x, y]).then(async o => { const im = await createImageBitmap(new Blob([o]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = document.createElement('canvas'); t.width = t.height = 128; const g = t.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 128, 128); return g.getImageData(0, 0, 128, 128).data; }).catch(() => { reliefs.delete(c); return null; })); return reliefs.get(c); };
@@ -42,7 +44,7 @@
     const voulues = () => allume() && laMer.visible && accueil() && (app.active || !laMer.prise) && !(app.entree && app.entree.couvre) && map.getZoom() >= LOIN && dedans();
     /* La houle de l'heure, lue d'un coup en tous les points de prévision : le calcul passe par chacun d'eux, et la mer ne change
        donc pas quand on se déplace. Cadence et direction : la moyenne des points, les plus agités comptant davantage. */
-    const instant = () => { const a = accueil(), t = a && a.heure ? a.heure() : NaN; return t === t ? t : Date.now(); };
+    const instant = () => { const a = accueil(), t = a && a.heure ? a.heure() : laMer.prise ? laMer.heure : null; return t > 0 ? t : Date.now(); };
     async function houle(t) {
       const P = opts.points, j = await app.meteo(`https://marine-api.open-meteo.com/v1/marine?latitude=${P.map(q => q.p[1])}&longitude=${P.map(q => q.p[0])}&hourly=wave_height,wave_direction,wave_period&timezone=GMT&past_days=1&forecast_days=7`);
       const L = (Array.isArray(j) ? j : j ? [j] : []).map((d, i) => {
@@ -58,7 +60,7 @@
     /* Quand on vient d'allumer les vagues, la carte répond : elle calcule (quelques secondes la première fois), puis dit la hauteur
        du moment ; ou pourquoi rien ne se voit ici. */
     let mot = 0; const dire = (texte, ms) => { if (!app.occupe) return; clearTimeout(mot); app.occupe(!!texte, texte); if (texte && ms) mot = setTimeout(() => app.occupe(false), ms); };
-    const raison = () => !accueil() ? 'Vagues : visibles une fois le thème refermé' : !laMer.visible || (laMer.prise && !app.active) ? 'Vagues : pas sur ce fond de carte' : map.getZoom() < LOIN ? 'Vagues : rapprochez la carte' : 'Vagues : seulement ' + (opts.ou || 'près de la côte de cette carte');
+    const raison = () => !accueil() ? 'Vagues : pas dans ce thème, qui montre le fond' : !laMer.visible || (laMer.prise && !app.active) ? 'Vagues : pas sur ce fond de carte' : map.getZoom() < LOIN ? 'Vagues : rapprochez la carte' : 'Vagues : seulement ' + (opts.ou || 'près de la côte de cette carte');
     async function annoncer() { const t0 = Date.now(); while (voulues() && Date.now() - t0 < 2e4) { if (mer && mer.montree && mer.champ) { dire('Vagues : ' + dit, 3500); return; } await new Promise(r => setTimeout(r, 200)); } dire(''); }
     async function accorder(demande = false) {
       if (seules()) { const oui = !!accueil() && map.getZoom() >= bord() - .4 && laMer.visible && await merDansLaVue(); if (oui !== enVue) enVue = oui; allume.maj(); }
@@ -77,7 +79,7 @@
         if (!charge && essais++ < 3) charge = S.charger('vagues.js').then(() => S.vagues.installer(app, { genre: 'plongee', emprise: E, large, voile: true, discret: true, repos: 90, releve: !!opts.releve })).catch(x => { console.warn('Vagues :', x); charge = null; return null; });
         mer = await charge; if (!mer) return; mer.seuil = seules() ? bord() : null; if (!voulues()) { mer.montrer(false); return; }
       }
-      if (!mer.montree) mer.montrer(true);
+      mer.eclat = (accueil() || {}).eclat || 1; if (!mer.montree) mer.montrer(true);
       mer.etat({ H: e.H, T: e.T, dir: e.dir, N: laMer.niveau, points: e.points }); derniere = Date.now();
     }
     let tard = 0; const bientot = () => { clearTimeout(tard); tard = setTimeout(() => accorder(), 250); };

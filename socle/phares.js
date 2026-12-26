@@ -52,6 +52,7 @@
     let D = null, relief = null, minuteur = null, tour = 0, premier = true;
     const masques = new Set(), e = { point: null, vus: [], eol: true };
     const q = {
+      vagues: { eclat: 0.3 },   // la carte est mise à la nuit : la mer aussi
       theme: opts.theme || 'Phares', libelle: opts.libelle || 'Quels feux voit-on d\'ici ?',
       schema: `<svg viewBox="0 0 320 120" role="img" aria-label="Un feu se voit s'il est assez haut pour passer l'horizon et s'il porte assez loin">
         <path d="M0 104 Q160 62 320 104 L320 120 L0 120Z" fill="currentColor" opacity="0.2"/>
