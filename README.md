@@ -345,11 +345,12 @@ Le même moteur, posé sur la mer que ces cartes ont déjà, et allumé d'office
 - **Plongée – baie de Saint-Brieuc** n'a pas les vagues : c'est le fond qu'on y regarde. Une ligne `Socle.vaguesDuMoment(…)` suffirait.
 
 ### Le niveau de la mer, calé sur les marégraphes (`relais/niveau_mer.py`)
-Le modèle d'Open-Meteo ne compte pas depuis le zéro des cartes terrestres, et ses heures ont une demi-heure d'avance. Les cartes corrigent les deux (`decal` et `RETARD`), d'après un an d'heures du marégraphe de Saint-Quay-Portrieux (Shom, REFMAR), du 25/12/2025 au 25/12/2026.
+Le modèle d'Open-Meteo ne compte pas depuis le zéro des cartes terrestres, et ses heures ont une demi-heure d'avance. Les cartes corrigent les deux, au même endroit pour toutes (`RETARD` et `COTES`, `socle/maree.js`), d'après un an d'heures du marégraphe de Saint-Quay-Portrieux (Shom, REFMAR), du 25/12/2025 au 25/12/2026.
 
 - **Hauteur** : +0,92 m dans la baie (0,45 jusque-là, un ordre de grandeur) ; +0,80 m sur la côte basque. Recoupé par les Références altimétriques maritimes du Shom : mer moyenne entre 0,46 et 0,55 m au-dessus du zéro IGN 69 à Binic, au Légué, à Dahouët, à Erquy et à Saint-Quay ; le modèle, lui, est à −0,34 m.
 - **Heure** : +30 min. L'avance se retrouve à tous les marégraphes essayés, de 29 à 39 min, de Dunkerque à Toulon : ce n'est pas la baie. Sans doute des moyennes horaires datées du début de l'heure ; ce n'est pas écrit dans la documentation.
 - **Écart au marégraphe** : 12 cm en moyenne et 30 cm dans 95 % des cas (70 cm et 1,40 m avant) ; pleines mers à l'heure, à 20 min près. Au-delà de la semaine de prévision : 23 cm d'écart type, 90 cm au pire sur deux mois.
+- **Une seule copie** : La baie, Marées, Maison de la Baie, Plongée – baie de Saint-Brieuc et Vagues appellent `Socle.maree.creer(app, { cote })`. Pour une nouvelle côte, une ligne dans `COTES`. La lecture est gardée pour toute la page : deux thèmes ne la refont pas.
 - **À surveiller** : si Open-Meteo corrige un jour ses heures, les cartes auront une demi-heure de retard. `python3 relais/niveau_mer.py` donne les deux réglages à jour en une minute.
 
 ### La mer en direct (Marées, La baie)
