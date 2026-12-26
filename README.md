@@ -209,9 +209,15 @@ Données : IGN (Géoplateforme), BRGM, Shom, OpenStreetMap, Open-Meteo. Versions
 
 Quatre fonds ne sont proposés que sur les cartes qui les demandent (`fondsEnPlus` dans la configuration de la carte) : `pentes` (pentes de plus de 30° de l'IGN sur la carte au 1/25 000 — Tarentaise), `littoral` (carte littorale Shom-IGN — Voile, Saint-Brieuc), `infrarouge` (BD ORTHO en infrarouge — champignons) et `photo1950` (photos aériennes 1950-1965 — Saint-Brieuc, La Réunion). Les cartes de plongée ne prennent pas la carte littorale : leur propre dessin des fonds recouvre la mer.
 
-### Drone : bilan du plan et fiche
+### Drone : préparer la photo et savoir si l'on peut voler
 
-Dans le thème Caméra, « Plan (n) » sur la carte et le panneau proposent **Bilan** (toutes les prises projetées sur une même grille de relief : doré, vu par une prise ; vert, par plusieurs ; bleu sombre, dans un cadre mais caché ; surface totale et part de recouvrement) et **Fiche** (carte du plan et tableau des prises, à imprimer ; la colonne « Sol vu » se remplit quand le bilan est affiché). Toucher le point d'une prise du plan la reprend, au lieu d'en poser une nouvelle à côté.
+Un seul thème, `Socle.drone.theme({ cle, nom, fuseau, photo, cadre, zones, idees })` (`socle/drone.js`), aujourd'hui à La Réunion. Il suit le geste : d'où je décolle, ce que je photographie, puis le drone se déplace entre les deux. Au bas de l'écran, le **viseur** montre l'image à cette place et à cette heure ; la réglette à sa droite règle la hauteur ; une ligne dit la chose la plus grave (zone interdite, hors de vue, trop de vent, nuit), et la feuille « Peut-on voler ? » détaille. Le bouton rond garde la prise avec sa vignette ; le plan contrôle chaque prise et chaque trajet, puis s'exporte (fiche, KML, CSV de Litchi). L'export d'une mission est refusé tant que quelque chose y est interdit.
+
+- **Hauteur** : le drone garde son altitude quand on le déplace. La réglette affiche ce que dira la télécommande (compté depuis le décollage) et s'arrête à 120 m du point du sol le plus proche, dans toutes les directions, ou à la hauteur de la zone (30, 50, 60, 100 m) comptée à l'aplomb.
+- **Viseur** (`socle/viseur.js`, chargé à la demande) : un petit rendu WebGL à part de la carte. Trois carrés de relief emboîtés (jusqu'à 20 km), la photo aérienne posée dessus, le soleil et ses ombres. Sans WebGL 2, l'image manque mais les réglages et les contrôles restent justes. Les nuages n'y sont pas ; arbres et bâtiments sont adoucis.
+- **Zones** : `python3 relais/survol_drone.py` écrit `reunion/survol-drone.json` depuis la carte officielle des restrictions (Géoplateforme), le Parc national (`relais/survol-parc-reunion.json`) et la réserve marine, la plus sévère l'emportant. À refaire à chaque nouvelle édition ; les interdictions temporaires n'y sont pas.
+- **Idées de départ** : prises sur une route ou un chemin de la BD TOPO, hors zone interdite. La page retire d'elle-même celle qui y tomberait après une mise à jour.
+- **Appareils** : angle de champ de chaque objectif et vent supporté dans `MODELES`, d'après les fiches des constructeurs.
 
 ### La baie – Saint-Brieuc (`baie/`)
 
@@ -426,7 +432,7 @@ Un fond de carte, « En breton », à côté du gris : les noms français s'effa
 - **Limite linguistique** : le breton s'est parlé surtout à l'ouest de Plouha ; la baie de Saint-Brieuc est en pays gallo, où les noms bretons sont plus rares et souvent des formes bretonnes de noms français.
 
 ### Ordre des thèmes
-Les familles suivent partout le même récit (`RECIT` dans `socle/socle.js`) : le temps qu'il fait et la mer, la neige, ce qui y vit (Nature, Champignons, Cétacés), le terrain, la lumière et les étoiles, la photo, puis par où y aller (Sortir), et les arbres en dernier. **Photo** réunit « Voir d'ici », « Cadrer au drone » et « Voler ». Une carte peut avoir son propre récit (`recit: [...]` : Voile suit Conditions, Carte marine, Naviguer).
+Les familles suivent partout le même récit (`RECIT` dans `socle/socle.js`) : le temps qu'il fait et la mer, la neige, ce qui y vit (Nature, Champignons, Cétacés), le terrain, la lumière et les étoiles, la photo, puis par où y aller (Sortir), et les arbres en dernier. **Photo** réunit « Voir d'ici » et « Drone ». Une carte peut avoir son propre récit (`recit: [...]` : Voile suit Conditions, Carte marine, Naviguer).
 
 Un thème renommé garde ses liens partagés (`ANCIENS` : `?theme=Vue` ouvre « Voir d'ici »).
 

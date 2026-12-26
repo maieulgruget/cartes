@@ -49,7 +49,7 @@
     // L'entrée par activité (socle/entree.js). Le temps est lu au-dessus de l'Ouest, à mi-pente, entre la côte et les cirques.
     entree: { point: [55.38, -21.08], fuseau: F, altitude: 1200, apercu: '../apercus/reunion.webp', tout: 'Tous les thèmes de l\'île', activites: [
       { id: 'lumiere', nom: 'Photographier la lumière', picto: 'photo', attend: 'La lumière dorée, les ombres, les nuages' },
-      { id: 'drone', nom: 'Voler au drone', picto: 'drone', attend: 'Où l\'on a le droit, et quand le vent le permet' },
+      { id: 'drone', nom: 'Voler au drone', picto: 'drone', attend: 'Où l\'on a le droit, et la photo qu\'on y fera' },
       { id: 'rando', nom: 'Randonner', picto: 'marche', attend: 'Un itinéraire, et les heures dégagées' },
       { id: 'etoiles', nom: 'Regarder les étoiles', picto: 'etoiles', attend: 'Où le ciel est noir, et ce qu\'on y voit' },
       { id: 'baleines', nom: 'Baleines et dauphins', picto: 'baleine', attend: 'Où et quand les voir' }
@@ -68,7 +68,7 @@
       { nom: 'Piton de la Fournaise', note: 'depuis le Pas de Bellecombe', centre: [55.7050, -21.2360], zoom: 12.8, pitch: 62, bearing: 110 },
       { nom: 'Cap Méchant', note: 'la côte sauvage du sud', centre: [55.7109, -21.3760], zoom: 14, pitch: 55, bearing: 160 }
     ],
-    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer). Étoiles : catalogue Hipparcos et tracés de d3-celestial ; lumière des villes vue du satellite (VIIRS, NASA), clarté du ciel déduite et non mesurée.'
+    sources: 'Relief : LiDAR HD de l\'IGN, lu à la volée ; en vue rapprochée, le calcul prend le modèle de surface, donc les arbres et les bâtiments portent ombre. Photo aérienne : IGN, prise de vue de 2022 (la plus récente est voilée sur les sommets) ; plan : IGN. La position du soleil est calculée (précision de l\'ordre du demi-degré), les heures sont celles de La Réunion. Les nuages, qui montent dans les cirques en fin de matinée, ne sont pas pris en compte. Zones de survol des drones : carte officielle des restrictions (Géoplateforme, juin 2026), Parc national de La Réunion et réserve marine. Baleines et dauphins : observations de Globice (2008-2018) et grille de prospection (2008-2022), publiées sur Sextant (Ifremer). Étoiles : catalogue Hipparcos et tracés de d3-celestial ; lumière des villes vue du satellite (VIIRS, NASA), clarté du ciel déduite et non mesurée.'
   });
   // Le fond en direct, sans thème ouvert : la lumière du moment à La Réunion. L'ombrage est éclairé depuis le vrai soleil,
   // les ombres portées par les remparts sont posées, plus légères que dans le thème « Ombres », et un voile monte à la nuit.
@@ -83,10 +83,18 @@
   // Le ciel de nuit : réglages dans etoiles-theme.js, partagés avec la carte du ciel (etoiles/).
   app.question(Socle.etoiles(window.ETOILES_REUNION));
   famille('Photo', Socle.vue({ cle: 'reunion' }));   // ligne de vue : d'ici, voit-on là-bas ? (photo, drone)
-  famille('Photo', Socle.drone.camera({ cle: 'reunion', nom: 'Plan de vol — La Réunion', theme: 'Cadrer au drone' }));
-  famille('Photo', Socle.drone.vol({ fuseau: F, theme: 'Voler', zones: { url: 'survol-parc.json',   // réglementation du survol des drones en cœur de Parc national, en vigueur au 1er janvier 2023
-    aide: 'Zones du Parc national : réglementation du survol des drones en cœur de Parc, en vigueur au 1er janvier 2023 (Parc national de La Réunion, plateforme carto-tec-tec). En rouge, survol interdit à tout aéronef sans équipage sauf autorisation dérogatoire ; en tirets bleus, cœur de Parc où le survol est permis, sauf pendant les manifestations publiques. Les zones d\'aéroport et la réserve marine n\'y figurent pas : à vérifier sur Géoportail (carte des restrictions UAS).' } }));
-  // Zones de survol des drones : Parc national de La Réunion (réglementation au 01/01/2023). Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
+  // Le drone : la photo se prépare d'un seul tenant, du droit de voler à la prise (socle/drone.js). Zones : relais/survol_drone.py.
+  famille('Photo', Socle.drone.theme({ cle: 'reunion', nom: 'Plan de vol, La Réunion', fuseau: F, photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022', cadre: [[55.215, -21.39], [55.84, -20.87]],
+    zones: { url: 'survol-drone.json', aide: 'Zones : la carte officielle des restrictions pour drones de loisir (Géoplateforme, édition de juin 2026), le Parc national (cinq massifs et les abords de vingt-cinq points de vue, règlement au 1er janvier 2023, liste relue en décembre 2026) et la réserve marine. Les interdictions temporaires n\'y sont pas.' },
+    // Départs proposés : sur une route ou un chemin de la BD TOPO, hors des zones interdites (celui qui y tomberait n'est pas montré).
+    idees: [
+      { nom: 'Cap Méchant', note: 'falaise de lave, houle', toi: [55.71121, -21.37462], sujet: [55.71086, -21.37604] },
+      { nom: 'Voile de la Mariée', note: 'cascades, Salazie', toi: [55.53624, -21.03924], sujet: [55.53815, -21.0400] },
+      { nom: 'Anse des Cascades', note: 'palmiers, au pied de la falaise', toi: [55.82729, -21.18484], sujet: [55.8277, -21.1858] },
+      { nom: 'Piton Chisny', note: 'Plaine des Sables', toi: [55.66908, -21.23344], sujet: [55.66695, -21.23724] },
+      { nom: 'Pointe de la Table', note: 'laves noires, océan', toi: [55.80615, -21.33056], sujet: [55.8086, -21.3309] }
+    ] }));
+  // Baleines et dauphins : observations de Globice, avec l'effort de sortie (grille de 2 km), d'où une fréquence corrigée. Réglages dans baleines-theme.js.
   app.question(Socle.cetaces.theme(window.BALEINES_REUNION));
   famille('Sortir', Socle.trace({ cle: 'reunion-rando', fuseau: 'Indian/Reunion', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
     pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
@@ -97,7 +105,7 @@
   // « Rasante » se lit sur la journée ; « Ombres », lui, s'ouvre à l'heure dorée que l'entrée vient d'annoncer.
   const lireDoree = dires.doree({ app, point: ici });
   app.entree.regler('lumiere', { themes: ['Rasante', 'Ombres', 'Soleil', 'Ciel', 'Voir d\'ici'], async dire(J) { const r = await lireDoree(J); if (r && r.heure) Object.assign(Socle.lumiere.etat, { jour: J.jour, minutes: Math.round((r.heure - J.minuit) / 6e5) * 10 }); return r; } });
-  app.entree.regler('drone', { themes: ['Voler', 'Cadrer au drone', 'Voir d\'ici', 'Ciel'], dire: dires.dehors({ ventMax: 28, rafalesMax: 38, froid: -9, rafales: true }) });
+  app.entree.regler('drone', { themes: ['Drone', 'Ciel', 'Voir d\'ici', 'Ombres'], dire: dires.dehors({ ventMax: 28, rafalesMax: 38, froid: -9, rafales: true }) });
   app.entree.regler('rando', { themes: ['Itinéraire', 'Ombres', 'Ciel', 'Bus'], dire: dires.dehors({ ventMax: 45, froid: 0, ciel: .5 }) });
   app.entree.regler('etoiles', { themes: ['Étoiles', 'Ciel', 'Voir d\'ici'], dire: dires.etoiles({ app, point: ici }) });
   // Saison de la baleine à bosse : de juin à octobre, d'après les sorties de Globice (baleines-theme.js).

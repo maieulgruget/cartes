@@ -1080,7 +1080,7 @@
     const placeDe = nom => { const i = RECIT.indexOf(nom); return i < 0 ? Math.max(0, RECIT.indexOf('')) : i; };
     const ranger = (b, nom) => { b._place = placeDe(nom); rang.insertBefore(b, [...rang.children].find(x => x._place > b._place) || null); };
     // Les thèmes renommés en décembre 2026 : un lien partagé avant garde son sens.
-    const ANCIENS = { Oiseaux: 'Oiseaux vus', Vue: 'Voir d\'ici', 'Préparer': 'Itinéraire', 'Vent au sol': 'Vent', Niveau: 'Montée', Cimes: 'Arbres', 'À une heure': 'Ombres', 'Sur la journée': 'Ensoleillement', 'Caméra': 'Cadrer au drone', Vol: 'Voler' };
+    const ANCIENS = { Oiseaux: 'Oiseaux vus', Vue: 'Voir d\'ici', 'Préparer': 'Itinéraire', 'Vent au sol': 'Vent', Niveau: 'Montée', Cimes: 'Arbres', 'À une heure': 'Ombres', 'Sur la journée': 'Ensoleillement', 'Caméra': 'Drone', Vol: 'Drone', Voler: 'Drone', 'Cadrer au drone': 'Drone' };
     const app = {
       map, cfg, grille, indice, pentes, soleil, eclaire, ombres, peindre, meteo, propre, versGeo, versMerc, distKm,
       get fond() { return fond; }, get surGris() { return surGris(); }, mettreFond, mettre3d, surFond, enDirect, altitudeMonde,
@@ -1117,18 +1117,17 @@
       repondre(titre, html) {
         reponse.hidden = false; if (masque) { masque = false; appliquerMasque(); }
         reponse.classList.toggle('replie', garde.lire(clePanneau(), '') === 'reduit'); reponse.classList.remove('aveclegende');
-        reponse.innerHTML = `<h2><span>${propre(titre)}</span><button class="pli" aria-label="Réduire ou ouvrir le panneau"></button><button class="leg" aria-pressed="false">Légende</button>${app.active && (app.active.plein !== false || app.active.pleinPropre) ? '<button class="grand">⤢ Plein écran</button>' : ''}<button class="oeil" aria-pressed="true">Calque</button><button class="info" aria-label="Comprendre ce thème" hidden>?</button><button class="x" aria-label="Fermer le thème">×</button></h2><div class="corps">${html}</div>`;
+        reponse.innerHTML = `<h2><span>${propre(titre)}</span><button class="pli" aria-label="Réduire ou ouvrir le panneau"></button><button class="leg" aria-pressed="false">Légende</button>${app.active && app.active.plein !== false ? '<button class="grand">⤢ Plein écran</button>' : ''}<button class="oeil" aria-pressed="true">Calque</button><button class="info" aria-label="Comprendre ce thème" hidden>?</button><button class="x" aria-label="Fermer le thème">×</button></h2><div class="corps">${html}</div>`;
         reponse.querySelector('h2 .x').onclick = () => app.choisir(null);
         if (reponse.querySelector('h2 .grand')) {
-          // Un thème peut avoir son propre plein écran (q.pleinPropre : le drone, dont les commandes s'accrochent au point).
-          const a = app.active, ouvrirPlein = () => a.pleinPropre ? a.pleinPropre(app) : app.plein(typeof a.plein === 'function' ? a.plein(app) : {});
+          const a = app.active, ouvrirPlein = () => app.plein(typeof a.plein === 'function' ? a.plein(app) : {});
           reponse.querySelector('h2 .grand').onclick = () => { if (app.active === a) { auPanneau = null; ouvrirPlein(); } };
           // Sur téléphone, choisir un thème l'ouvre toujours en plein écran ; « ☰ » rend le panneau, et le thème y reste
           // jusqu'à ce qu'on en choisisse un autre. On attend la fin du tour : le thème finit d'abord de brancher son
           // panneau, que le plein écran recopie. Un thème qui refait son panneau en cours de route (une prévision arrivée,
           // un autre point touché) retrouve son plein écran, refait sur le nouveau panneau.
           const deja = !!pleinCourant;
-          if (deja || (!bureau() && auPanneau !== a)) setTimeout(() => { if (app.active === a && auPanneau !== a && (a.pleinPropre || (deja ? !!pleinCourant : !pleinCourant))) ouvrirPlein(); }, 0);
+          if (deja || (!bureau() && auPanneau !== a)) setTimeout(() => { if (app.active === a && auPanneau !== a && (deja ? !!pleinCourant : !pleinCourant)) ouvrirPlein(); }, 0);
         }
         reponse.querySelector('h2 .oeil').onclick = e => { masque = !masque; e.target.setAttribute('aria-pressed', !masque); appliquerMasque(); };
         // Les explications (ce qui est calculé, comment, avec quelle fiabilité) se rangent sous un seul intitulé.
@@ -1163,11 +1162,10 @@
            consigne  phrase quand le panneau n'en a pas encore.
            fermerBloc  ce que fait la croix du bloc avant de le ranger : désélectionner (renvoyer vrai si quelque chose a été retiré) ;
            rangees   sélecteurs des seules rangées de boutons à reprendre (sinon : les trois premières) ;
-         q.pleinPropre(app) : le thème ouvre lui-même son plein écran (drone) ; q.plein = false : il n'en veut pas.
+         q.plein = false : le thème n'en veut pas. Un thème peut aussi poser son propre bloc au bas de l'écran et ne laisser au socle que
+         l'en-tête (itinéraire, drone) : plein() { … ; return { curseur: false, boutons: [] }; }
          La phrase est réduite à sa première phrase : le reste se lit dans le panneau.
          Sur téléphone, choisir un thème l'ouvre toujours ainsi. */
-      // Un thème à plein écran propre signale ainsi que l'on a demandé son panneau.
-      resterAuPanneau() { auPanneau = app.active; },
       /* En-tête de tout plein écran : « ☰ thème » (rend le panneau), puis les autres thèmes de la même famille (on passe
          d'Épaisseur à Gel sans repasser par le panneau), puis « Calque », qui cache l'analyse pour voir le fond dessous. */
       enTete(cont, surPanneau) {
@@ -1589,12 +1587,13 @@
     {
       const zone = map.getCanvasContainer(); let minuterie = null, depart = null;
       const annuler = () => { clearTimeout(minuterie); minuterie = null; };
-      const debut = (x, y, doigts) => { annuler(); if (doigts > 1) return; depart = [x, y]; minuterie = setTimeout(() => { minuterie = null; avale = Date.now() + 900; libre(!document.body.classList.contains('libre')); }, 650); };
+      // Tenir un repère pour le déplacer, ou régler un thème en plein écran (la carte y est déjà rangée), n'est pas demander la carte libre.
+      const debut = (x, y, doigts, sur) => { annuler(); if (doigts > 1 || document.body.classList.contains('pleintheme') || (sur && sur.closest && sur.closest('.maplibregl-marker'))) return; depart = [x, y]; minuterie = setTimeout(() => { minuterie = null; avale = Date.now() + 900; libre(!document.body.classList.contains('libre')); }, 650); };
       const bouge = (x, y) => { if (minuterie && Math.hypot(x - depart[0], y - depart[1]) > 9) annuler(); };
-      zone.addEventListener('touchstart', e => debut(e.touches[0].clientX, e.touches[0].clientY, e.touches.length), { passive: true });
+      zone.addEventListener('touchstart', e => debut(e.touches[0].clientX, e.touches[0].clientY, e.touches.length, e.target), { passive: true });
       zone.addEventListener('touchmove', e => bouge(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
       zone.addEventListener('touchend', annuler); zone.addEventListener('touchcancel', annuler);
-      zone.addEventListener('mousedown', e => { if (e.button === 0 && !bureau()) debut(e.clientX, e.clientY, 1); });   // à la souris, sur ordinateur : la touche L ou le menu
+      zone.addEventListener('mousedown', e => { if (e.button === 0 && !bureau()) debut(e.clientX, e.clientY, 1, e.target); });   // à la souris, sur ordinateur : la touche L ou le menu
       zone.addEventListener('mousemove', e => bouge(e.clientX, e.clientY)); zone.addEventListener('mouseup', annuler);
       zone.addEventListener('contextmenu', e => e.preventDefault());
       map.on('movestart', annuler);
