@@ -395,49 +395,14 @@ body.ecranactif .barreecran { opacity: 1; pointer-events: auto; }
 /* La carte seule range aussi la colonne et le bouton du grand écran. */
 body.bureau.libre .bas, body.bureau.libre .outils button.ecran { display: none; }
 
-/* ---------- Réglage du drone en plein écran ----------
-   Tout est rangé (carte libre) ; les commandes s'accrochent au point du drone (.p-ancre, placée sur lui). */
-body.pilotage .repere, body.pilotage .outils, body.pilotage .listefonds, body.pilotage .bas { display: none !important; }
+/* ---------- Plein écran d'un thème : le cadre ---------- */
 .pilote { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .pilote > * { pointer-events: auto; }
-.p-geste { position: absolute; inset: 0; touch-action: none; cursor: grab; }
-.p-geste[hidden], .p-ancre[hidden], .p-visee[hidden], .p-etat[hidden] { display: none; }
+.p-etat[hidden] { display: none; }
 .p-tete { position: absolute; left: 10px; right: 10px; top: var(--h); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
 .p-haut { display: flex; gap: 6px; justify-content: center; pointer-events: auto; }
 .p-etat { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 13px; text-align: center; max-width: 100%; }
 .p-etat .fort { color: var(--gold); font-weight: 600; }
-/* L'ancre est un point sans taille posé sur le drone ; tout se place autour de lui. */
-.p-ancre { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none !important; }
-.p-ancre > * { pointer-events: auto; position: absolute; }
-.p-anneau { left: -80px; top: -80px; width: 160px; height: 160px; pointer-events: none !important; overflow: visible; }
-.p-anneau circle { fill: none; stroke: rgba(255,255,255,.75); stroke-width: 2; stroke-dasharray: 4 5; }
-.p-anneau .p-axe { stroke: var(--gold); stroke-width: 2.5; }
-.p-poignee { left: -21px; top: -21px; width: 42px; height: 42px; border-radius: 50%; background: var(--gold); border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.45);
-  touch-action: none; cursor: grab; display: flex; align-items: center; justify-content: center; }
-.p-poignee span { font-size: 11px; font-weight: 700; color: #10192a; pointer-events: none; }
-.p-poignee.tenu { transform-origin: center; box-shadow: 0 0 0 6px rgba(184,150,62,.35); }
-.p-barre { left: 92px; top: -85px; width: 44px; height: 170px; border-radius: 22px; background: var(--panel); border: 1px solid var(--line);
-  touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none; }
-.p-barre.tenu { border-color: var(--gold); }
-.reponse .exports[hidden], .reponse .nplan[hidden], .reponse .pose[hidden] { display: none; }
-.p-barre b { position: absolute; left: 50%; top: -24px; transform: translateX(-50%); font-size: 11.5px; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; white-space: nowrap; pointer-events: none; }
-.pilote:not(.plein) .p-etat { border-radius: 12px; }
-.p-barre i { position: absolute; left: 4px; right: 4px; height: 30px; border-radius: 15px; background: var(--gold); box-shadow: 0 2px 8px rgba(0,0,0,.4); pointer-events: none; }
-.p-barre span { position: absolute; left: 50px; white-space: nowrap; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 3px 7px; font-size: 15px; font-weight: 600; color: var(--gold); pointer-events: none; }
-.p-actions { position: absolute; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-.p-actions button { font-size: 14px; padding: 10px 14px; }
-.p-visee { position: absolute; left: 50%; bottom: calc(70px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(280px, calc(100% - 20px)); background: #101c2e; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
-.p-visee .ligne { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
-.p-visee label { color: var(--muted); font-size: 12px; }
-.p-visee b { color: var(--gold); min-width: 34px; text-align: right; }
-.p-feuille { width: min(340px, calc(100% - 20px)); max-height: 46vh; overflow-y: auto; }
-.p-feuille[hidden] { display: none; }
-.p-feuille .pl-voir { flex: 1; text-align: left; font-size: 13px; padding: 8px 10px; }
-.p-feuille .pl-voir b { min-width: 0; margin-right: 6px; }
-.p-feuille .pl-x { padding: 8px 11px; }
-.p-feuille .puces { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
-.p-actions button[hidden] { display: none; }
-
 /* ---------- Plein écran d'un thème : nom du thème, phrase et légende en haut ; réglages en bas ---------- */
 body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .reponse h2 button.grand { font-weight: 600; color: #10192a; background: var(--gold); border-color: var(--gold); white-space: nowrap; }
@@ -452,7 +417,6 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .p-voisin, .p-oeil { font-size: 13px; padding: 7px 11px; }
 .p-oeil[aria-pressed="false"] { opacity: 0.75; }
 .legende .unite { color: var(--muted); border: 0 !important; background: none !important; padding-left: 0 !important; padding-right: 0 !important; }
-.pilote:not(.plein) .p-tete { align-items: flex-start; }
 /* En haut, d'un seul tenant : le thème et ses voisins, la phrase, la légende. En bas, d'un seul tenant aussi : la valeur,
    la frise, les boutons. Deux surfaces au lieu d'une dizaine de pastilles : la carte se lit mieux autour. */
 .plein .p-tete { left: var(--g); right: calc(var(--d) + 52px); align-items: stretch; gap: 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 7px; box-shadow: var(--ombre); max-width: 560px; }
@@ -468,7 +432,6 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .p-legende { margin: 0; pointer-events: auto; gap: 5px 6px; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .p-legende::-webkit-scrollbar { display: none; }
 .p-legende > * { flex: none; white-space: nowrap; }
-.pilote:not(.plein) .p-legende { max-width: calc(100vw - 20px); }
 .p-legende > span { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px 3px 7px; color: var(--ink); }
 .p-bas { position: absolute; left: 0; right: 0; bottom: var(--b); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
 .plein .p-bas { left: var(--g); right: var(--d); max-width: 620px; margin: 0 auto; gap: 9px; padding: 10px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--ombre); pointer-events: auto !important; }
@@ -522,8 +485,6 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 /* « Calque » : bord droit, à mi-hauteur, juste au-dessus de la pastille du tracé (elle est à 42 %) : dessous, le profil
    du tracé ou les commandes d'un thème chargé le recouvriraient. */
 .pilote > .p-oeil { position: absolute; right: var(--d); box-shadow: var(--ombre); top: max(calc(42% - 44px), calc(var(--h) + 276px)); display: flex; align-items: center; gap: 6px; padding: 7px 12px; font-size: 13.5px; }
-/* Vol du drone, téléphone debout : la barre de hauteur se pose à droite du point, donc à mi-écran. Le bouton descend au-dessus des actions. */
-body.pilotage:not(.bureau):not(.couche) .pilote:not(.plein) > .p-oeil { top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); }
 .p-oeil svg { color: var(--gold); } .p-oeil .barre { display: none; }
 .p-oeil[aria-pressed="false"] .barre { display: inline; }
 .plein .p-legende { align-self: stretch; max-width: none; padding: 0 0 2px 4px; gap: 5px 4px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), rgba(0, 0, 0, 0.1)); }
@@ -698,6 +659,77 @@ body.bureau .itin:not(.dock) .it-idees, body.bureau .itin:not(.dock) .it-regles,
 .bulle .it-ou { flex-direction: column; } .bulle .it-ou button { width: 100%; }
 body.cherche:not(.bureau) .itin.dock, body.ecran .itin.dock { display: none; }
 @media print { .itin.dock { display: none !important; } }
+
+/* ---------- Drone (socle/drone.js) ----------
+   Le bloc de l'itinéraire, avec un viseur : l'image au milieu, la hauteur à sa droite sous le pouce, le déclencheur en bas. */
+.drone { --non: #ff6b5e; --avis: #f0a13a; --oui: #4fc08d; }
+.drone [hidden] { display: none !important; }
+.dr-tout { display: flex; flex-direction: column; gap: 7px; }
+.drone.dock:not(.demande) { padding-top: 0; } .drone.demande { padding-top: 12px; }
+.dr-q .it-idees { margin-right: -12px; margin-left: -12px; padding: 0 12px; } .dr-q .it-choix { margin-top: 9px; } .dr-q .it-idees { margin-top: 8px; }
+.drone:not(.dock) .dr-q .it-idees { margin: 8px 0 0; padding: 0; flex-wrap: wrap; }
+.dr-mod { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+.dr-mod select { flex: 1; min-width: 0; font: 600 16px var(--body); color: var(--ink); background: var(--creux); border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px; }
+.dr-cle { margin: 9px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 4px 5px; } .dr-cle i { width: 13px; height: 13px; border-radius: 3px; margin-left: 9px; } .dr-cle i:first-child { margin-left: 0; }
+.dr-cle .i { background: rgba(214, 40, 57, .55); border: 1.5px solid #e23b4b; } .dr-cle .l { background: rgba(240, 161, 58, .35); border: 1.5px solid #f0a13a; } .dr-cle .c { height: 0; border-radius: 0; border-top: 2px dashed #9fd0ff; }
+.dr-refus { display: flex; gap: 9px; margin: 0 0 9px; padding: 9px 11px; border-radius: 13px; background: rgba(214, 40, 57, .2); font-size: 14px; line-height: 1.4; } .dr-cadre.debout .dr-lu { white-space: normal; } .dr-refus span { flex: 1; } .dr-refus button { flex: none; align-self: center; min-height: 36px; padding: 0 12px; } .dr-refus i { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; background: var(--non); }
+/* Ce que déplace un toucher sur la carte. */
+.dr-qui { display: flex; gap: 3px; padding: 3px; border-radius: 14px; background: var(--creux); }
+.dr-qui button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 6px; border: 0; border-radius: 11px; background: none; color: var(--muted); font-size: 14.5px; font-weight: 600; }
+.dr-qui button[aria-checked="true"] { background: var(--gold); color: #10192a; }
+/* Le verdict : une ligne, la plus grave. */
+.dr-verdict { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 4px 8px 4px 11px; border: 0; border-radius: 12px; background: var(--creux); color: var(--ink); font-size: 14.5px; font-weight: 600; text-align: left; }
+.dr-verdict i, .dr-l > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); } .dr-verdict span { flex: 1; min-width: 0; line-height: 1.25; } .dr-verdict svg { flex: none; color: var(--muted); transition: transform .2s; } .dr-verdict[aria-expanded="true"] svg { transform: rotate(90deg); }
+.dr-verdict.bon i, .dr-l.bon > i { background: var(--oui); } .dr-verdict.avis i, .dr-l.avis > i { background: var(--avis); } .dr-verdict.non i, .dr-l.non > i { background: var(--non); } .dr-verdict.non { background: rgba(214, 40, 57, .24); }
+/* L'image et la hauteur, côte à côte. */
+.dr-vue { display: flex; gap: 8px; justify-content: center; align-items: stretch; --himg: min(33dvh, calc((min(100vw, 620px) - 96px) * .75)); }
+.dr-cadre { position: relative; flex: none; height: var(--himg); aspect-ratio: 4 / 3; border-radius: 13px; overflow: hidden; background: #0b1220; } .dr-cadre.debout { aspect-ratio: 3 / 4; }
+.dr-cadre canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.dr-tiers { position: absolute; inset: 0; pointer-events: none; opacity: .28; background: linear-gradient(90deg, transparent calc(33.33% - .5px), #fff 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), #fff 0 calc(66.66% + .5px), transparent 0), linear-gradient(transparent calc(33.33% - .5px), #fff 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), #fff 0 calc(66.66% + .5px), transparent 0); }
+.dr-cible { position: absolute; width: 26px; height: 26px; margin: -13px; border: 1.5px solid #ffd98a; border-radius: 6px; pointer-events: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); }
+.dr-lu { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 16px 10px 5px; font-size: 12.5px; line-height: 1.3; color: #fff; background: linear-gradient(transparent, rgba(5, 9, 18, .78)); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dr-lu b { font-size: 14px; } body.couche .drone:not(.grand) .dr-lu { padding: 12px 7px 4px; font-size: 11px; } body.couche .drone:not(.grand) .dr-lu b { font-size: 12px; }
+.dr-attend { position: absolute; inset: 0; margin: 0; padding: 0 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; font-size: 14px; color: #fff; pointer-events: none; text-shadow: 0 1px 4px #000; } .dr-attend button { pointer-events: auto; }
+.dr-recentre, .dr-prise { position: absolute; top: 7px; min-height: 32px; padding: 0 11px; font-size: 13px; font-weight: 600; border: 0; border-radius: 16px; background: rgba(8, 14, 26, .72); color: #fff; } .dr-recentre { right: 7px; } .dr-prise { left: 7px; display: flex; align-items: center; gap: 6px; background: var(--gold); color: #10192a; }
+.dr-cadre.clic::after { content: ''; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: dr-clic .3s ease-out forwards; } @keyframes dr-clic { from { opacity: .85; } to { opacity: 0; } }
+.dr-haut { flex: none; width: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; touch-action: none; cursor: ns-resize; user-select: none; -webkit-user-select: none; border-radius: 13px; background: var(--creux); padding: 5px 0; outline-offset: 2px; }
+.dr-haut small { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; } .dr-haut.bout .dr-max { color: var(--avis); font-weight: 700; }
+.dr-piste { position: relative; flex: 1; width: 100%; pointer-events: none; } .dr-piste::before { content: ''; position: absolute; left: calc(50% - 2px); top: 6px; bottom: 6px; width: 4px; border-radius: 2px; background: linear-gradient(var(--avis), var(--line) 14%); }
+.dr-pouce { position: absolute; left: 3px; right: 3px; bottom: calc((100% - 30px) * var(--f, .5)); height: 30px; border-radius: 15px; background: var(--gold); color: #10192a; font: 700 14px/30px var(--body); text-align: center; font-variant-numeric: tabular-nums; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); } .dr-haut.tenu .dr-pouce { box-shadow: 0 0 0 5px rgba(184, 150, 62, .35); }
+/* Les commandes, comme sur un appareil photo. */
+.dr-cmd { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.dr-c { flex: 1; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px 2px; border: 0; border-radius: 13px; background: none; color: var(--ink); } .dr-c small { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .dr-c[aria-pressed="true"] { background: var(--creux); } .dr-c[aria-pressed="true"] svg, .dr-c[aria-pressed="true"] small { color: var(--gold); }
+.dr-mini { height: 24px; display: flex; align-items: center; } .dr-mini img { height: 26px; border-radius: 4px; border: 1.5px solid #fff; }
+.dr-declic { flex: none; width: 58px; height: 58px; padding: 0; border-radius: 50%; border: 3px solid #fff; background: none; display: grid; place-items: center; } .dr-declic i { width: 44px; height: 44px; border-radius: 50%; background: #fff; transition: transform .12s; } .dr-declic:active i { transform: scale(.86); }
+/* Les feuilles. */
+.dr-feuille.it-feuille { margin-top: 0; padding-top: 6px; } .dr-puces { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; } .dr-puces button, .dr-puces input[type=date] { min-height: 38px; font: 600 14px var(--body); padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: var(--creux); color: var(--ink); color-scheme: dark; } .dr-puces button[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); } .dr-puces button:disabled { opacity: .4; }
+.dr-t { margin: 9px 0 -2px; font-size: 13px; color: var(--muted); } .dr-t:first-child { margin-top: 0; } .dr-diag { display: flex; align-items: center; gap: 8px; font-size: 14px; flex: 1; } .dr-diag input { flex: 1; min-width: 90px; }
+.dr-heure { display: flex; align-items: baseline; gap: 9px; } .dr-heure b { font: 600 20px "Source Serif 4", Georgia, serif; white-space: nowrap; } .dr-heure span { font-size: 14px; color: var(--muted); } .dr-dit { font-size: 13.5px; color: var(--muted); margin-top: 3px; }
+.dr-jour { position: relative; height: 50px; margin-top: 5px; } .dr-frise { position: absolute; left: 0; right: 0; top: 5px; width: 100%; height: 40px; border-radius: 6px; }
+.dr-jour input { position: absolute; inset: 0; width: 100%; height: 50px; margin: 0; -webkit-appearance: none; appearance: none; background: none; touch-action: pan-y; } .dr-jour input::-webkit-slider-runnable-track { height: 50px; background: none; } .dr-jour input::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 50px; border-radius: 8px; border: 2.5px solid #fff; background: rgba(16, 25, 42, .35); box-shadow: 0 1px 6px rgba(0, 0, 0, .6); } .dr-jour input::-moz-range-thumb { width: 12px; height: 46px; border-radius: 8px; border: 2.5px solid #fff; background: rgba(16, 25, 42, .35); }
+.dr-liste { display: flex; flex-direction: column; margin: 4px 0 2px; } .dr-l { display: flex; gap: 11px; padding: 7px 2px; border-bottom: 1px solid var(--line); } .dr-l:last-child { border: 0; } .dr-l > i { margin-top: 5px; } .dr-l b { display: block; font-size: 15px; font-weight: 600; line-height: 1.3; } .dr-l small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.drone .petit, .drone .petit2 { margin: 8px 0 0; font-size: 12.5px; line-height: 1.45; color: var(--muted); } .drone .petit a { color: var(--gold); }
+.dr-film { display: flex; gap: 8px; overflow-x: auto; padding: 5px 0 3px; scrollbar-width: none; } .dr-film::-webkit-scrollbar { display: none; }
+.dr-p { position: relative; flex: none; width: 118px; } .dr-p > button:first-child { position: relative; display: grid; place-items: center; width: 118px; height: 89px; padding: 0; border: 2px solid transparent; border-radius: 11px; overflow: hidden; background: #0b1220; } .dr-p img { width: 100%; height: 100%; object-fit: cover; display: block; } .dr-p > button[aria-pressed="true"] { border-color: var(--gold); } .dr-p.non > button:first-child { border-color: var(--non); }
+.dr-p b { position: absolute; left: 6px; top: 6px; min-width: 21px; height: 21px; border-radius: 11px; background: #1a2e4a; color: #fff; font-size: 12.5px; line-height: 21px; } .dr-p small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; } .dr-p .x { position: absolute; right: 0; top: 0; width: 38px; height: 38px; padding: 0; border: 0; background: none; color: #fff; display: grid; place-items: center; filter: drop-shadow(0 1px 3px #000); }
+.dr-bref { margin: 4px 0 0; font-size: 14.5px; font-weight: 600; }
+/* Réduit : la carte d'abord ; il reste ce que l'on déplace, le verdict et les commandes. */
+.drone.dock.reduit .dr-vue, .drone.dock.reduit .dr-feuille { display: none !important; }
+/* Sur la carte : toi, le sujet, le drone au bout de son mât. */
+.dr-m { width: 0; height: 0; cursor: grab; z-index: 2; } .dr-m b { position: absolute; width: 36px; height: 36px; margin: -18px; display: grid; place-items: center; border-radius: 50%; background: #1a2e4a; color: #fff; border: 2px solid #fff; box-shadow: 0 2px 9px rgba(0, 0, 0, .5); } .dr-m b::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; } .dr-m.tenu b { box-shadow: 0 0 0 7px rgba(255, 255, 255, .28), 0 2px 9px rgba(0, 0, 0, .5); }
+.dr-m-sujet b { background: rgba(16, 25, 42, .55); border-color: transparent; color: #ffd98a; }
+.dr-m-drone { z-index: 3; } .dr-m-drone b { width: 44px; height: 44px; margin: -22px; bottom: var(--h, 0); background: var(--gold); color: #10192a; } .dr-m-drone .mat { position: absolute; left: -1.5px; bottom: 0; width: 3px; height: var(--h, 0); background: linear-gradient(#fff, rgba(255, 255, 255, .55)); box-shadow: 0 0 3px rgba(0, 0, 0, .5); } .dr-m-drone .mat::after { content: ''; position: absolute; left: -4px; bottom: -4px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(0, 0, 0, .5); }
+.dr-m-drone em { position: absolute; inset: -11px; transform: rotate(var(--cap, 0deg)); pointer-events: none; } .dr-m-drone em::before { content: ''; position: absolute; left: calc(50% - 7px); top: 0; border: 7px solid transparent; border-top: 0; border-bottom: 10px solid #fff; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .6)); } .dr-m-drone.non b { background: #d62839; color: #fff; }
+/* L'image en grand : noir autour, la hauteur au bord droit, les commandes en bas. */
+.drone.regle:not(.grand) .dr-qui { display: none; }
+body:has(.drone.dock) .p-oeil { display: none; }   /* les zones interdites ne se masquent pas, et la place sert aux repères */
+.drone.dock .f-plan, .drone.dock .f-voler { max-height: min(46dvh, 410px); }
+.drone.grand.grand.grand { position: fixed; inset: 0; width: auto; z-index: 30; max-width: none; margin: 0; border: 0; border-radius: 0; background: #060a12; padding: calc(8px + env(safe-area-inset-top)) 0 calc(10px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+.drone.grand .dr-tout { flex: 1; min-height: 0; } .drone.grand .dr-qui { display: none; } .drone.grand .dr-vue { flex: 1; min-height: 0; align-items: center; container-type: size; } .drone.grand .dr-cadre { height: auto; width: min(calc(100cqw - 60px), 133.33cqh); } .drone.grand .dr-cadre.debout { width: min(calc(100cqw - 60px), 75cqh); } .drone.grand .dr-haut { height: min(100%, 380px); }
+@media (orientation: portrait) { .drone.grand .dr-vue:not(:has(.debout)) { flex-direction: column; } .drone.grand .dr-cadre:not(.debout) { width: 100vw; border-radius: 0; margin: 0 -12px; } .drone.grand .dr-vue:not(:has(.debout)) .dr-haut { height: min(290px, 100cqh - 75vw - 10px); width: 64px; align-self: flex-end; } }
+body.dr-plein .pilote, body.dr-plein .dr-m { visibility: hidden; }
+.drone:not(.dock) .dr-vue { --himg: calc((100cqw - 60px) * .75); } .drone:not(.dock):not(.grand) .dr-tout { container-type: inline-size; } body.bureau .drone:not(.dock) { padding-bottom: 6px; }
+body.couche .drone.dock:not(.grand) .dr-vue { --himg: min(38dvh, calc((var(--col) - 88px) * .75)); } body.couche .drone.dock .dr-cmd .dr-c { min-height: 46px; } body.couche .drone.dock .dr-declic { width: 48px; height: 48px; } body.couche .drone.dock .dr-declic i { width: 36px; height: 36px; } body.couche .drone.dock .dr-feuille { max-height: 46dvh; } body.couche .drone .dr-tout { gap: 5px; }
+@media (max-height: 700px) { .drone .dr-vue { --himg: min(29dvh, calc((min(100vw, 620px) - 96px) * .75)); } .drone.dock .f-heure, .drone.dock .f-cadre { max-height: 32dvh; } }
 
 /* ---------- Téléphone couché ----------
    La classe « couche » est posée par le socle (fenêtre large et basse). La hauteur manque, la largeur non : panneau, titre
