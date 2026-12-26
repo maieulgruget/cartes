@@ -12,14 +12,28 @@
    Socle.vaguesDuMoment(app, laMer, { points: [{ nom, p: [lon, lat] }] })   points : où lire la prévision ; le plus proche de la vue sert.
    releve : la carte garde un relief 3D où la mer est à plat, sans ses fonds (carte Marées).
    large : [ouest, sud, est, nord], où montrer les crêtes à plat (à défaut, le secteur relevé) ; ou : ce secteur, en mots.
-   defaut : false pour une carte dont la mer n'est pas le sujet ; les vagues attendent alors leur bouton, et rien n'est chargé. */
+   defaut : false pour une carte dont la mer n'est pas le sujet ; les vagues attendent alors leur bouton, et rien n'est chargé.
+   Un nombre : elles viennent d'elles-mêmes, en fondu, autour de ce zoom, et seulement si la mer est dans la vue. Le bouton, lui,
+   les allume à toutes les échelles ou les éteint pour de bon. */
 (function () {
   'use strict';
   const S = window.Socle, LOIN = 8.6;
   S.vaguesDuMoment = function (app, laMer, opts) {
     const map = app.map, E = laMer.index.emprise, large = opts.large || E, fr = v => v.toFixed(1).replace('.', ',');
     let mer = null, charge = null, dit = 'la houle prévue, animée sur la mer', essais = 0, derniere = 0;
-    const allume = app.enDirect ? app.enDirect('vagues', 'Vagues', { toString: () => dit }, oui => accorder(oui), opts.defaut !== false, 'Vagues du moment') : () => true;
+    const seuil = typeof opts.defaut === 'number' ? opts.defaut : null; let enVue = false;
+    const allume = app.enDirect ? app.enDirect('vagues', 'Vagues', { toString: () => dit }, oui => accorder(oui), seuil != null ? () => enVue && map.getZoom() >= seuil - .4 : opts.defaut !== false, 'Vagues du moment') : () => true;
+    const seules = () => !!(allume.sansChoix && allume.sansChoix());   // personne n'y a touché : elles suivent le zoom
+    // La mer est-elle dans la vue ? Lu dans le relief de la carte (maille de 25 m) : à terre, rien n'est chargé ni calculé.
+    const reliefs = new Map(), altis = (x, y) => { const c = x + '/' + y; if (!reliefs.has(c)) reliefs.set(c, S.tuile('plongee', [11, x, y]).then(async o => { const im = await createImageBitmap(new Blob([o]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), t = document.createElement('canvas'); t.width = t.height = 128; const g = t.getContext('2d', { willReadFrequently: true }); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 128, 128); return g.getImageData(0, 0, 128, 128).data; }).catch(() => { reliefs.delete(c); return null; })); return reliefs.get(c); };
+    async function merDansLaVue() {
+      const b = map.getBounds(), o = Math.max(b.getWest(), large[0]), e = Math.min(b.getEast(), large[2]), s = Math.max(b.getSouth(), large[1]), n = Math.min(b.getNorth(), large[3]); if (o >= e || s >= n) return false;
+      let mouille = 0; for (let j = 0; j < 10; j++) for (let i = 0; i < 7; i++) {
+        const la = (s + (j + .5) / 10 * (n - s)) * Math.PI / 180, x = (o + (i + .5) / 7 * (e - o) + 180) / 360 * 2048, y = (1 - Math.asinh(Math.tan(la)) / Math.PI) * 1024, d = await altis(Math.floor(x), Math.floor(y)); if (!d) continue;
+        const k = 4 * ((Math.floor((y % 1) * 128)) * 128 + Math.floor((x % 1) * 128)); if (d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768 < laMer.niveau - .5) mouille++;
+      }
+      return mouille >= 4;   // un vingtième de la vue
+    }
     const dedans = () => { const c = map.getCenter(); return c.lng > large[0] && c.lng < large[2] && c.lat > large[1] && c.lat < large[3]; };
     const voulues = () => allume() && laMer.visible && !laMer.prise && !app.active && map.getZoom() >= LOIN && dedans();
     /* La houle de l'heure, lue d'un coup en tous les points de prévision : le calcul passe par chacun d'eux, et la mer ne change
@@ -42,6 +56,8 @@
     const raison = () => app.active ? 'Vagues : visibles une fois le thème refermé' : !laMer.visible || laMer.prise ? 'Vagues : pas sur ce fond de carte' : map.getZoom() < LOIN ? 'Vagues : rapprochez la carte' : 'Vagues : seulement ' + (opts.ou || 'près de la côte de cette carte');
     async function annoncer() { const t0 = Date.now(); while (voulues() && Date.now() - t0 < 2e4) { if (mer && mer.montree && mer.champ) { dire('Vagues : ' + dit, 3500); return; } await new Promise(r => setTimeout(r, 200)); } dire(''); }
     async function accorder(demande = false) {
+      if (seules()) { const oui = map.getZoom() >= seuil - .4 && laMer.visible && !app.active && await merDansLaVue(); if (oui !== enVue) enVue = oui; allume.maj(); }
+      if (mer) mer.seuil = seules() ? seuil : null;
       if (!voulues()) { if (mer) mer.montrer(false); if (demande) dire(raison(), 3500); else if (!allume()) dire(''); return; }
       if (demande) dire('Calcul des vagues…');
       const e = await houle(); if (!voulues()) { if (demande) dire(''); return; }
@@ -53,7 +69,7 @@
       dit = `${fr(e.ici.H)} m toutes les ${Math.round(e.ici.T)} s ${e.ici.nom}`;
       if (!mer) {
         if (!charge && essais++ < 3) charge = S.charger('vagues.js').then(() => S.vagues.installer(app, { genre: 'plongee', emprise: E, large, voile: true, discret: true, repos: 90, releve: !!opts.releve })).catch(x => { console.warn('Vagues :', x); charge = null; return null; });
-        mer = await charge; if (!mer) return; if (!voulues()) { mer.montrer(false); return; }
+        mer = await charge; if (!mer) return; mer.seuil = seules() ? seuil : null; if (!voulues()) { mer.montrer(false); return; }
       }
       if (!mer.montree) mer.montrer(true);
       mer.etat({ H: e.H, T: e.T, dir: e.dir, N: laMer.niveau, points: e.points }); derniere = Date.now();

@@ -276,6 +276,7 @@
       return { w: cote, h: haut, pasM, pas: pasM * Math.cos(lat * RAD), x0: i0 * pasM - R, y1: R - j0 * pasM, z: o, lon, lat };
     }
 
+    let seuil = null;   // zoom autour duquel les vagues apparaissent (null : à toutes les échelles)
     let voulu = null, fait = null, ici = null, enCours = false, res = null, allumee = true, refaire = 0;
     const cleDe = s => [s.H.toFixed(2), s.T.toFixed(1), Math.round(s.dir / 2), s.N.toFixed(1)].join('/');
     // La fenêtre du calcul suit la vue, un peu décalée vers le large.
@@ -399,11 +400,12 @@
            même. Il y a donc toujours des vagues à l'écran, d'un côté ou de l'autre. */
         const cible = this.pret && !dehors && z > ZMIN ? Math.min(1, (z - ZMIN) / .5) : 0, dt = Math.min(200, performance.now() - (this.vuA || 0)); this.vuA = performance.now();
         this.part = horloge != null ? cible : this.part + Math.max(-dt / 700, Math.min(dt / 700, cible - this.part)); if (this.part !== cible) prochaine(30);
+        const voir = this.voir = seuil == null ? 1 : Math.max(0, Math.min(1, (z - seuil + .4) / .8)); if (!voir) return;   // une carte peut ne montrer les vagues que de près : elles viennent et repartent en fondu
         const montant = this.part, pres = this.pret && montant > 0; if (z > ZPLAT) this.plats(gl, z, mpp, temps, repere, montant, prochaine);
         if (!pres) return;
         plancher(); const m = repere(this.ox, this.oy, this.ech, this.fond.sc.N);
         const oeil = oeilDe(m); if (!oeil) return;
-        const { fond: F, large: L } = this, sc = F.sc, t = temps, om = DEUXPI / sc.T, vu = montant;
+        const { fond: F, large: L } = this, sc = F.sc, t = temps, om = DEUXPI / sc.T, vu = montant * voir;
         const L0 = 1.5613 * sc.T * sc.T, pl = Math.max(0, Math.min(1, (.045 / Math.sqrt(sc.H / L0) - .25) / .35));   // tendance au plongeon : houle longue et basse sur pente donnée (nombre d'Iribarren)
         const dedans = (x, y, r) => { for (const [a, b] of [[0, 1], [0, -1], [1, 1], [1, -1]]) { const n = [m[3] + b * m[a], m[7] + b * m[4 + a], m[11] + b * m[8 + a], m[15] + b * m[12 + a]]; if (n[0] * x + n[1] * y + n[3] < -r * Math.hypot(n[0], n[1], n[2])) return false; } return true; };
         const comm = p => { gl.useProgram(p.p); const u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); }; gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', sc.H); s('u_T', sc.T); s('u_om', om); s('u_t', t); s('u_N', sc.N); s('u_lc', Math.max(opts.voile ? 150 : 70, Math.min(420, L0 * .55))); s('u_pl', pl); s('u_vu', vu); s('u_voile', opts.voile ? 1 : 0); s('u_leve', rel && opts.releve ? 1 : 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width); s('u_soleil', -.46, .30, .835); s('u_brume', 1); s('u_px', 2 * 512 * Math.pow(2, z) / (TERRE * Math.cos(map.getCenter().lat * RAD)) * map.transform.cameraToCenterDistance * gl.drawingBufferHeight / map.transform.height); return s; };
@@ -455,7 +457,7 @@
       const ici1 = performance.now(), monte = d => horloge == null ? Math.min(1, (ici1 - d) / 700) : 1;
       if (this.nouveauChamp) { this.nouveauChamp = false; this.charger(gl, champ, 'wA', 'wB'); this.champDepuis = this.champDepuis || ici1; this.champ = champ; }
       if (this.nouvelleVue) { this.nouvelleVue = false; this.charger(gl, vue, 'vA', 'vB'); this.vueDepuis = this.vueDepuis || ici1; this.vue = vue; }   // une vue qui en remplace une autre ne s'éteint pas : les crêtes sont les mêmes
-      const V = this.vue, W = this.champ, L = montant > 0 && this.large ? this.large.G : null, zr = Math.min(1, (z - ZPLAT) / .8);
+      const V = this.vue, W = this.champ, L = montant > 0 && this.large ? this.large.G : null, zr = Math.min(1, (z - ZPLAT) / .8) * this.voir;
       // Sous la mer en volume, les fenêtres à plat ne servent plus qu'au-delà de son bord : rien à dessiner si l'écran n'y va pas.
       const hors = G => {   // calculé d'après le centre : map.unproject, en 3D, relance un dessin du relief au milieu de celui-ci
         if (!G || map.getPitch() > 40) return true; const T = map.transform, c = map.getCenter(), [x, y] = S.versMerc(c.lng, c.lat), r = 1.8 * Math.hypot(T.width, T.height) / 2 * TERRE / (512 * Math.pow(2, z)), m = .1 * G.w * G.pasM;
@@ -495,7 +497,7 @@
     return {
       tuiles, index, surCalcul, lire, calque, get res() { return res; }, get dehors() { return dehors; }, get voulu() { return voulu; }, get base() { return base; }, durees, get champ() { return champ; }, get vue() { return vue; }, zoomMin: ZMIN,
       etat(s) { voulu = { H: Math.max(.15, s.H), T: Math.max(4, s.T), dir: s.dir, N: s.N, points: (s.points || []).map(p => ({ p: p.p, H: Math.max(.1, p.H) })) }; toutSuivre(); },
-      montrer(oui) { if (oui && !allumee) calque.champDepuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours && !champEnCours && fait)
+      montrer(oui) { if (oui && !allumee) calque.champDepuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, get seuil() { return seuil; }, set seuil(v) { if (v !== seuil) { seuil = v; map.triggerRepaint(); } }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours && !champEnCours && fait)
     };
   }
   S.vagues = { installer };

@@ -964,17 +964,18 @@
        s'éteint en tête de cette liste, sans bouton de plus sur la carte. Allumé au départ (sauf le vent) ; le choix est gardé par carte. */
     const directs = [], cleDirect = c => 'direct:' + (cfg.id || '') + ':' + c;
     const majDirect = () => { bDirect.setAttribute('aria-pressed', String(directs.some(d => d.actif))); directs.forEach(d => { if (d.bouton) d.bouton.setAttribute('aria-pressed', String(d.actif)); }); };
-    const basculerDirect = (d, a) => { if (d.actif === a) return; d.actif = a; try { localStorage.setItem(cleDirect(d.cle), a ? 'oui' : 'non'); } catch (er) { /* sans mémoire */ } try { d.fn(a); } catch (er) { console.error(er); } };
+    const selonVue = d => typeof d.defaut === 'function';   // d'office ou non selon ce qu'on regarde, tant qu'on n'a rien choisi
+    const basculerDirect = (d, a) => { if (d.actif === a && (d.choix === a || !selonVue(d))) return; d.choix = a; try { if (a == null) localStorage.removeItem(cleDirect(d.cle)); else localStorage.setItem(cleDirect(d.cle), a ? 'oui' : 'non'); } catch (er) { /* sans mémoire */ } try { d.fn(a); } catch (er) { console.error(er); } };
     // Le bouton de la rangée d'outils : tout éteindre s'il reste quelque chose d'allumé, sinon tout rallumer.
     // On rallume ce qui l'était ; à défaut, ce que la carte montre d'office (le vent, éteint au départ, ne revient pas sans qu'on l'ait demandé).
     let etaient = null;
-    bDirect.onclick = e => { e.stopPropagation(); const on = directs.filter(d => d.actif); if (on.length) { etaient = on; on.forEach(d => basculerDirect(d, false)); } else (etaient || (directs.some(d => d.defaut) ? directs.filter(d => d.defaut) : directs)).forEach(d => basculerDirect(d, true)); majDirect(); if (!listeFonds.hidden) ouvrirFonds(); };
-    // defaut = false : éteint tant qu'on ne l'a pas demandé. bouton : son nom complet, pour un bouton à lui sous les arbres et les bâtiments, gardé en carte libre (pictogramme PICTO[cle]).
+    bDirect.onclick = e => { e.stopPropagation(); const on = directs.filter(d => d.actif || (selonVue(d) && d.choix == null)); if (directs.some(d => d.actif)) { etaient = on.map(d => [d, selonVue(d) ? d.choix : true]); on.forEach(d => basculerDirect(d, false)); } else (etaient || (directs.some(d => d.defaut) ? directs.filter(d => d.defaut) : directs).map(d => [d, selonVue(d) ? null : true])).forEach(([d, c]) => basculerDirect(d, c)); majDirect(); if (!listeFonds.hidden) ouvrirFonds(); };
+    // defaut = false : éteint tant qu'on ne l'a pas demandé ; une fonction : d'office selon la vue. bouton : son nom complet, pour un bouton à lui sous les arbres et les bâtiments, gardé en carte libre (pictogramme PICTO[cle]).
     function enDirect(cle, nom, note, fn, defaut = true, bouton = '') {
-      let actif = defaut; try { const v = localStorage.getItem(cleDirect(cle)); if (v) actif = v !== 'non'; } catch (e) { /* pas de mémoire : le réglage de départ */ }
-      const d = { cle, nom, note, actif, defaut, fn }; directs.push(d); bDirect.hidden = false;
+      let choix = null; try { const v = localStorage.getItem(cleDirect(cle)); if (v) choix = v !== 'non'; } catch (e) { /* pas de mémoire : le réglage de départ */ }
+      const d = { cle, nom, note, choix, defaut, fn, get actif() { return this.choix != null ? this.choix : selonVue(this) ? !!this.defaut() : this.defaut; } }; directs.push(d); bDirect.hidden = false;
       if (bouton) { d.bouton = el('button', { class: 'rond moment', 'aria-label': bouton, title: nom }, PICTO[cle]); bBati.after(d.bouton); d.bouton.onclick = e => { e.stopPropagation(); basculerDirect(d, !d.actif); majDirect(); if (!listeFonds.hidden) ouvrirFonds(); }; }
-      majDirect(); return () => d.actif;
+      majDirect(); return Object.assign(() => d.actif, { sansChoix: () => selonVue(d) && d.choix == null, maj: majDirect });
     }
     /* Une vignette par fond : la vraie tuile du lieu affiché. On choisit à l'œil, comme on feuillette des cartes, plutôt
        qu'en lisant une liste ; les tuiles (une par fond, une dizaine de Ko) ne sont demandées qu'à l'ouverture. */
