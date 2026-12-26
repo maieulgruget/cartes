@@ -44,6 +44,7 @@
     const MODES = opts.modes || (!opts.sentiers ? ['droit'] : opts.reseau === 'velo' ? ['velo', 'sentier'] : ['sentier', 'droit', 'velo']).concat(avecBus ? ['bus'] : []);
     let mode = !opts.sentiers ? 'droit' : opts.reseau === 'velo' ? 'velo' : 'sentier';   // la façon d'avancer des prochaines étapes
     let rythme = 1;          // 0,8 tranquille, 1, 1,25 rapide
+    let conseil = '';        // un mot de la page d'entrée (socle/entree.js) avant le départ : les bonnes heures, le sens du vent
     let depart = 480;        // heure de départ, en minutes depuis minuit (8 h par défaut) : elle donne l'heure de passage en chaque point
     let jourBus = 0;         // pour le bus : aujourd'hui (0), demain (1)… jusqu'à six jours
     let profilVu = false;    // le profil du tracé gardé, en bandeau sous les autres thèmes (pastille « Tracé », « Profil »)
@@ -577,7 +578,7 @@
     function blocQuestion(app) {
       const w = demande(), esc = app.propre, chezMoi = app.cfg.maison;
       const titre = w === 'depart' ? 'D\'où pars-tu ?' : w === 'arrivee' ? 'Où vas-tu ?' : 'Par où veux-tu passer ?';
-      const aide = w === 'depart' ? 'Touche la carte, ou choisis\u00a0:' : w === 'arrivee' ? `Départ : <b>${esc(nomDe(0) === 'Départ' ? 'posé sur la carte' : nomDe(0))}</b>. Touche la carte, ou choisis\u00a0:` : 'Touche l\'endroit sur la carte, ou choisis\u00a0:';
+      const aide = w === 'depart' ? `${conseil ? `<b>${esc(conseil)}</b><br>` : ''}Touche la carte, ou choisis\u00a0:` : w === 'arrivee' ? `Départ : <b>${esc(nomDe(0) === 'Départ' ? 'posé sur la carte' : nomDe(0))}</b>. Touche la carte, ou choisis\u00a0:` : 'Touche l\'endroit sur la carte, ou choisis\u00a0:';
       return `<div class="it-tete"><div class="it-dit"><b class="it-q">${titre}</b><p class="it-aide">${aide}</p></div>${pts.length < 2 && (pts.length || histo.length) ? `<button class="it-ic" data-a="annuler" aria-label="Revenir en arrière">${trait('retour')}</button>` : ''}${question ? '<button class="it-ic" data-a="fermerq" aria-label="Annuler">×</button>' : ''}</div>
         <div class="it-choix"><button data-a="chercher">${trait('loupe', 17)} Chercher un lieu</button>${w === 'depart' ? `<button data-a="ici">${trait('ici', 17)} Ma position</button>${chezMoi ? `<button data-a="maison">${trait('maison', 17)} ${esc(chezMoi.nom)}</button>` : ''}` : ''}</div>
         ${w !== 'depart' && idees.length ? `<p class="it-aide">${w === 'arrivee' ? 'Dans les environs' : 'Près du tracé'}</p><div class="it-idees">${idees.map((x, i) => `<button data-a="idee" data-k="${i}">${trait(x.genre, 18)}<span>${esc(x.nom)}<small>${x.km < 10 ? x.km.toFixed(1).replace('.', ',') : Math.round(x.km)} km${x.dz != null && Math.abs(x.dz) >= 20 ? ` · ${x.dz > 0 ? '+' : '−'}${Math.round(Math.abs(x.dz) / 10) * 10} m` : ''}</small></span></button>`).join('')}</div>` : ''}
@@ -770,6 +771,8 @@
     ui.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.it-carte')) { e.preventDefault(); e.target.click(); } });
 
     const q = {
+      // Le conseil du jour, montré tant que rien n'est tracé ; l'heure de départ proposée le suit.
+      conseiller(texte, minutes) { conseil = texte || ''; if (!pts.length && minutes >= 0) depart = Math.round(minutes / 5) * 5 % 1440; },
       theme: opts.theme || 'Itinéraire', libelle: opts.libelle || 'Par où passer ?', aide: (opts.aide ? opts.aide + ' ' : '') +
         (opts.sentiers ? 'Le chemin est cherché par le calcul d\'itinéraire de l\'IGN sur les sentiers et les routes de la BD TOPO : un sentier absent de cette base n\'est pas suivi. ' + (opts.reseau === 'velo' ? '' : 'Le fond « Carte 25 » les montre le mieux. ') : '') +
         'Toucher la carte propose d\'y passer, de continuer jusque-là ou d\'en partir ; toucher le tracé y ajoute une étape ; un point se glisse, et sa bulle règle sa pause et la façon d\'avancer ensuite. Faire glisser le récit mène la carte de moment en moment : les étapes, les cols et les sommets croisés, le passage le plus raide, l\'arrivée. Les altitudes viennent du relevé de l\'IGN, les noms de la BD TOPO ; les heures supposent l\'allure affichée sous « Comment avances-tu ? », pauses comprises. L\'heure du coucher du soleil vaut pour un horizon plat : une crête fait venir l\'ombre plus tôt.' +

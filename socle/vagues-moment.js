@@ -35,7 +35,7 @@
       return mouille >= 4;   // un vingtième de la vue
     }
     const dedans = () => { const c = map.getCenter(); return c.lng > large[0] && c.lng < large[2] && c.lat > large[1] && c.lat < large[3]; };
-    const voulues = () => allume() && laMer.visible && !laMer.prise && !app.active && map.getZoom() >= LOIN && dedans();
+    const voulues = () => allume() && laMer.visible && !laMer.prise && !app.active && !(app.entree && app.entree.couvre) && map.getZoom() >= LOIN && dedans();
     /* La houle de l'heure, lue d'un coup en tous les points de prévision : le calcul passe par chacun d'eux, et la mer ne change
        donc pas quand on se déplace. Cadence et direction : la moyenne des points, les plus agités comptant davantage. */
     async function houle() {

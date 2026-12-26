@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/entree.js"></script>
+<script src="../socle/entree-dires.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/etoiles.js"></script>
 <script src="../socle/direct.js"></script>
@@ -44,6 +46,14 @@
     photo: 'ORTHOIMAGERY.ORTHOPHOTOS2022',   // la dernière BD ORTHO est voilée sur les sommets (Piton des Neiges, Salazes) ; 2022 y est nette
     geologie: false, fondsExclus: ['etatmajor', 'cassini'],   // la carte géologique du BRGM et les cartes anciennes ne couvrent que la métropole
     fondsEnPlus: ['photo1950'],   // l'île photographiée d'avion dans les années 1950 : à comparer avec la photo d'aujourd'hui
+    // L'entrée par activité (socle/entree.js). Le temps est lu au-dessus de l'Ouest, à mi-pente, entre la côte et les cirques.
+    entree: { point: [55.38, -21.08], fuseau: F, altitude: 1200, apercu: '../apercus/reunion.webp', tout: 'Tous les thèmes de l\'île', activites: [
+      { id: 'lumiere', nom: 'Photographier la lumière', picto: 'photo', attend: 'La lumière dorée, les ombres, les nuages' },
+      { id: 'drone', nom: 'Voler au drone', picto: 'drone', attend: 'Où l\'on a le droit, et quand le vent le permet' },
+      { id: 'rando', nom: 'Randonner', picto: 'marche', attend: 'Un itinéraire, et les heures dégagées' },
+      { id: 'etoiles', nom: 'Regarder les étoiles', picto: 'etoiles', attend: 'Où le ciel est noir, et ce qu\'on y voit' },
+      { id: 'baleines', nom: 'Baleines et dauphins', picto: 'baleine', attend: 'Où et quand les voir' }
+    ] },
     fond: 'plan', volumes: ['arbres'],   // s'ouvre sur le Plan HD ; les arbres d'office de près, les bâtiments (de simples blocs ici) à la demande
     centre: [55.4700, -21.0950], zoom: 11.3, pitch: 55, bearing: 20, pitch3d: 60,
     recherche: { centre: [55.53, -21.13], rayonKm: 60, profil: 'ile', deps: ['974'] },
@@ -81,6 +91,18 @@
   famille('Sortir', Socle.trace({ cle: 'reunion-rando', fuseau: 'Indian/Reunion', bus: '../transports/reunion.json', nom: 'Randonnée à La Réunion', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
     pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
   famille('Sortir', Socle.bus.theme({ url: '../transports/reunion.json', reseaux: "Car Jaune, Kar'Ouest, Citalis, Alternéo et Estival" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
+
+  // ---------- L'entrée : ce que chaque activité garde de la carte, et ce qu'elle répond d'avance (socle/entree-dires.js) ----------
+  const { dires } = Socle.entree, ici = [55.38, -21.08];
+  // « Rasante » se lit sur la journée ; « Ombres », lui, s'ouvre à l'heure dorée que l'entrée vient d'annoncer.
+  const lireDoree = dires.doree({ app, point: ici });
+  app.entree.regler('lumiere', { themes: ['Rasante', 'Ombres', 'Soleil', 'Ciel', 'Voir d\'ici'], async dire(J) { const r = await lireDoree(J); if (r && r.heure) Object.assign(Socle.lumiere.etat, { jour: J.jour, minutes: Math.round((r.heure - J.minuit) / 6e5) * 10 }); return r; } });
+  app.entree.regler('drone', { themes: ['Voler', 'Cadrer au drone', 'Voir d\'ici', 'Ciel'], dire: dires.dehors({ ventMax: 28, rafalesMax: 38, froid: -9, rafales: true }) });
+  app.entree.regler('rando', { themes: ['Itinéraire', 'Ombres', 'Ciel', 'Bus'], dire: dires.dehors({ ventMax: 45, froid: 0, ciel: .5 }) });
+  app.entree.regler('etoiles', { themes: ['Étoiles', 'Ciel', 'Voir d\'ici'], dire: dires.etoiles({ app, point: ici }) });
+  // Saison de la baleine à bosse : de juin à octobre, d'après les sorties de Globice (baleines-theme.js).
+  app.entree.regler('baleines', { themes: ['Baleines', 'Itinéraire', 'Bus'], dire: dires.passage({ mois: [6, 7, 8, 9, 10], la: 'C\'est la saison des baleines à bosse', partie: 'Baleines à bosse : elles reviennent en juin', note: 'Les dauphins restent toute l\'année, surtout à l\'ouest' }) });
+  app.entree.prete();
 })();
 </script>
 </body>

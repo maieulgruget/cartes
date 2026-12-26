@@ -672,6 +672,7 @@
 
   // ---------- Création d'une carte ----------
   async function creer(cfg) {
+    const entree = cfg.entree && window.Socle.entree ? window.Socle.entree(cfg) : null;   // la page des activités, montrée tout de suite (socle/entree.js)
     brancherRelief();
     const style = await (await fetch(cfg.racine + 'socle/style-gris.json')).json();
     /* Sous un fond en image (Plan IGN, photo, relief, géologie), le dessin du fond gris ne se voit pas : ses centaines
@@ -874,7 +875,8 @@
     const attente = el('div', { class: 'attente', hidden: '' }, 'Calcul…');
     const menu = el('div', { class: 'menu', hidden: '' });
     const bCartes = el('button', { class: 'cartes', 'aria-label': 'Revenir à toutes les cartes', title: 'Toutes les cartes' }, '‹');
-    bCartes.onclick = () => { location.href = cfg.racine; };
+    if (entree) { bCartes.setAttribute('aria-label', 'Revenir au choix des activités'); bCartes.title = 'Choisir une activité'; }
+    bCartes.onclick = () => { if (entree) entree.ouvrir(); else location.href = cfg.racine; };
     // Repère de la carte libre : le seul bouton qui reste, avec celui des fonds, quand tout le reste est rangé.
     const bRepere = el('button', { class: 'repere', 'aria-label': 'Ouvrir les thèmes et les boutons de la carte', hidden: '' }, '<span aria-hidden="true">☰</span> Thèmes');
     // L'enseigne : le nom de la carte, écrit à même la carte à l'ouverture sur téléphone (où le titre est rangé), puis effacé.
@@ -1085,6 +1087,8 @@
       // Marges d'un cadrage (fitBounds) : celles du téléphone, où le panneau occupe le bas ; sur ordinateur la colonne est déjà comptée par la marge de la carte.
       marges(telephone) { return bureau() ? { top: 80, bottom: 50, left: 50, right: 90 } : telephone; }, get bureau() { return bureau(); }, ecran,
       get relief3d() { return relief3d; }, _lod2(o) { lod2 = o; majBatiments(); }, libre, survol, mettreArbres, get arbres() { return arbres; }, approcherArbres: () => { if (!voulu('arbres')) volume('arbres', true); approcherArbres(); }, oublierArbres: () => volume('arbres', false), saisonsArbres: () => map.getCenter().lat > 0 ? SAISONS_ARBRES : null, forcerSolNu(oui) { solNu = !!oui; poserRelief(); majBatiments(); majArbres(); },
+      // Le nom écrit en tête de l'interface : celui de l'activité choisie (socle/entree.js) ; rien : celui de la carte.
+      nommer(nom) { bTitre.querySelector('b').textContent = nom || cfg.titre; },
       occupe(oui, texte) { attente.textContent = texte || 'Calcul…'; attente.hidden = !oui; },
       // Remplace le sous-titre sous le nom de la carte (la mer du moment, par exemple) ; rien : le sous-titre d'origine.
       // Le grand écran garde le sous-titre d'origine ; la carte libre n'en montre aucun.
@@ -1167,9 +1171,10 @@
       /* En-tête de tout plein écran : « ☰ thème » (rend le panneau), puis les autres thèmes de la même famille (on passe
          d'Épaisseur à Gel sans repasser par le panneau), puis « Calque », qui cache l'analyse pour voir le fond dessous. */
       enTete(cont, surPanneau) {
-        const q = app.active, f = q && q.famille && familles.get(q.famille), voisins = f ? f.membres.filter(m => m !== q) : [], oeil = reponse.querySelector('h2 .oeil'), info = reponse.querySelector('h2 .info');
-        cont.innerHTML = `<button class="p-theme" aria-label="Ouvrir le panneau du thème"><span>☰</span> ${propre(q ? q.theme || q.libelle : 'Thème')}</button>${info && !info.hidden ? '<button class="p-info" aria-label="Comprendre ce thème">?</button>' : ''}${voisins.map((m, i) => `<button class="p-voisin" data-v="${i}" title="${propre(m.libelle || '')}">${propre(m.theme || m.libelle)} ›</button>`).join('')}`;
-        cont.querySelector('.p-theme').onclick = surPanneau;
+        const q = app.active, f = q && q.famille && familles.get(q.famille), voisins = (entree && entree.voisins(q) || (f ? f.membres : [])).filter(m => m !== q),   // dans une activité : ses autres thèmes, quelle que soit leur famille
+          act = entree ? entree.active : null, oeil = reponse.querySelector('h2 .oeil'), info = reponse.querySelector('h2 .info');
+        cont.innerHTML = `${entree ? `<button class="p-activite" aria-label="${act ? propre(act.nom) + ' : ' : ''}choisir une autre activité" title="Choisir une activité"><span aria-hidden="true">‹</span>${entree.picto()}</button>` : ''}<button class="p-theme" aria-label="Ouvrir le panneau du thème"><span>☰</span> ${propre(q ? q.theme || q.libelle : 'Thème')}</button>${info && !info.hidden ? '<button class="p-info" aria-label="Comprendre ce thème">?</button>' : ''}${voisins.map((m, i) => `<button class="p-voisin" data-v="${i}" title="${propre(m.libelle || '')}">${propre(m.theme || m.libelle)} ›</button>`).join('')}`;
+        cont.querySelector('.p-theme').onclick = surPanneau; if (entree) cont.querySelector('.p-activite').onclick = () => entree.ouvrir();
         const bi = cont.querySelector('.p-info'); if (bi) bi.onclick = () => info.click();   // la fenêtre « Comprendre », sans repasser par le panneau
         cont.querySelectorAll('.p-voisin').forEach(b => { b.onclick = () => app.choisir(voisins[+b.dataset.v]); });
         // « Calque » (voir le fond sous l'analyse) : sur le bord droit, à mi-hauteur, au-dessus de la pastille du tracé, là où le pouce le trouve.
@@ -1296,6 +1301,8 @@
             if (r && r.plages) bande.querySelector('.p-plages').innerHTML = r.plages().map(pl => `<i style="left:${(pl[0] - r.min) * k}px;width:${(pl[1] - pl[0]) * k}px"></i>`).join('');
             if (date) date.value = o.date.lire();
             copier();
+            // Une rangée qui défile s'ouvre sur ce qui est choisi (l'espèce du moment, le mois), pas sur son début.
+            requestAnimationFrame(() => racine.querySelectorAll('.p-rang > [aria-pressed="true"]').forEach(b => { const l = b.parentElement; if (l.scrollWidth > l.clientWidth + 4) l.scrollLeft = b.offsetLeft - l.offsetLeft - (l.clientWidth - b.offsetWidth) / 2; }));
           },
           // suite = true : un autre plein écran prend la place aussitôt (le thème a refait son panneau), l'interface reste rangée.
           fermer(suite) {
@@ -1645,7 +1652,7 @@
     });
     /* D'un appareil à l'autre : l'adresse d'une vue porte le cadrage (centre, zoom, inclinaison, cap), le fond et le thème
        ouvert. Sur ordinateur, un code à scanner l'envoie au téléphone ; sur téléphone, la feuille de partage l'envoie où l'on veut. */
-    const lienVue = () => { const u = new URL(location.href); u.search = ''; if (app.active) u.searchParams.set('theme', app.active.theme || app.active.libelle); u.searchParams.set('fond', fond); return u.toString(); };
+    const lienVue = () => { const u = new URL(location.href); u.search = ''; if (entree && entree.active) u.searchParams.set('activite', entree.active.id); if (app.active) u.searchParams.set('theme', app.active.theme || app.active.libelle); u.searchParams.set('fond', fond); return u.toString(); };
     // adresse, titre, quoi : un thème peut envoyer la sienne (un itinéraire : socle/trace.js) ; sans elle, la vue en cours.
     async function partager(adresse, titre, quoi) {
       const autre = typeof adresse === 'string', url = autre ? adresse : lienVue();
@@ -1798,11 +1805,11 @@
       const r = (vigi || []).find(x => x.max >= 2);
       // En « carte seule », le titre est rangé : une pastille de la même couleur, en haut à gauche, ouvre le menu.
       let pastille = document.querySelector('.vigipastille');
-      if (!r) { if (ligne) ligne.remove(); if (pastille) pastille.remove(); return; }
+      if (!r) { if (ligne) ligne.remove(); if (pastille) pastille.remove(); if (entree) entree.alerter('', vigi); return; }
       if (!ligne) { ligne = el('em', { class: 'vigi' }); bTitre.append(ligne); }
       if (!pastille) { pastille = el('button', { class: 'vigipastille' }); pastille.onclick = () => { dessinerMenu(); menu.hidden = false; }; document.body.append(pastille); }
       const [nom, coul] = TEINTES[r.max], texte = `Vigilance ${nom}${r.quand === 'demain' ? ' demain' : ''} : ${propre(Object.entries(r.ph).filter(x => x[1] === r.max).map(x => PHENOMENES[x[0]] || '').join(', '))}`;
-      ligne.innerHTML = `<i style="background:${coul}"></i>${texte}`;
+      ligne.innerHTML = `<i style="background:${coul}"></i>${texte}`; if (entree) entree.alerter(ligne.innerHTML, vigi);
       pastille.innerHTML = `<i style="background:${coul}"></i>${texte}`; pastille.setAttribute('aria-label', texte + ' : voir le détail');
     }
     const menuVigilance = () => {
@@ -1868,7 +1875,7 @@
     /* À l'ouverture, la carte d'abord : carte libre (le bouton des fonds, et ☰ pour tout retrouver), sauf si la carte demande
        l'inverse (cfg.ouverture = 'complete'). Les thèmes restent à un toucher. */
     if (cfg.ouverture !== 'complete' && !bureau()) {   // sur ordinateur la place ne manque pas : tout est là dès l'ouverture
-      libre(true); enseigne.hidden = false;
+      libre(true); enseigne.hidden = !!entree;   // l'entrée a déjà dit le nom de la carte
       const effacer = () => { enseigne.classList.add('part'); setTimeout(() => enseigne.remove(), 700); };
       setTimeout(effacer, 6000); bRepere.addEventListener('click', effacer, { once: true });
     }
@@ -1887,6 +1894,7 @@
     if (params.has('ecran')) ecran(true, false);
     if (cfg.lod2 && window.Socle.lod2) app._lod2(window.Socle.lod2.creer(app, cfg.lod2));
     window.carteApp = app;
+    if (entree) { app.entree = entree; entree.brancher(app); }
     return app;
   }
 
