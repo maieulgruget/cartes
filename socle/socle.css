@@ -60,8 +60,8 @@ input:placeholder-shown { text-overflow: ellipsis; }
 .inter::after { content: ''; flex: none; width: 40px; height: 24px; border-radius: 999px; background: radial-gradient(circle at 12px 50%, #fff 0 8px, transparent 8.6px), rgba(255, 255, 255, 0.2); transition: background-color .15s; }
 .inter[aria-checked="true"]::after { background: radial-gradient(circle at 28px 50%, #fff 0 8px, transparent 8.6px), var(--gold); }
 /* Carte libre : tout est rangé sauf le bouton des fonds et le repère. */
-body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici):not(.loupe):not(.arbres):not(.bati):not(.boussole.tournee), body.libre .outils .groupe:not(:has(.fond, .ici)) { display: none; }   /* carte libre et plein écran d'un thème : le fond, « Ma position », les arbres et les bâtiments restent */
-body.libre .outils .groupe button:not(.arbres):not(.bati):not(.ici):not(.loupe)::before, body.libre .outils .groupe:not(:has(.boussole.tournee)) button.ici::before { display: none; }
+body.libre .titre, body.libre .cartes, body.libre .bas, body.libre .outils button:not(.fond):not(.ici):not(.loupe):not(.arbres):not(.bati):not(.moment):not(.boussole.tournee), body.libre .outils .groupe:not(:has(.fond, .ici)) { display: none; }   /* carte libre et plein écran d'un thème : le fond, « Ma position », les arbres, les bâtiments et les vagues restent */
+body.libre .outils .groupe button:not(.arbres):not(.bati):not(.moment):not(.ici):not(.loupe)::before, body.libre .outils .groupe:not(:has(.boussole.tournee)) button.ici::before { display: none; }
 .repere { position: fixed; left: var(--g); bottom: var(--b); z-index: 3; padding: 10px 17px 10px 14px; font-size: 15px; font-weight: 600; box-shadow: var(--ombre); }
 .repere span { color: var(--gold); margin-right: 5px; }
 .repere[hidden] { display: none; }

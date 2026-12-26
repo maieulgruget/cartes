@@ -333,7 +333,7 @@ La houle prévue au large (Open-Meteo) et la marée de l'heure sont conduites ju
 - **Au large, sous la photo** : la photo de l'IGN s'y arrête en carreaux blancs. Dès 8 m de fond, un ton uni prend le relais (calque `vg-fond`).
 
 ### Les vagues du moment en Bretagne (`socle/vagues-moment.js` ; La baie, Marées, Maison de la Baie)
-Le même moteur, posé sur la mer que ces cartes ont déjà, et allumé d'office : ligne « Vagues » de la liste des fonds, ou bouton « En ce moment » pour tout éteindre. Le choix est gardé par carte.
+Le même moteur, posé sur la mer que ces cartes ont déjà. Un bouton à elles, sous les arbres et les bâtiments, les allume et les éteint ; le choix est gardé par carte. Allumées d'office sur Marées, dont la mer est le sujet ; éteintes au départ sur La baie et Maison de la Baie (`defaut: false`), où rien n'est alors chargé. En s'allumant, elles disent la hauteur du moment, ou pourquoi rien ne se voit ici.
 
 - **Trois échelles, en fondu** : avant le zoom 9, rien ; à l'échelle de la baie, des crêtes à plat, une vague sur deux, quatre, huit… (celles qu'on voit de loin restent en place quand on s'approche, les autres s'intercalent) ; de près, la mer en volume, avec son écume. Le trait de crête est le même à plat et en volume : c'est lui que l'œil suit.
 - **Un seul champ de houle pour toute la côte** (maille de 100 m, message `champ` de `socle/vagues-calcul.js`), dont héritent les calculs plus fins. Les abris et les crêtes sont donc les mêmes à tous les zooms. Il est calé sur la prévision en cinq points ; s'il n'atteint presque pas ces points, c'est une mer de vent de terre, posée partout et d'autant plus haute que le vent a couru sur l'eau.
@@ -434,7 +434,7 @@ Sans thème ouvert, deux choses du moment, discrètes : la pluie au radar (derni
 
 **Le bouton « En ce moment »** (horloge, dans la rangée d'outils, sous le bouton des fonds) éteint d'un toucher tout ce que la carte pose du moment et rend le fond nu ; un second toucher rallume ce qui l'était. Il n'apparaît que sur les cartes qui posent quelque chose.
 
-**Allumer, éteindre.** La neige du jour, la lumière du moment (ombres portées, voile de nuit) et, sur Marées, la mer du moment s'éteignent d'un toucher en tête de la liste des fonds, rubrique « En ce moment » (`app.enDirect(cle, nom, note, fn, defaut)`). Allumés au départ, sauf le vent ; le choix est gardé par carte.
+**Allumer, éteindre.** La neige du jour, la lumière du moment (ombres portées, voile de nuit) et, sur Marées, la mer du moment s'éteignent d'un toucher en tête de la liste des fonds, rubrique « En ce moment » (`app.enDirect(cle, nom, note, fn, defaut, bouton)` ; `bouton` lui donne en plus un bouton rond, comme les vagues). Allumés au départ, sauf le vent ; le choix est gardé par carte.
 
 **Sur d'autres cartes** (`Socle.direct.installer(app, { … })`) :
 - **La Tarentaise** (`neige`) : sur le Plan IGN HD seulement (ni le gris, ni la photo), le manteau neigeux du jour en couvert sur le relief (l'estimation du thème « Épaisseur » : bulletin d'avalanche, sinon modèle météo), blanc au soleil et bleuté à l'ombre, à demi caché sous la forêt (écart entre surface et sol du LiDAR HD), absent des parois raides ; la bulle du point touché donne la neige probable. Ni l'isotherme 0 °C (`gel`, à lire dans le thème « Gel ») ni les ombres portées (`ombres`, thème « À une heure ») ne sont posés d'office. Le relief est lu un peu plus large que la vue et gardé tant qu'elle reste dedans : glisser la carte ne relit rien.
