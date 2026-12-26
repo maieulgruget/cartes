@@ -15,6 +15,7 @@
 
    const mer = await Socle.vagues.installer(app, { donnees: './' });
      mer.etat({ H, T, dir, N })     houle au large (m, s, ° d'où elle vient) et niveau de la mer (m IGN 69)
+     mer.niveau(N)                  le niveau seul, sans refaire le calcul (un curseur que l'on fait glisser)
      mer.montrer(oui)
      mer.lire(lon, lat)             ce que le calcul sait du point
      mer.surCalcul.push(f)          appelé à chaque nouveau calcul */
@@ -127,14 +128,14 @@
     layout(location=0) in vec2 a_p; layout(location=1) in vec4 a_b; out vec2 v_c;
     void main() { v_c = min(clamp(a_p, 0., 32.) * a_b.z, u_g.xy - 1.001); gl_Position = poser(vec3(enMetres(v_c), u_N + .3 + leve(9.)), 1.); }`;
   const FS_CRETE = COMMUN + VAGUE + LIRE + `
-    uniform float u_vu, u_lref, u_dpr, u_f1, u_f2; uniform vec4 u_c1, u_c2; uniform vec2 u_d1, u_d2; in vec2 v_c; out vec4 o;
+    uniform float u_vu, u_lref, u_dpr, u_dN, u_f1, u_f2; uniform vec4 u_c1, u_c2; uniform vec2 u_d1, u_d2; in vec2 v_c; out vec4 o;
     // Une fenêtre plus fine (ou la mer en volume) dessine déjà cet endroit : u_c, passage d'une grille à l'autre ; u_d, sa taille ; u_f, ce qu'elle prend.
     float cede(vec4 k, vec2 t, float f) { if (f <= 0.) return 1.; vec2 c = v_c * k.xy + k.zw, b = min(c, t - c) / t; return 1. - f * smoothstep(0., .1, min(b.x, b.y)); }
     void main() {
       float reste = u_vu * cede(u_c1, u_d1, u_f1) * cede(u_c2, u_d2, u_f2);
       vec2 c = clamp(v_c, vec2(0.), u_g.xy - 1.001); ivec2 i = ivec2(c); vec2 f = c - vec2(i); vec4 w = vec4((1. - f.x) * (1. - f.y), f.x * (1. - f.y), (1. - f.x) * f.y, f.x * f.y);
       vec4 a0 = texelFetch(u_A, i, 0), a1 = texelFetch(u_A, i + ivec2(1, 0), 0), a2 = texelFetch(u_A, i + ivec2(0, 1), 0), a3 = texelFetch(u_A, i + ivec2(1, 1), 0);
-      float d = dot(w, vec4(a0.w, a1.w, a2.w, a3.w)); w *= vec4(a0.z, a1.z, a2.z, a3.z); float sw = dot(w, vec4(1.)); vec4 q = w / max(sw, 1e-4);   // seules les mailles que la houle atteint comptent
+      float d = dot(w, vec4(a0.w, a1.w, a2.w, a3.w)) + u_dN; w *= vec4(a0.z, a1.z, a2.z, a3.z); float sw = dot(w, vec4(1.)); vec4 q = w / max(sw, 1e-4);   // seules les mailles que la houle atteint comptent
       float S = dot(q, vec4(a0.x, a1.x, a2.x, a3.x)), K = dot(q, vec4(a0.y, a1.y, a2.y, a3.y)), L = dot(q, vec4(texelFetch(u_B, i, 0).x, texelFetch(u_B, i + ivec2(1, 0), 0).x, texelFetch(u_B, i + ivec2(0, 1), 0).x, texelFetch(u_B, i + ivec2(1, 1), 0).x));
       vec2 g = vec2(dFdx(S), dFdy(S)); float parPoint = max(length(g), 1e-5) * u_dpr;   // radians par point d'écran, perspective comprise
       if (reste < .004 || sw < .4 || d < .1) discard;
@@ -398,7 +399,7 @@
         if (this.nouveau) this.envoyer(gl);
         /* Le volume prend la place des crêtes à plat en fondu, et seulement quand il est prêt ; hors de son secteur, il la rend de
            même. Il y a donc toujours des vagues à l'écran, d'un côté ou de l'autre. */
-        const cible = this.pret && !dehors && z > ZMIN ? Math.min(1, (z - ZMIN) / .5) : 0, dt = Math.min(200, performance.now() - (this.vuA || 0)); this.vuA = performance.now();
+        const cible = this.pret && !dehors && z > ZMIN && !(opts.discret && voulu && Math.abs(voulu.N - this.fond.sc.N) > .4) ? Math.min(1, (z - ZMIN) / .5) : 0, dt = Math.min(200, performance.now() - (this.vuA || 0)); this.vuA = performance.now();
         this.part = horloge != null ? cible : this.part + Math.max(-dt / 700, Math.min(dt / 700, cible - this.part)); if (this.part !== cible) prochaine(30);
         const voir = this.voir = seuil == null ? 1 : Math.max(0, Math.min(1, (z - seuil + .4) / .8)); if (!voir) return;   // une carte peut ne montrer les vagues que de près : elles viennent et repartent en fondu
         const montant = this.part, pres = this.pret && montant > 0; if (z > ZPLAT) this.plats(gl, z, mpp, temps, repere, montant, prochaine);
@@ -473,7 +474,7 @@
       const G = v.G, sc = v.sc, N = voulu ? voulu.N : sc.N, dx = G.w / 2 * G.pasM, dy = G.h / 2 * G.pasM, m = repere((G.x0 + dx + R) / (2 * R), (R - G.y1 + dy) / (2 * R), G.pasM / G.pas / (2 * R), N), p = this.crete, u = p.u, s = (k, ...v) => { if (u[k]) gl['uniform' + v.length + 'f'](u[k], ...v); };
       const L0 = 1.5613 * sc.T * sc.T, d0 = 12, lref = this.lref = L0 * Math.pow(Math.tanh(Math.pow(DEUXPI * d0 / L0, .75)), 2 / 3);
       const oeil = oeilDe(m); if (!oeil) return;
-      gl.useProgram(p.p); gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', voulu ? voulu.H : sc.H); s('u_T', sc.T); s('u_om', DEUXPI / sc.T); s('u_t', t); s('u_N', N); s('u_leve', map.getTerrain() && opts.releve ? 1 : 0); s('u_lc', lref); s('u_pl', 0); s('u_vu', force); s('u_lref', lref); s('u_g', G.w, G.h, G.pas, 0); s('u_dec', 0, 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width);
+      gl.useProgram(p.p); gl.uniformMatrix4fv(u.u_m, false, m); s('u_oeil', ...oeil); s('u_H', voulu ? voulu.H : sc.H); s('u_T', sc.T); s('u_om', DEUXPI / sc.T); s('u_t', t); s('u_N', N); s('u_leve', map.getTerrain() && opts.releve ? 1 : 0); s('u_lc', lref); s('u_pl', 0); s('u_vu', force); s('u_lref', lref); s('u_dN', N - sc.N); s('u_g', G.w, G.h, G.pas, 0); s('u_dec', 0, 0); s('u_dpr', gl.drawingBufferWidth / map.transform.width);
       cedent.forEach((c, i) => { s('u_f' + (i + 1), c ? c[1] : 0); if (!c) return; const q = c[0], r = G.pasM / q.pasM; s('u_c' + (i + 1), r, r, (G.x0 - q.x0) / q.pasM + .5 * r - .5, (q.y1 - G.y1) / q.pasM + .5 * r - .5); s('u_d' + (i + 1), q.w - 1, q.h - 1); });
       [['u_A', this.t[kA]], ['u_B', this.t[kB]]].forEach(([k, x], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x); if (u[k]) gl.uniform1i(u[k], i); });
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(false); gl.disable(gl.CULL_FACE); gl.disable(gl.STENCIL_TEST); gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.colorMask(true, true, true, true);
@@ -497,6 +498,7 @@
     return {
       tuiles, index, surCalcul, lire, calque, get res() { return res; }, get dehors() { return dehors; }, get voulu() { return voulu; }, get base() { return base; }, durees, get champ() { return champ; }, get vue() { return vue; }, zoomMin: ZMIN,
       etat(s) { voulu = { H: Math.max(.15, s.H), T: Math.max(4, s.T), dir: s.dir, N: s.N, points: (s.points || []).map(p => ({ p: p.p, H: Math.max(.1, p.H) })) }; toutSuivre(); },
+      niveau(N) { if (voulu && voulu.N !== N) { voulu.N = N; map.triggerRepaint(); } },   // la mer a bougé : les crêtes à plat suivent, et le volume, calculé pour un autre niveau, s'efface jusqu'au prochain calcul
       montrer(oui) { if (oui && !allumee) calque.champDepuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, get seuil() { return seuil; }, set seuil(v) { if (v !== seuil) { seuil = v; map.triggerRepaint(); } }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours && !champEnCours && fait)
     };
   }

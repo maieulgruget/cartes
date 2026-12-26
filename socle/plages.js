@@ -8,6 +8,7 @@
 
    app.question(Socle.plages({ fuseau, donnees: 'plages.json', maree: { lire, niveau }, mer, preferee: 'Plage des Rosaires', ciel }))
      ciel(t) : le ciel prévu à l'instant t, en deux mots, ou rien. Le calcul, lui, suppose toujours le soleil dégagé.
+   La mer y garde ses vagues, celles de l'heure choisie (propriété « vagues », lue par socle/vagues-moment.js).
    Le thème rendu répond aussi sans s'ouvrir (page d'entrée, socle/entree.js) : q.compter(app, J, centre, rayon), et q.aLHeure(jour, minutes). */
 (function () {
   'use strict';
@@ -164,11 +165,13 @@
     function poserPlages() {
       if (map.getSource('plages')) return;
       const etatC = ['to-color', ['coalesce', ['feature-state', 'c'], '#8a93a3']], sous = map.getLayer('pl-eau') ? 'pl-eau' : 'analyses';
+      // Le trait de la plage reste avec ce qui est peint au sol, sous les vagues : posé au-dessus d'elles, il faisait refaire tout le sol en 3D à chaque image (voir la fin de socle/vagues.js).
+      const ordre2 = map.getLayersOrder(), auSol = ordre2[ordre2.indexOf('analyses') + 1];
       map.addSource('plages', { type: 'geojson', data: { type: 'FeatureCollection', features: D.plages.map(p => ({ type: 'Feature', id: p.id, properties: {}, geometry: { type: 'MultiPolygon', coordinates: p.g } })) } });
       map.addSource('plages-lieux', { type: 'geojson', data: { type: 'FeatureCollection', features: D.plages.map(p => ({ type: 'Feature', id: p.id, properties: { nom: p.n, rang: p === D.preferee ? 0 : p.i }, geometry: { type: 'Point', coordinates: p.p } })) } });
       // De près, le sable est doré et l'ombre dessinée dessus ; de loin, chaque plage prend la couleur de son état.
       map.addLayer({ id: 'plages-sable', type: 'fill', source: 'plages', minzoom: 11, paint: { 'fill-color': ['step', ['zoom'], etatC, ZOOM, css(OR)], 'fill-opacity': ['step', ['zoom'], 0.85, ZOOM, 0.42] } }, sous);
-      map.addLayer({ id: 'plages-choix', type: 'line', source: 'plages', filter: ['==', ['id'], choisie ? choisie.id : 0], paint: { 'line-color': '#fff', 'line-width': 1.6, 'line-opacity': 0.9, 'line-dasharray': [2, 1.5] } });
+      map.addLayer({ id: 'plages-choix', type: 'line', source: 'plages', filter: ['==', ['id'], choisie ? choisie.id : 0], paint: { 'line-color': '#fff', 'line-width': 1.6, 'line-opacity': 0.9, 'line-dasharray': [2, 1.5] } }, auSol);
       map.addLayer({ id: 'plages-points', type: 'circle', source: 'plages-lieux', maxzoom: ZOOM, paint: { 'circle-color': etatC, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, ['case', ['<=', ['get', 'rang'], 3], 5, 3], 12.5, ['case', ['<=', ['get', 'rang'], 3], 9, 7]], 'circle-stroke-color': '#101c2e', 'circle-stroke-width': 1.5 } });
       map.addLayer({ id: 'plages-noms', type: 'symbol', source: 'plages-lieux', minzoom: 10, layout: { 'text-field': ['get', 'nom'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 11.5, 14, 14], 'text-font': ['Source Sans Pro Regular'], 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.9, 'text-justify': 'auto', 'text-max-width': 9, 'symbol-sort-key': ['get', 'rang'] }, paint: { 'text-color': '#ffffff', 'text-halo-color': '#101c2e', 'text-halo-width': 1.7 } });
       couleurs = [];
@@ -238,6 +241,7 @@
         return { sur: P.length, heures: out, preferee: fav ? fav.n : '' };
       },
       aLHeure(jour, minutes) { e.jour = jour; e.minutes = Math.round(minutes / 10) * 10; },
+      vagues: { des: 13, heure: () => e.jour ? temps(e.jour, e.minutes) : NaN },   // les vagues de l'heure choisie, dès qu'une plage est cadrée (socle/vagues-moment.js)
       theme: opts.theme || 'Plage au soleil', libelle: 'Quelle plage est au soleil ?',
       schema: `<svg viewBox="0 0 320 130" role="img" aria-label="La falaise porte son ombre sur le haut de la plage ; plus bas le sable est au soleil, puis vient la mer"><path d="M0 130V30L70 26L92 58L104 92L250 112L320 118V130Z" fill="currentColor" opacity=".2"/><path d="M70 26L92 58L104 92L190 104Z" fill="#3a4a6b" opacity=".75"/><path d="M190 104L250 112" stroke="#f0c65a" stroke-width="5"/><path d="M250 112H320V118Z" fill="${MER}"/><circle cx="22" cy="12" r="9" fill="#f0c65a"/><path d="M22 12L190 104" stroke="#e63946" stroke-width="1.5" stroke-dasharray="4 3"/><g ${F}><text x="108" y="88">à l'ombre</text><text x="196" y="98">au soleil</text><text x="268" y="108">mer</text></g></svg>`,
       aide: 'La carte compare la hauteur du soleil à celle de la côte, vue du sable. L\'horizon a été relevé une fois pour toutes en quarante-huit points de chaque plage, tous les 3 degrés, sur le relevé LiDAR HD de l\'IGN : falaise, arbres et maisons compris, jusqu\'à 15 km. Une plage est dite au soleil quand la moitié au moins de son sable à sec l\'est. De près, l\'ombre dessinée sur le terrain est calculée à part, à quelques mètres près. Le dessin de la journée se lit de haut en bas comme la plage : l\'ombre descend du pied de la côte, la mer monte du bas. Le calcul suppose le ciel dégagé ; le ciel prévu (Open-Meteo) est écrit à côté quand il est connu. Les arbres sont ceux du jour du relevé, et comptés opaques. Compter une dizaine de minutes d\'écart possible, davantage quand le soleil est très bas. La marée vient du modèle d\'Open-Meteo, à une vingtaine de centimètres près le plus souvent ; ce n\'est pas l\'annuaire du Shom.',
