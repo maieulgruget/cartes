@@ -776,7 +776,7 @@
     const FOND_MIN = T ? -45 : -100;
     themes.profondeurs = (() => {
       let anim = null, etales = [];
-      const q = { theme: 'Profondeurs', libelle: 'Quelle profondeur ?', aide: aide.profondeurs };
+      const q = { theme: 'Profondeurs', libelle: 'Quelle profondeur ?', aide: aide.profondeurs, vagues: false };   // l'eau y est une échelle de couleurs, à un niveau que l'on règle : pas de vagues dessus
       const maj = c => {
         map.setPaintProperty('pl-eau', 'color-relief-color', T ? decaler(regleBandes(0), niveau) : regleBandes(niveau));
         if (!T) for (const id of ['pl-iso', 'pl-iso-txt']) map.setFilter(id, ['all', ['==', ['get', 'k'], 'iso'], ['>', ['get', 'p'], -niveau], ISO_ECHELLE, ...(id === 'pl-iso-txt' ? [['<=', ['get', 'p'], 100]] : [])]);
@@ -979,6 +979,7 @@
     // --- Fonds : sable, roche, vase ---
     themes.natures = {
       theme: 'Fonds', libelle: 'Sur quel fond ?', aide: aide.natures,
+      vagues: false,   // l'eau est retirée : rien à soulever (socle/vagues-moment.js)
       async ouvrir(app) {
         // La mer est retirée le temps de ce thème : sous l'eau, les aplats se confondaient avec la teinte de la mer.
         montrer(['pl-nature', 'pl-herbiers-aplat'], true); map.setPaintProperty('pl-eau', 'color-relief-opacity', 0);

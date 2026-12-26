@@ -145,7 +145,7 @@
   }
   /* La mer des thèmes de marée est celle de la carte (socle/mer.js) : même fond, même eau, à toutes les échelles. Elle glisse
      d'un niveau à l'autre ; « haut », la pleine mer du jour, dit jusqu'où le sable vient d'être mouillé. */
-  const peindreMer = (niv, bas, haut) => laMer.glisser(niv, { haut });
+  const peindreMer = (niv, haut, t) => laMer.glisser(niv, { haut, t });
 
   // ---------- 1. La mer maintenant, et dans les heures qui viennent ----------
   const q1 = {
@@ -161,8 +161,8 @@
         if (app.active !== q1) return;
         if (!(niveau(s, depart()) === niveau(s, depart()))) { c.querySelector('.etat').textContent = 'La marée de ce jour ne peut pas être calculée pour l\'instant. Reviens à « Maintenant ».'; c.querySelector('.horaire').textContent = ''; return; }
         const t0 = depart(), t = t0 + c.querySelector('.h').value * 6e5, niv = niveau(s, t), ex = extremes(s, t, t + 13 * 36e5), sens = niveau(s, t + 6e5) > niv;
-        const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
-        peindreMer(niv, bas, haut);
+        const jr = extremes(s, t - 7 * 36e5, t + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv);
+        peindreMer(niv, haut, t);
         c.querySelector('.etat').innerHTML = `${jour(t)} à <span class="fort">${hhmm(t)}</span> : mer à <span class="fort">${m(niv)}</span>, elle ${sens ? 'monte' : 'descend'}. ${ex.slice(0, 2).map(e => `${e.pm ? 'Pleine' : 'Basse'} mer vers ${hhmm(e.t)} (${m(e.h)})`).join(', ')}.` + mention(s, t);
         c.querySelector('.horaire').innerHTML = 'Horaire sur 24 h : ' + extremes(s, t0, t0 + 25 * 36e5).map(e => `${e.pm ? 'PM' : 'BM'} ${hhmm(e.t)} (${m(e.h)})`).join(' · ');
       };
@@ -310,7 +310,7 @@
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q4.libelle, sansMaree); return; }
       const c = app.repondre(q4.libelle, champJour() + '<p class="etat"></p><div class="courbe"></div><div class="ilots"></div>');
-      const suivre = () => { if (app.active === q4) peindreMer(niveau(s, depart())); };
+      const suivre = () => { if (app.active === q4) peindreMer(niveau(s, depart()), null, depart()); };
       /* Les îlots que l'on rejoint à pied, et leurs heures ; en choisir un montre le chemin, son point le plus bas et la marée. */
       const liste = c.querySelector('.ilots'), etat = c.querySelector('.etat'), graphe = c.querySelector('.courbe');
       const lister = async () => {
@@ -585,8 +585,8 @@
         // la marée du moment, dessous
         try {
           const s = await maree(); if (!s || moi !== tour || app.active !== q6) return;
-          const t0 = depart(), niv = niveau(s, t0), jr = extremes(s, t0 - 7 * 36e5, t0 + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv), bas = Math.min(...jr.filter(e => !e.pm).map(e => e.h), niv);
-          peindreMer(niv, bas, haut); visibilite();
+          const t0 = depart(), niv = niveau(s, t0), jr = extremes(s, t0 - 7 * 36e5, t0 + 7 * 36e5), haut = Math.max(...jr.filter(e => e.pm).map(e => e.h), niv);
+          peindreMer(niv, haut, t0); visibilite();
           const pm = extremes(s, t0, t0 + 13 * 36e5).find(e => e.pm), monte = niveau(s, t0 + 6e5) > niv;
           c.querySelector('.maree').innerHTML = `${jour(t0)} ${hhmm(t0)} : mer à ${m(niv)}, elle ${monte ? 'monte' : 'descend'}.` + (pm ? ` Créneau d'affût conseillé : de <span class="fort">${hhmm(pm.t - 2.5 * 36e5)}</span> à <span class="fort">${hhmm(pm.t - 36e5)}</span>, avant la pleine mer de ${hhmm(pm.t)}, quand la mer montante rapproche les oiseaux du bord.` : '');
         } catch (e) { /* la marée est un complément : les observations restent affichées */ }
@@ -1022,11 +1022,11 @@
     ouvrir() { if (heurePlage) qPlage.aLHeure(...heurePlage); cadrer(-2.86, 48.50, -2.55, 48.66); return app.choisir(qPlage); } });
   app.entree.regler('estran', { sans: ['arbres', 'bati'], themes: ['Passage', 'Marée', 'Estran', 'Coquillages', 'Montée'], dire: dires.estran({ maree: laMaree, ilots: lesIlots }),
     ouvrir() { cadrer(-2.86, 48.49, -2.40, 48.68); return app.choisir(app.questions.find(q => q.theme === 'Passage')); } });
-  app.entree.regler('oiseaux', { sans: ['vagues', 'bati'], themes: [sorties, 'Oiseaux vus', 'Marée', 'Prévisions', 'Bus'], dire: dires.oiseaux({ theme: sorties, app, chez, garder: x => { sortie = x; } }), ouvrir: () => sortie ? sorties.montrer(app, sortie.id) : app.choisir(sorties) });
-  app.entree.regler('velo', { sans: ['vagues'], themes: [qVelo, 'Prévisions', 'Vent', 'Bus'], 
+  app.entree.regler('oiseaux', { sans: ['bati'], themes: [sorties, 'Oiseaux vus', 'Marée', 'Prévisions', 'Bus'], dire: dires.oiseaux({ theme: sorties, app, chez, garder: x => { sortie = x; } }), ouvrir: () => sortie ? sorties.montrer(app, sortie.id) : app.choisir(sorties) });
+  app.entree.regler('velo', { themes: [qVelo, 'Prévisions', 'Vent', 'Bus'], 
     async dire(J) { const r = await lireVelo(J); if (r) qVelo.conseiller(`${J.demain ? 'Demain. ' : ''}${r.texte}. ${r.note}.`, r.de ? (r.de - J.minuit) / 6e4 : -1); return r; },
     ouvrir() { map.jumpTo({ center: chez, zoom: 12.2, pitch: 0, bearing: 0 }); return app.choisir(qVelo); } });
-  app.entree.regler('champignons', { sans: ['vagues', 'bati'], themes: [chercher, 'Pluie', 'Forêt', 'Bus'], dire: dires.champignons({ theme: chercher, garder: k => { espece = k; } }),
+  app.entree.regler('champignons', { sans: ['bati'], themes: [chercher, 'Pluie', 'Forêt', 'Bus'], dire: dires.champignons({ theme: chercher, garder: k => { espece = k; } }),
     ouvrir() { if (espece) chercher.prendre(espece); return app.choisir(chercher); } });
   app.entree.prete();
 })();

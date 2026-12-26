@@ -12,8 +12,8 @@
      Socle.creer({ …, entree: { point: [lon, lat], fuseau, apercu, extras, activites: [{ id, nom, picto, attend }], tout: '…' } })
        point : là où l'on lit le temps qu'il fait et les heures du soleil ; extras : autres variables d'Open-Meteo ; tout : la phrase
        sous « Toute la carte ».
-     app.entree.regler('plage', { themes: [thème ou nom], dire: async J => ({ texte, note, frise }), ouvrir: app => …, sans: ['vagues'] })
-       themes : dans l'ordre ; le premier s'ouvre, sauf si ouvrir dit autre chose ; sans : boutons ronds inutiles ici (arbres, bati, vagues) ;
+     app.entree.regler('plage', { themes: [thème ou nom], dire: async J => ({ texte, note, frise }), ouvrir: app => …, sans: ['bati'] })
+       themes : dans l'ordre ; le premier s'ouvre, sauf si ouvrir dit autre chose ; sans : boutons ronds inutiles ici (arbres, bati) ;
        J : la journée, commune à toutes les réponses (voir journee) ; frise : { bandes: [[t0, t1, force de 0 à 1]], courbe: [[t, hauteur de 0 à 1]] }.
      app.entree.prete()   une fois tous les thèmes posés.
    Adresses : ?activite=plage ouvre droit dans l'activité ; un lien vers un thème (?theme=…) ne passe pas par l'entrée. */

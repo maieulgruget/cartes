@@ -277,7 +277,7 @@
       return { w: cote, h: haut, pasM, pas: pasM * Math.cos(lat * RAD), x0: i0 * pasM - R, y1: R - j0 * pasM, z: o, lon, lat };
     }
 
-    let seuil = null;   // zoom autour duquel les vagues apparaissent (null : à toutes les échelles)
+    let seuil = null, eclat = 1;   // zoom autour duquel les vagues apparaissent (null : à toutes les échelles) ; leur éclat, moindre sur une carte de nuit
     let voulu = null, fait = null, ici = null, enCours = false, res = null, allumee = true, refaire = 0;
     const cleDe = s => [s.H.toFixed(2), s.T.toFixed(1), Math.round(s.dir / 2), s.N.toFixed(1)].join('/');
     // La fenêtre du calcul suit la vue, un peu décalée vers le large.
@@ -401,7 +401,7 @@
            même. Il y a donc toujours des vagues à l'écran, d'un côté ou de l'autre. */
         const cible = this.pret && !dehors && z > ZMIN && !(opts.discret && voulu && Math.abs(voulu.N - this.fond.sc.N) > .4) ? Math.min(1, (z - ZMIN) / .5) : 0, dt = Math.min(200, performance.now() - (this.vuA || 0)); this.vuA = performance.now();
         this.part = horloge != null ? cible : this.part + Math.max(-dt / 700, Math.min(dt / 700, cible - this.part)); if (this.part !== cible) prochaine(30);
-        const voir = this.voir = seuil == null ? 1 : Math.max(0, Math.min(1, (z - seuil + .4) / .8)); if (!voir) return;   // une carte peut ne montrer les vagues que de près : elles viennent et repartent en fondu
+        const voir = this.voir = eclat * (seuil == null ? 1 : Math.max(0, Math.min(1, (z - seuil + .4) / .8))); if (!voir) return;   // une carte peut ne montrer les vagues que de près : elles viennent et repartent en fondu
         const montant = this.part, pres = this.pret && montant > 0; if (z > ZPLAT) this.plats(gl, z, mpp, temps, repere, montant, prochaine);
         if (!pres) return;
         plancher(); const m = repere(this.ox, this.oy, this.ech, this.fond.sc.N);
@@ -487,7 +487,19 @@
          coupe l'image du sol en deux, et MapLibre 5.24, qui range les deux au même endroit, les refait alors toutes à chaque
          image. Montés juste sous les vagues, ils la laissent d'un seul tenant : dix fois moins de travail par image. */
       const DRAPES = new Set(['background', 'fill', 'line', 'raster', 'hillshade', 'color-relief']);
-      for (const id of map.getLayersOrder()) { if (id === 'vagues') break; const l = map.getLayer(id); if (l.type !== 'custom' && !DRAPES.has(l.type)) map.moveLayer(id, 'vagues'); }
+      const monter = () => { for (const id of map.getLayersOrder()) { if (id === 'vagues') break; const l = map.getLayer(id); if (l.type !== 'custom' && !DRAPES.has(l.type)) map.moveLayer(id, 'vagues'); } };
+      monter();
+      /* Un thème qui s'ouvre pose les siens où il veut : un trait au-dessus des vagues, un cercle au milieu du sol. En 3D, on
+         les range de même ; ce qui est peint au sol garde son ordre et passe sous les vagues, points et noms restent au-dessus. */
+      let vuOrdre = '';
+      const ranger = () => {
+        if (!allumee || !map.getTerrain() || !map.getLayer('vagues')) return; let o = map.getLayersOrder(); const cle = o.join(); if (cle === vuOrdre) return;
+        const vu = id => { const l = map.getLayer(id); return l.type !== 'custom' && !l.isHidden(map.getZoom()); }, sol = id => DRAPES.has(map.getLayer(id).type), k = o.indexOf('vagues');
+        const dernier = o.slice(0, k).findLastIndex(id => vu(id) && sol(id)); for (const id of o.slice(0, Math.max(0, dernier))) if (vu(id) && !sol(id)) map.moveLayer(id, 'vagues');
+        o = map.getLayersOrder(); const j = o.indexOf('vagues'), ancre = o[o.slice(0, j).findLastIndex(sol) + 1]; for (const id of o.slice(j + 1)) if (vu(id) && sol(id)) map.moveLayer(id, ancre);
+        vuOrdre = map.getLayersOrder().join();
+      };
+      map.on('styledata', ranger); map.on('terrain', ranger); calque.ranger = ranger;
     }
 
     function lire(lon, lat) {
@@ -499,7 +511,7 @@
       tuiles, index, surCalcul, lire, calque, get res() { return res; }, get dehors() { return dehors; }, get voulu() { return voulu; }, get base() { return base; }, durees, get champ() { return champ; }, get vue() { return vue; }, zoomMin: ZMIN,
       etat(s) { voulu = { H: Math.max(.15, s.H), T: Math.max(4, s.T), dir: s.dir, N: s.N, points: (s.points || []).map(p => ({ p: p.p, H: Math.max(.1, p.H) })) }; toutSuivre(); },
       niveau(N) { if (voulu && voulu.N !== N) { voulu.N = N; map.triggerRepaint(); } },   // la mer a bougé : les crêtes à plat suivent, et le volume, calculé pour un autre niveau, s'efface jusqu'au prochain calcul
-      montrer(oui) { if (oui && !allumee) calque.champDepuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, get seuil() { return seuil; }, set seuil(v) { if (v !== seuil) { seuil = v; map.triggerRepaint(); } }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours && !champEnCours && fait)
+      montrer(oui) { if (oui && !allumee) calque.champDepuis = performance.now(); allumee = oui; if (oui) toutSuivre(); map.triggerRepaint(); }, get montree() { return allumee; }, set eclat(v) { if (v !== eclat) { eclat = v; map.triggerRepaint(); } }, get seuil() { return seuil; }, set seuil(v) { if (v !== seuil) { seuil = v; map.triggerRepaint(); } }, figer(t) { horloge = t; map.triggerRepaint(); }, pret: () => !!(calque.pret && !enCours && !champEnCours && fait)
     };
   }
   S.vagues = { installer };
