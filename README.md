@@ -17,6 +17,7 @@ Cartes interactives personnelles, servies par GitHub Pages.
 | Mes balades (Corse, toute la France, et les balades prévues) | `corse/` | où je suis passé et où je vais (un GPX d'itinéraire déposé dans `corse/gpx/` est une balade prévue) : tracés drapés sur le relief, profil, pente le long du chemin, altitude, sol et type de chemin (Komoot), survol ; lumière ; itinéraire à préparer |
 | L'île et son lagon (Iheya, Okinawa) | `iheya/` | carte souvenir, à part du socle (sources japonaises) : photo du GSI avivée sur l'eau, l'île vers 1975 sous un curseur, relief en 3D (tuiles terrarium), sans fond « Relief » (trop grossier), vues de l'île |
 | Glacier Blanc et Glacier Noir (massif des Écrins) | `glacier-blanc/` | maquette autonome pour le Parc national des Écrins : les langues des deux glaciers de 1815 à 2025, animées sur le relief, photos et cartes IGN de chaque époque ; positions des fronts dans deux CSV à compléter (voir son `LISEZMOI.md`) |
+| Lac d'air froid (Chapelle-des-Bois, Haut-Jura) | `air-froid/` | maquette autonome à montrer à Infoclimat : l'air froid qui remplit une cuvette heure par heure, la nuit du 29 au 30 décembre 2024, puis déborde ; coupe animée, température de la station (voir son `LISEZMOI.md`) |
 
 Photo aérienne : la BD ORTHO courante de l'IGN (20 cm), sous la photo à très haute résolution de l'IGN là où elle existe
 (Marseille). Fond « Photo 2025 » : la même, avec l'ortho-express 2025 là où elle existe (Côtes-d'Armor, Haute-Savoie,
