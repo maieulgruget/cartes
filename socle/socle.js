@@ -856,6 +856,7 @@
       survol: picto('<path d="M4 19c2.5-6 5-2 7.5-7S16 5 20 5"/><path d="m16.8 3.6 3.6 1.3-1.3 3.6"/><circle cx="4" cy="19" r="1.3"/>'),
       ecran: picto('<path d="M4 9V4h5"/><path d="M20 9V4h-5"/><path d="M4 15v5h5"/><path d="M20 15v5h-5"/>'),
       bati: picto('<path d="M3 20.5h18"/><path d="M5 20.5V10l5-3v13.5"/><path d="M10 20.5V4.5l9 3.6v12.4"/><path d="M13 10h1.6M13 13.2h1.6M13 16.4h1.6M7.2 13h.8M7.2 16h.8"/>'),
+      vagues: picto('<path d="M2.5 16.6c4.2 0 5.3-2.6 6.4-5.4 1.2-3.2 3.3-5.4 6.7-5.4 3 0 5.2 2 5.2 4.5 0 1.9-1.4 3.2-3.1 3.2-1.5 0-2.6-1-2.6-2.3"/><path d="M2.5 20.3h19"/>'),
       retour: picto('<path d="M9 7 4.5 11.5 9 16"/><path d="M4.5 11.5H14a5.5 5.5 0 0 1 0 11h-2" transform="translate(0 -3.2)"/>')
     };
     const bFond = el('button', { class: 'rond fond', 'aria-label': 'Choisir le fond de carte', title: 'Fond de carte' }, PICTO.fond), bBati = el('button', { class: cfg.arbres === false ? 'rond' : 'rond bati', 'aria-pressed': 'false', 'aria-label': 'Bâtiments en volume', title: 'Bâtiments en volume' }, PICTO.bati), b3d = el('button', { class: 'rond', 'aria-pressed': 'false', 'aria-label': 'Relief en 3D', title: 'Relief en 3D' }, '3D'), bArbres = el('button', { class: 'rond', 'aria-pressed': 'true', hidden: '', 'aria-label': 'Couvert des arbres et bâtiments en volume sur la photo aérienne, en vue 3D rapprochée', title: 'Couvert en volume' }, PICTO.couvert), bSurvol = el('button', { class: 'rond', 'aria-pressed': 'false', hidden: '', 'aria-label': 'Survoler le tracé affiché', title: 'Survol du tracé' }, PICTO.survol), bSem = el('button', { class: cfg.arbres === false ? 'rond' : 'rond arbres', 'aria-pressed': 'false', 'aria-label': 'Arbres dressés un par un d\'après le LiDAR', title: 'Arbres' }, PICTO.arbre), bCherche = el('button', { class: 'rond loupe', 'aria-label': invite, title: 'Chercher' }, PICTO.loupe), bIci = el('button', { class: 'rond ici', 'aria-label': 'Aller à ma position', title: 'Ma position' }, PICTO.ici), bRetour = el('button', { class: 'rond', 'aria-label': 'Revenir à la vue précédente', hidden: '', title: 'Vue précédente' }, PICTO.retour), bNord = el('button', { class: 'boussole', 'aria-label': 'Boussole : la pointe rouge montre le nord. Toucher pour remettre le nord en haut' }, '<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><text x="18" y="9.6" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">N</text><path d="M18 11.5 L22.6 23 L18 21 L13.4 23 Z" fill="#e4572e"/><path d="M18 34 L13.4 23 L18 25 L22.6 23 Z" fill="#c9d2de"/></svg>'),
@@ -962,15 +963,18 @@
     /* Ce que la carte montre d'office du moment (la neige du jour, la lumière de l'heure, la mer de maintenant) s'allume et
        s'éteint en tête de cette liste, sans bouton de plus sur la carte. Allumé au départ (sauf le vent) ; le choix est gardé par carte. */
     const directs = [], cleDirect = c => 'direct:' + (cfg.id || '') + ':' + c;
-    const majDirect = () => bDirect.setAttribute('aria-pressed', String(directs.some(d => d.actif)));
+    const majDirect = () => { bDirect.setAttribute('aria-pressed', String(directs.some(d => d.actif))); directs.forEach(d => { if (d.bouton) d.bouton.setAttribute('aria-pressed', String(d.actif)); }); };
     const basculerDirect = (d, a) => { if (d.actif === a) return; d.actif = a; try { localStorage.setItem(cleDirect(d.cle), a ? 'oui' : 'non'); } catch (er) { /* sans mémoire */ } try { d.fn(a); } catch (er) { console.error(er); } };
     // Le bouton de la rangée d'outils : tout éteindre s'il reste quelque chose d'allumé, sinon tout rallumer.
     // On rallume ce qui l'était ; à défaut, ce que la carte montre d'office (le vent, éteint au départ, ne revient pas sans qu'on l'ait demandé).
     let etaient = null;
     bDirect.onclick = e => { e.stopPropagation(); const on = directs.filter(d => d.actif); if (on.length) { etaient = on; on.forEach(d => basculerDirect(d, false)); } else (etaient || (directs.some(d => d.defaut) ? directs.filter(d => d.defaut) : directs)).forEach(d => basculerDirect(d, true)); majDirect(); if (!listeFonds.hidden) ouvrirFonds(); };
-    function enDirect(cle, nom, note, fn, defaut = true) {   // defaut = false : éteint tant qu'on ne l'a pas demandé
+    // defaut = false : éteint tant qu'on ne l'a pas demandé. bouton : son nom complet, pour un bouton à lui sous les arbres et les bâtiments, gardé en carte libre (pictogramme PICTO[cle]).
+    function enDirect(cle, nom, note, fn, defaut = true, bouton = '') {
       let actif = defaut; try { const v = localStorage.getItem(cleDirect(cle)); if (v) actif = v !== 'non'; } catch (e) { /* pas de mémoire : le réglage de départ */ }
-      const d = { cle, nom, note, actif, defaut, fn }; directs.push(d); bDirect.hidden = false; majDirect(); return () => d.actif;
+      const d = { cle, nom, note, actif, defaut, fn }; directs.push(d); bDirect.hidden = false;
+      if (bouton) { d.bouton = el('button', { class: 'rond moment', 'aria-label': bouton, title: nom }, PICTO[cle]); bBati.after(d.bouton); d.bouton.onclick = e => { e.stopPropagation(); basculerDirect(d, !d.actif); majDirect(); if (!listeFonds.hidden) ouvrirFonds(); }; }
+      majDirect(); return () => d.actif;
     }
     /* Une vignette par fond : la vraie tuile du lieu affiché. On choisit à l'œil, comme on feuillette des cartes, plutôt
        qu'en lisant une liste ; les tuiles (une par fond, une dizaine de Ko) ne sont demandées qu'à l'ouverture. */

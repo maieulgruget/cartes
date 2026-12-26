@@ -980,7 +980,7 @@
   // près), la lumière du soleil de l'heure.
   Socle.direct.installer(app, { vent: 'discret', pluie: true });   // le vent en traînées, éteint au départ (« Vent » dans la liste des fonds)
   // De près, les vagues du moment en volume (allumées d'office, « Vagues » dans la liste des fonds).
-  Socle.vaguesDuMoment(app, laMer, { points: [{ nom: 'au large de Saint-Quay', p: [-2.75, 48.67] }, { nom: 'au milieu de la baie', p: [-2.62, 48.62] }, { nom: 'au large d\'Erquy', p: [-2.45, 48.68] }, { nom: 'au large de Bréhat', p: [-2.95, 48.90] }, { nom: 'au large de Fréhel', p: [-2.30, 48.72] }], large: [-3.4, 48.45, -2.0, 49.0] });
+  Socle.vaguesDuMoment(app, laMer, { points: [{ nom: 'au large de Saint-Quay', p: [-2.75, 48.67] }, { nom: 'au milieu de la baie', p: [-2.62, 48.62] }, { nom: 'au large d\'Erquy', p: [-2.45, 48.68] }, { nom: 'au large de Bréhat', p: [-2.95, 48.90] }, { nom: 'au large de Fréhel', p: [-2.30, 48.72] }], large: [-3.4, 48.45, -2.0, 49.0], ou: 'de Bréhat au cap Fréhel', defaut: false });
 })();
 </script>
 </body>

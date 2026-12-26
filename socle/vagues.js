@@ -138,13 +138,13 @@
       float S = dot(q, vec4(a0.x, a1.x, a2.x, a3.x)), K = dot(q, vec4(a0.y, a1.y, a2.y, a3.y)), L = dot(q, vec4(texelFetch(u_B, i, 0).x, texelFetch(u_B, i + ivec2(1, 0), 0).x, texelFetch(u_B, i + ivec2(0, 1), 0).x, texelFetch(u_B, i + ivec2(1, 1), 0).x));
       vec2 g = vec2(dFdx(S), dFdy(S)); float parPoint = max(length(g), 1e-5) * u_dpr;   // radians par point d'écran, perspective comprise
       if (reste < .004 || sw < .4 || d < .1) discard;
-      float k = nombreOnde(d), lpx = PI2 / parPoint * k * u_lref / PI2, psi = u_om * u_t - S, fil = 0., dos = 0., E = 1.;
+      float k = nombreOnde(d), lpx = PI2 / parPoint * k * u_lref / PI2, psi = u_om * u_t - S, fil = 0., dos = 0., E = 1., avant = 0.;
       for (int l = 0; l < 8; l++) {
         float gros = place(lpx * E); if (gros > .001) {
           float n = floor(psi / (PI2 * E) + .5), a = psi - PI2 * E * n, lc = u_lref * E * 5.;
           vec2 t = vec2(n * 1.7 + float(l) * 31., L / lc + n * .37), r = fract(t); ivec2 j = ivec2(floor(t)); r = r * r * (3. - 2. * r); float al = length(mix(gauss(ivec2(j.x, j.y)), gauss(ivec2(j.x, j.y + 1)), r.y)) * .8;   // la crête s'enfle et s'efface sur sa longueur
-          float fort = gros * smoothstep(.2, 1.05, al); vec2 tr = trait(a, parPoint);
-          fil = max(fil, fort * tr.x); dos = max(dos, fort * tr.y); if (gros > .999) break;
+          float fort = gros * smoothstep(.2, 1.05, al) * (1. - smoothstep(.6, .999, avant)); vec2 tr = trait(a, parPoint);
+          fil = max(fil, fort * tr.x); dos = max(dos, fort * tr.y); if (gros > .999) break; avant = gros;   // un niveau s'efface à mesure que le plus serré prend sa place : coupé net, il laissait des pointillés
         } E *= 2.;
       }
       float H = u_H * K, force = forceDe(H) * smoothstep(.1, 1.6, d); vec2 b = min(c, u_g.xy - c) / u_g.xy; force *= smoothstep(0., .1, min(b.x, b.y)) * smoothstep(.4, .9, sw) * reste;
