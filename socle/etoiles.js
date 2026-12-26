@@ -388,5 +388,12 @@
     q._essai = { e, horizon, suivre, lueur: (a, b) => lueur(a, b), lune, planetes, versCiel, sideral, jours };
     return q;
   }
+  // La prochaine nuit noire vue d'un point (soleil sous -18°), et sa Lune : pour la page d'entrée, sans ouvrir le thème.
+  etoiles.nuit = (app, lon, lat, t0) => {
+    const l = []; for (let t = t0; t < t0 + 26 * 36e5; t += 6e5) { if (app.soleil(new Date(t), lat, lon).hauteur < -18) l.push(t); else if (l.length) break; }
+    if (!l.length) return null; const lu = lune(jours(new Date(l[l.length >> 1]))), haute = t => { const d = jours(new Date(t)), m = lune(d); return versCiel(m.ad, m.dec, sideral(d, lon), lat).h > 0; };
+    const sans = l.filter(t => !haute(t)), suite = []; for (const t of sans) { const s = suite[suite.length - 1]; if (s && t - s[1] < 7e5) s[1] = t; else suite.push([t, t]); }
+    return { a: l[0], b: l[l.length - 1], eclairee: lu.eclairee, sansLune: suite.sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0] || null };
+  };
   S.etoiles = etoiles;
 })();

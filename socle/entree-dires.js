@@ -50,14 +50,15 @@
     return { texte: `${x.nom}, ${quand}`, note: `${x.quoi} · à ${Math.round(x.km)} km${(J.a((x.a + x.b) / 2) || {}).pluie >= .3 ? ' · pluie prévue' : ''}`, frise: { bandes: x.autres.map(([a, b]) => [a, b, .12]).concat([[x.debut, x.b, 1]]) } };
   };
 
-  /* Rouler à vélo, marcher : les heures sèches, peu ventées, pas glaciales. ventMax : au-delà, on renonce ; sens : dire de quel côté partir. */
-  const dehors = ({ ventMax = 32, rafalesMax = 58, froid = 1, sens = false } = {}) => async J => {
+  /* Rouler à vélo, marcher : les heures sèches, peu ventées, pas glaciales. ventMax : au-delà, on renonce ; sens : dire de quel côté partir ;
+     ciel : ce que coûtent les nuages (0 : rien, 1 : tout) ; rafales : les dire (drone). */
+  const dehors = ({ ventMax = 32, rafalesMax = 58, froid = 1, sens = false, ciel = 0, rafales = false } = {}) => async J => {
     if (!J.h) return null;
-    const noter = o => o.pluie >= .3 || (o.code >= 95) ? 0 : borne(1.12 - o.vent / ventMax) * (o.rafales > rafalesMax ? 0 : 1) * borne(1.15 - o.risque / 90) * (o.temp < froid ? .6 : 1);
+    const noter = o => o.pluie >= .3 || (o.code >= 95) ? 0 : borne(1.12 - o.vent / ventMax) * (o.rafales > rafalesMax ? 0 : 1) * borne(1.15 - o.risque / 90) * (1 - ciel * o.nuages / 100) * (o.temp < froid ? .6 : 1);
     const c = J.creneau(noter), m = c.mieux, moy = (l, f) => l.reduce((a, o) => a + f(o), 0) / l.length;
     if (!m) { const l = c.reste.map(x => x.o); if (!l.length) return null; const mouille = l.filter(o => o.pluie >= .3).length > l.length / 2, raf = Math.max(...l.map(o => o.rafales)); return { texte: mouille ? 'Pluie presque toute la journée' : raf > rafalesMax ? `Trop de vent, rafales à ${Math.round(raf)} km/h` : 'Pas de bon créneau : averses et vent', note: `${Math.round(moy(l, o => o.temp))}° en moyenne`, frise: { bandes: c.bandes } }; }
     const v = moy(m.o, o => o.vent), x = moy(m.o, o => Math.sin(o.dir * Math.PI / 180)), y = moy(m.o, o => Math.cos(o.dir * Math.PI / 180)), d = (Math.atan2(x, y) * 180 / Math.PI + 360) % 360, sec = Math.max(...m.o.map(o => o.risque)) < 35;
-    return { texte: `${creneauEnClair(J, m.a, m.b)} : ${sec ? 'sec' : 'averse possible'}, ${Math.round(moy(m.o, o => o.temp))}°`, note: v < 12 || !sens ? force(v)[0].toUpperCase() + force(v).slice(1) : `Vent de ${Math.round(v)} km/h : pars vers ${/^[aeiou]/.test(J.cap(d)) ? 'l\'' : 'le '}${J.cap(d)}, retour poussé`, frise: { bandes: c.bandes }, de: m.a, a: m.b };
+    return { texte: `${creneauEnClair(J, m.a, m.b)} : ${sec ? 'sec' : 'averse possible'}, ${Math.round(moy(m.o, o => o.temp))}°`, note: rafales ? `Rafales à ${Math.round(Math.max(...m.o.map(o => o.rafales)))} km/h au plus, ${J.ciel(m.o[0].code, moy(m.o, o => o.nuages))}` : v < 12 || !sens ? force(v)[0].toUpperCase() + force(v).slice(1) + (ciel ? ', ' + J.ciel(m.o[0].code, moy(m.o, o => o.nuages)) : '') : `Vent de ${Math.round(v)} km/h : pars vers ${/^[aeiou]/.test(J.cap(d)) ? 'l\'' : 'le '}${J.cap(d)}, retour poussé`, frise: { bandes: c.bandes }, de: m.a, a: m.b };
   };
 
   /* Champignons : les espèces dont c'est la saison, celles à qui la température convient d'abord, et la pluie des quatorze jours. */
@@ -70,5 +71,57 @@
     return { texte: `En ce moment : ${noms}`, note: !p ? `${en.length} espèce${en.length > 1 ? 's' : ''} en saison` : `${Math.round(p.pluie14)} mm de pluie en 14 jours, ${p.pluie14 >= en[0][1].pluie ? 'c\'est assez' : 'c\'est peu'}${p.tmin3 < -1 ? ' ; il a gelé' : trop ? (p.t7 < en[0][1].temp[0] ? ' ; il fait trop froid' : ' ; il fait trop chaud') : ''}` };
   };
 
-  Object.assign(S.entree, { dires: { estran, plage, oiseaux, dehors, champignons, ronde, creneauEnClair, force, borne } });
+  // ---------- La montagne ----------
+  const NIVEAUX = ['', 'faible', 'limité', 'marqué', 'fort', 'très fort'];
+  const valable = b => b && (!b.valable || Date.parse(b.valable) > Date.now()) ? b : null;
+  /* Ski de randonnée : d'abord le risque d'avalanche du jour, tel que Météo-France le publie, puis où commence la neige.
+     bulletin() → le bulletin du massif (bera.json). Périmé ou absent, on le dit : pas de risque affiché vaut mieux qu'un vieux. */
+  const ski = ({ bulletin }) => async () => {
+    const b = valable(await bulletin()); if (!b) return { texte: 'Pas de bulletin d\'avalanche valable aujourd\'hui', note: 'À lire sur le site de Météo-France avant de partir' };
+    const deux = b.risque2 != null && b.altitude, n = b.risquemaxi || Math.max(b.risque1 || 0, b.risque2 || 0), e = b.enneigement, m = v => v.toLocaleString('fr-FR');
+    return { texte: `Avalanche : risque ${n} sur 5, ${NIVEAUX[n] || ''}`, note: [`${b.nom}${deux && b.risque1 !== b.risque2 ? `, ${b.risque1} sous ${m(b.altitude)} m` : ''}`, e && e.limiteNord ? `neige dès ${m(e.limiteNord)} m au nord, ${m(e.limiteSud || e.limiteNord)} m au sud` : ''].filter(Boolean).join(' · ') };
+  };
+  // Skier en station : l'épaisseur que le bulletin donne à l'altitude des villages (une estimation, pas un relevé), et le temps là-haut.
+  const station = ({ bulletin, stations }) => async J => {
+    const l = []; for (const s of stations) {
+      const b = valable(await bulletin(s.massif)), e = b && b.enneigement, N = e && e.niveaux ? e.niveaux.filter(x => x.alti != null).sort((p, q) => p.alti - q.alti) : []; if (!N.length) continue;
+      const z = s.village, v = N.map(x => [x.alti, ((x.n || 0) + (x.s || 0)) / 2]), lim = ((e.limiteNord || 0) + (e.limiteSud || 0)) / 2; let cm;
+      if (z < lim) cm = 0; else if (z <= v[0][0]) cm = v[0][1] * (v[0][0] > lim ? (z - lim) / (v[0][0] - lim) : 1); else { const i = v.findIndex(x => x[0] >= z); cm = i < 0 ? v[v.length - 1][1] : v[i - 1][1] + (v[i][1] - v[i - 1][1]) * (z - v[i - 1][0]) / (v[i][0] - v[i - 1][0]); }
+      l.push(`${s.nom} ${cm < 5 ? 'sans neige' : cm < 10 ? 'moins de 10 cm' : '≈ ' + Math.round(cm / 10) * 10 + ' cm'}`);
+    }
+    if (!l.length) return null; const o = J.a(Math.max(J.de, J.minuit + 11 * H));
+    return { texte: `Au village : ${l.join(', ')}`, note: `Estimé d'après le bulletin${o ? ` · ${J.ciel(o.code, o.nuages)}, ${force(o.vent)}` : ''}` };
+  };
+  /* Chercher le soleil : de quand à quand il atteint le village, crêtes comprises. horizon : hauteur de la crête tous les 3 degrés
+     (relais/horizon.py) ; ou : le village, en mots (« à Montgirod »). */
+  const soleil = ({ app, point, horizon, ou }) => async J => {
+    const crete = az => { const x = ((az % 360) + 360) % 360 / 3, k = Math.floor(x), f = x - k; return horizon[k % 120] * (1 - f) + horizon[(k + 1) % 120] * f; }, pl = []; let d = null;
+    for (let t = J.lever - H; t <= J.coucher + H; t += 3e5) { const s = app.soleil(new Date(t), point[1], point[0]), oui = s.hauteur > crete(s.azimut) - .25; if (oui && d == null) d = t; if (!oui && d != null) { pl.push([d, t]); d = null; } }
+    if (!pl.length) return { texte: `Le soleil n'atteint pas ${ou.replace(/^à /, '')} aujourd'hui` }; const a = pl[0][0], b = pl[pl.length - 1][1], l = (J.h || []).filter(o => o.t > J.de - H && o.t >= a - H && o.t < b), n = l.length ? l.reduce((s, o) => s + o.nuages, 0) / l.length : null, clair = t => { const o = J.a(t); return o ? borne((98 - o.nuages) / 60) : 1; };
+    const bandes = []; for (const [p, q] of pl) for (let t = p; t < q; t += 18e5) bandes.push([t, Math.min(q, t + 18e5), Math.max(.05, clair(t))]);
+    return { texte: `Soleil ${ou} de ${J.heure(a)} à ${J.heure(b)}`, note: n == null ? 'Crêtes comprises, si le ciel est dégagé' : n > 85 ? 'Mais ciel couvert' : `Crêtes comprises · ${J.ciel(0, n)}`, frise: { bandes } };
+  };
+
+  // ---------- La lumière, la nuit, la mer ----------
+  // Lumière dorée : le soleil à moins de 7 degrés au-dessus de l'horizon ; la prochaine, et le ciel à ce moment-là.
+  const doree = ({ app, point }) => async J => {
+    const l = []; let d = null; for (let t = J.minuit + 3 * H; t <= J.minuit + 23 * H; t += 3e5) { const h = app.soleil(new Date(t), point[1], point[0]).hauteur, oui = h > -.8 && h < 7; if (oui && d == null) d = t; if (!oui && d != null) { l.push([d, t]); d = null; } }
+    const x = l.find(p => p[1] > J.now + 6e5) || l[0]; if (!x) return null; const o = J.a((x[0] + x[1]) / 2);
+    return { texte: `Lumière dorée ${x[0] <= J.now ? `maintenant, jusqu'à ${J.heure(x[1])}` : `de ${J.heure(x[0])} à ${J.heure(x[1])}`}`, note: o ? `${x[0] < J.minuit + 12 * H ? 'Au lever' : 'Au coucher'} · ${J.ciel(o.code, o.nuages)}` : 'Le matin et le soir, soleil bas', frise: { bandes: l.map(p => [p[0], p[1], p === x ? 1 : .3]) }, heure: Math.max(x[0], (x[0] + x[1]) / 2) };
+  };
+  // Les étoiles : la prochaine nuit noire, la Lune, et le ciel prévu.
+  const etoiles = ({ app, point }) => async J => {
+    const n = S.etoiles.nuit(app, point[0], point[1], J.now); if (!n) return { texte: 'Pas de nuit noire en ce moment' };
+    const s = n.sansLune, forte = n.eclairee > .15, libre = !!s && s[1] - s[0] > H, x = forte && libre ? s : [n.a, n.b], o = J.a(x[0] + H), pc = Math.round(n.eclairee * 100);
+    // Une Lune presque pleine toute la nuit : la nuit n'est pas noire, on le dit d'abord.
+    if (forte && !libre) return { texte: `La Lune éclaire toute la nuit, à ${pc} %`, note: `Nuit de ${J.heure(n.a)} à ${J.heure(n.b)}${o ? ' · ' + J.ciel(o.code, o.nuages) : ''}` };
+    const dit = x[0] <= J.now + 6e5 ? `Nuit noire en ce moment, jusqu'à ${J.heure(x[1])}` : `Nuit noire de ${J.heure(x[0])} à ${J.heure(x[1])}`;
+    return { texte: dit, note: [forte ? `Hors de la Lune, éclairée à ${pc} %` : 'Lune fine', o ? J.ciel(o.code, o.nuages) : ''].filter(Boolean).join(' · ') };
+  };
+  // Les phares : leur allumage, au coucher du soleil.
+  const phares = () => async J => J.demain || J.now < J.lever || J.now > J.coucher ? { texte: 'Allumés en ce moment' } : { texte: `Allumés ce soir vers ${ronde(J, J.coucher)}`, note: (o => o ? 'Ciel du soir : ' + J.ciel(o.code, o.nuages) : '')(J.a(J.coucher + H)) };
+  // Une espèce de passage : mois où elle est là, phrase quand elle y est, phrase quand elle n'y est pas.
+  const passage = ({ mois, la, partie, note }) => async () => ({ texte: mois.includes(new Date().getMonth() + 1) ? la : partie, note });
+
+  Object.assign(S.entree, { dires: { estran, plage, oiseaux, dehors, champignons, ski, station, soleil, doree, etoiles, phares, passage, ronde, creneauEnClair, force, borne } });
 })();

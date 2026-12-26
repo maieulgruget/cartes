@@ -38,6 +38,7 @@
     drone: '<path d="M9.500 10h5l1.500 4h-8z"/><path d="M9.500 10.500 5.500 8M14.500 10.500l4-2.500M2.500 7.300h6M15.500 7.300h6M8 14l-2 3.500M16 14l2 3.500"/><circle cx="12" cy="15.500" r="1.500"/>',
     etoiles: '<path d="M19.500 14.600A8 8 0 1 1 9.400 4.500a6.300 6.300 0 0 0 10.100 10.100z"/><path d="m17 3.500.7 1.800 1.800.7-1.800.7-.7 1.800-.7-1.800-1.800-.7 1.800-.7z"/>',
     baleine: '<path d="M2.500 12.500c0 4 3.300 6.500 8 6.500 5 0 8.200-2.800 8.700-7.200 1.300-.2 2.200-1.300 2.300-2.800-1.500-.3-2.600.2-3.300 1.300-.8-1-2-1.400-3.400-.9.300 1.500 1.200 2.400 2.500 2.500-.6 1.400-2 2-3.500 1.800-3-.4-3.800-3.700-7-3.700-2.500 0-4.300 1-4.300 2.500z"/><path d="M7 13h.1M7.500 6.500V4M7.500 6.500C7.500 5 6 4.700 5 5M7.500 6.500C7.500 5 9 4.700 10 5"/>',
+    phare: '<path d="M9.700 9.500h4.600l1.500 11.500H8.200z"/><path d="M9.500 9.500v-3L12 4.500l2.500 2v3z"/><path d="M8.300 9.500h7.400M9 15h6"/><path d="M6.500 6.500 3 5.200M6.500 8.300 3 9.600M17.500 6.500 21 5.200M17.500 8.300 21 9.600"/>',
     marche: '<circle cx="13" cy="4.300" r="1.800"/><path d="m8 21 3-6.500-.5-4.500L8 11.500 7 15M10.500 10l2-1.500 2 3 3 1M11 14.500l3 2.500 1 4"/><path d="M18.500 9.500V21"/>',
     reserve: '<path d="M12 3c4.200 3.200 6.500 6.200 6.500 9.800 0 3.900-2.700 6.700-6.500 6.700s-6.500-2.800-6.500-6.700C5.500 9.200 7.800 6.200 12 3z"/><path d="M12 9.500V22M12 14.500l3-2.500M12 17l-3-2.500"/>',
     bus: '<path d="M4.500 6c0-1 .7-1.700 1.700-1.800a50 50 0 0 1 11.600 0c1 .1 1.700.8 1.700 1.800v10.500c0 .8-.7 1.500-1.500 1.500H6c-.8 0-1.500-.7-1.500-1.500z"/><path d="M4.500 12h15M7 18v2M17 18v2M8 15h.1M16 15h.1"/>'
@@ -69,7 +70,7 @@
     function voir(oui) {
       page.hidden = !oui; document.body.classList.toggle('alentree', oui);
       for (const n of document.body.children) if (n !== page && n.tagName !== 'SCRIPT') n.inert = oui && etroit();
-      if (oui) { $('.en-x').hidden = !dernier; activites.concat(TOUTE).forEach(a => { bloc(a.id).toggleAttribute('data-ici', !!dernier && a === dernier); }); if (app && Date.now() - faits > 6e5) repondre(); }
+      if (oui) { $('.en-x').hidden = !dernier; activites.concat(TOUTE).forEach(a => { bloc(a.id).toggleAttribute('data-ici', !!dernier && a === dernier); }); if (app && faits && Date.now() - faits > 6e5) repondre(); }
     }
     page.addEventListener('click', e => { const b = e.target.closest('.en-b'); if (b) entrer(b.dataset.id); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !page.hidden && dernier) revenir(); });
@@ -84,7 +85,7 @@
       history.pushState({ activite: id, depuis: true }, '', adresse(id)); voir(false); await activer(a);
     }
     function ouvrir() { if (history.state && history.state.activite && history.state.depuis) history.back(); else { history.replaceState(null, '', adresse()); voir(true); } }
-    function revenir() { const a = dernier; if (!a) return; history.pushState({ activite: a.id, depuis: true }, '', adresse(a.id)); voir(false); }   // la carte est restée dessous telle qu'on l'a laissée
+    function revenir() { const a = dernier; if (!a) return; history.pushState({ activite: a.id, depuis: true }, '', adresse(a.id)); voir(false); if (!app.active) app.choisir(null); }   // la carte est restée dessous telle qu'on l'a laissée ; ce qu'elle montre du moment reprend
     $('.en-x').onclick = revenir;
     window.addEventListener('popstate', e => { const a = e.state && parId(e.state.activite); if (!a) { if (!passe || dernier) voir(true); return; } const neuf = a !== actif; voir(false); if (neuf && app) activer(a); });
 
@@ -97,8 +98,8 @@
     }
     async function activer(a) {
       const moi = ++tour; poser(a);
-      if (a === TOUTE) { if (app.active) await app.choisir(null); app.libre(!app.bureau); return; }
-      if (app.bureau) app.libre(false);
+      if (a === TOUTE) { await app.choisir(null); app.libre(!app.bureau); return; }
+      app.libre(false);   // le thème prend de lui-même tout l'écran du téléphone ; refermé, il laisse voir les autres thèmes de l'activité
       try { await (a.ouvrir ? a.ouvrir(app) : app.choisir(a.liste[0])); } catch (x) { console.error(x); if (moi === tour && !app.active) app.choisir(a.liste[0]); }
     }
 
@@ -148,7 +149,7 @@
     async function repondre() {
       faits = Date.now(); let J; try { J = await journee(); } catch (x) { console.warn('Entrée', x); return; }
       const o = J.a(J.demain ? J.minuit + 14 * H : J.now), quel = new Date(J.minuit + 12 * H).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: F });
-      $('.en-jour').textContent = (J.demain ? 'Demain, ' : '') + quel + (o ? ` · ${Math.round(o.temp)}°, ${ciel(o.code, o.nuages)}, vent ${Math.round(o.vent)} km/h` : '');
+      $('.en-jour').textContent = (J.demain ? 'Demain, ' : '') + quel + (o ? ` · ${E.altitude ? `à ${E.altitude.toLocaleString('fr-FR')} m : ` : ''}${Math.round(o.temp)}°, ${ciel(o.code, o.nuages)}, vent ${Math.round(o.vent)} km/h` : '');
       if (activites.some(a => a.frise !== false && a.dire)) axe(J);
       for (const a of activites) if (a.dire) Promise.resolve().then(() => a.dire(J)).then(r => {
         const d = bloc(a.id).querySelector('.en-dit'); if (!r || !r.texte) return;
@@ -161,14 +162,14 @@
       page, passe,
       // La carte existe : l'entrée prend sa place dans son interface.
       brancher(a) {
-        app = a; const rang = document.querySelector('.bas .questions'); rang.before(puces);
+        app = a; const rang = document.querySelector('.bas .questions'); rang.before(puces); if (!page.hidden) voir(true);   // l'interface vient d'être posée : elle passe à son tour sous la page
         app.auChoix(q => {
           [...puces.children].forEach(b => b.setAttribute('aria-pressed', String(b._q === q)));
           // Un thème venu d'ailleurs (la recherche) : on est de nouveau sur toute la carte.
           if (q && actif && actif !== TOUTE && !actif.liste.includes(q)) { poser(TOUTE); history.replaceState(Object.assign({}, history.state, { activite: 'toute' }), '', adresse('toute')); }
         });
       },
-      get active() { return actif && actif !== TOUTE ? actif : null; }, get visible() { return !page.hidden; },
+      get active() { return actif && actif !== TOUTE ? actif : null; }, get visible() { return !page.hidden; }, get couvre() { return !page.hidden && etroit(); },   // couvre : rien de la carte ne se voit, inutile de l'animer
       picto: () => trait(PICTOS[actif ? actif.picto : 'carte'] || PICTOS.carte),
       voisins: q => actif && actif !== TOUTE && actif.liste.includes(q) ? actif.liste : null,
       // La vigilance météo, que la page couvrirait : sa phrase sous la date, et le détail pour les réponses (J.alerte). Arrivée après elles, elle les fait refaire.
@@ -182,5 +183,7 @@
       }
     };
   };
+  // Une activité s'ouvre sur une vue à elle : un des géosignets de la carte, par son nom.
+  S.entree.vue = (app, nom, zoom) => { const v = (app.cfg.signets || []).find(x => x.nom === nom); if (v) app.map.jumpTo({ center: v.centre, zoom: zoom || v.zoom, pitch: v.pitch || 0, bearing: v.bearing || 0 }); };
   S.entree.ciel = ciel; S.entree.cap = cap;
 })();

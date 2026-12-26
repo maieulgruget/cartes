@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/entree.js"></script>
+<script src="../socle/entree-dires.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/direct.js"></script>
 <script src="../socle/previsions.js"></script>
@@ -44,6 +46,13 @@
     recherche: { centre: [6.2500, 45.8500], rayonKm: 60, profil: 'montagne', deps: ['74'] },
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
     fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
+    /* L'entrée par activité (socle/entree.js). Le temps y est lu à 1500 m, là où l'on va, pas au village. */
+    entree: { point: [6.123, 45.899], altitude: 1500, apercu: '../apercus/annecy.webp', tout: 'Aussi le vent en altitude, la forêt, les cartes anciennes', activites: [
+      { id: 'ski', nom: 'Ski de randonnée', picto: 'ski', attend: 'Le risque d\'avalanche, la neige, l\'itinéraire' },
+      { id: 'station', nom: 'Skier en station', picto: 'station', attend: 'La neige au village et en haut' },
+      { id: 'marche', nom: 'Marcher', picto: 'marche', attend: 'Les bonnes heures, les refuges, un itinéraire' },
+      { id: 'soleil', nom: 'Chercher le soleil', picto: 'soleil', attend: 'Quand il passe la crête, et sur quels versants' }
+    ] },
     maison: { nom: 'Annecy', centre: [6.1230, 45.8990], zoom: 13.5 },
     signets: [
       { nom: 'Le lac et ses montagnes', note: 'vue d\'ensemble', centre: [6.2000, 45.8450], zoom: 10.9, pitch: 50, bearing: 0 },
@@ -445,6 +454,17 @@
   // « Gel ») ni les ombres portées (thème « Ombres ») : elles chargeaient le fond.
   const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
+
+  // ---------- L'entrée : ce que chaque activité garde de la carte, et ce qu'elle répond d'avance (socle/entree-dires.js) ----------
+  const { dires } = Socle.entree, bulletin = async id => { await lireBera(); return bera && bera.massifs[id || massif]; };
+  app.entree.regler('ski', { themes: [qPentes, qTrace, 'Épaisseur', 'Gel', 'Refuges', 'Prévisions'], dire: dires.ski({ bulletin }),
+    ouvrir() { Socle.entree.vue(app, 'Aravis : combes de La Clusaz', 13.4); return app.choisir(qPentes); } });
+  app.entree.regler('station', { themes: [qStations, 'Prévisions', 'Vent', 'Ensoleillement', 'Bus'], dire: dires.station({ bulletin, stations: [STATIONS[0], STATIONS[3]] }) });
+  app.entree.regler('marche', { themes: [qTrace, 'Prévisions', 'Ensoleillement', 'Refuges', 'Bus'], dire: dires.dehors({ ventMax: 38, froid: -8, ciel: .3 }) });
+  app.entree.regler('soleil', { themes: ['Ensoleillement', 'Ombres', 'Voir d\'ici', 'Prévisions'], dire: dires.soleil({ app, point: [6.123, 45.899], ou: 'à Annecy',
+    // Hauteur de la crête tous les 3 degrés, depuis le nord, vue du village : python3 relais/horizon.py 6.123 45.899
+    horizon: [2.5, 2.3, 2.1, 1.8, 1.9, 2.2, 2.4, 1.6, 1.7, 1.7, 1.8, 1.7, 1.8, 1.9, 1.8, 2.4, 3.7, 5.2, 5.6, 7.1, 7.2, 7.2, 7.3, 6.7, 6.6, 6.9, 8.6, 9.7, 10.2, 10.2, 9.5, 9.7, 8.4, 8, 7.5, 7.5, 7, 6.9, 7.4, 6.6, 6.2, 6.9, 6.2, 6.8, 6.5, 6.2, 6.4, 6.2, 6.4, 6.4, 6.6, 6.9, 7.4, 7.8, 8.1, 8.4, 8.7, 8.9, 8.8, 8.6, 7.7, 7.9, 7.5, 6.3, 5.6, 5.2, 5, 3, 2.4, 2.3, 2.2, 2, 2.1, 2.1, 2.1, 2, 2, 2.1, 2.3, 2.5, 2.5, 2.4, 2.4, 2.3, 2.4, 2.3, 2.3, 2.2, 2.3, 2.6, 2.6, 2.2, 2.1, 2.2, 2.1, 1.7, 1.7, 1.6, 1.7, 1.8, 1.8, 1.7, 1.4, 1.3, 1, 0.6, 2.3, 3, 2.1, 2.1, 2.3, 2.5, 2.8, 2.9, 2.7, 2.4, 2.1, 1.9, 2.1, 2.3] }) });
+  app.entree.prete();
 })();
 </script>
 </body>

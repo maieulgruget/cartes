@@ -24,6 +24,8 @@
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
 <script src="../socle/lod2.js?v=4"></script>   <!-- ?v= : le format des dalles ; à changer avec lui, pour que le navigateur ne garde pas l'ancien module -->
+<script src="../socle/entree.js"></script>
+<script src="../socle/entree-dires.js"></script>
 <script src="../socle/maree.js"></script>
 <script src="../socle/passages.js"></script>
 <script src="../socle/mer.js"></script>
@@ -53,6 +55,13 @@
     toitDefaut: 'ardoise',
     lod2: '../baie/lod2/',
     recherche: { centre: [-2.68, 48.53], rayonKm: 40, profil: 'cote', deps: ['22'] },
+    // L'entrée par activité (socle/entree.js) : ce qu'un visiteur vient chercher.
+    entree: { point: [-2.6746, 48.5172], apercu: '../apercus/maison-baie.webp', tout: 'Aussi les poissons, les fonds, la montée des eaux', activites: [
+      { id: 'oiseaux', nom: 'Voir des oiseaux', picto: 'oiseaux', attend: 'Où aller, et au bon moment' },
+      { id: 'reserve', nom: 'Découvrir la réserve', picto: 'reserve', attend: 'Où elle est, ses règles, et là où les oiseaux ont besoin de calme', frise: false },
+      { id: 'estran', nom: 'Marcher sur l\'estran', picto: 'estran', attend: 'Jusqu\'où, et l\'heure où la mer revient' },
+      { id: 'venir', nom: 'Venir à la Maison de la Baie', picto: 'bus', attend: 'Les bus, et le temps qu\'il fera', frise: false }
+    ] },
     maison: { nom: 'Maison de la Baie', centre: [-2.67463, 48.51721], zoom: 15 },
     signets: [
       { nom: 'Le fond de la baie', note: 'toute la réserve, d\'Yffiniac à Morieux', centre: [-2.6850, 48.5300], zoom: 12.4, pitch: 0, bearing: 0 },
@@ -194,6 +203,7 @@
   famille('La réserve', qQuietude);
   famille('Venir', Socle.bus.theme({ url: '../transports/baie.json', reseaux: "Le réseau TUB de Saint-Brieuc et les cars BreizhGo des Côtes-d'Armor" }));   // le bus d'après les horaires ; l'itinéraire a son option « En bus »
 
+  let laMaree = null, lesIlots = null, sorties = null;   // ce dont l'entrée a besoin pour répondre d'avance
   // ====================== La mer et les oiseaux ======================
   await (async function () {
   // La marée : lecture, calage sur le marégraphe et calcul d'un jour quelconque sont dans socle/maree.js, communs à toutes les cartes.
@@ -345,7 +355,7 @@
     let d = ''; pts.forEach((p, i) => { if (p[1] === p[1]) d += (d ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); });
     // créneaux à sec, avec la marge
     let bandes = '', deb = null; const seuil = z - marge;
-    for (const p of pts) { const sec = p[1] < seuil; if (sec && deb == null) deb = p[0]; if ((!sec || p === pts[pts.length - 1]) && deb != null) { bandes += `<rect x="${X(deb).toFixed(1)}" y="${haut}" width="${Math.max(1, X(p[0]) - X(deb)).toFixed(1)}" height="${H - haut - bas}" fill="#2a9d8f" opacity="0.32"/><text x="${((X(deb) + X(p[0])) / 2).toFixed(1)}" y="${haut + 10}" font-size="8.5" fill="#bfeee6" text-anchor="middle">${hhmm(deb)}–${hhmm(p[0])}</text>`; deb = null; } }
+    for (const p of pts) { const sec = p[1] < seuil; if (sec && deb == null) deb = p[0]; if ((!sec || p === pts[pts.length - 1]) && deb != null) { bandes += `<rect x="${X(deb).toFixed(1)}" y="${haut}" width="${Math.max(1, X(p[0]) - X(deb)).toFixed(1)}" height="${H - haut - bas}" fill="#2a9d8f" opacity="0.32"/><text x="${((X(deb) + X(p[0])) / 2).toFixed(1)}" y="${haut + 10}" font-size="8.5" fill="#bfeee6" text-anchor="middle">${hhmm(deb)}–${hhmm(p[0] - (sec ? 0 : 3e5))}</text>`; deb = null; } }
     // repères : toutes les six heures, et le changement de jour
     let axes = ''; const d0 = new Date(t0); d0.setMinutes(0, 0, 0);
     for (let t = d0.getTime(); t <= t0 + T; t += 36e5) { if (t < t0) continue; const hh = new Date(t).getHours(); if (hh % 6) continue; axes += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${haut}" y2="${H - bas}" stroke="currentColor" opacity="${hh ? 0.12 : 0.4}"/><text x="${X(t).toFixed(1)}" y="${H - bas + 10}" font-size="8.5" fill="currentColor" opacity="0.75" text-anchor="middle">${hh} h</text>${hh === 0 ? `<text x="${(X(t) + 3).toFixed(1)}" y="${H - 3}" font-size="9" fill="currentColor" opacity="0.9">${jour(t + 36e5)}</text>` : ''}`; }
@@ -354,7 +364,7 @@
       ${bandes}${axes}
       <text x="2" y="${Y(hi) + 4}" font-size="8.5" fill="currentColor" opacity="0.75">${hi} m</text><text x="2" y="${Y(lo) + 2}" font-size="8.5" fill="currentColor" opacity="0.75">${lo} m</text>
       <line x1="${gx}" x2="${W - dx}" y1="${Y(z).toFixed(1)}" y2="${Y(z).toFixed(1)}" stroke="#d6be8c" stroke-width="1.6"/><text x="${W - dx}" y="${(Y(z) - 3).toFixed(1)}" font-size="8.5" fill="#d6be8c" text-anchor="end">le point : ${m(z)}</text>
-      <line x1="${gx}" x2="${W - dx}" y1="${Y(seuil).toFixed(1)}" y2="${Y(seuil).toFixed(1)}" stroke="#d6be8c" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/><text x="${gx + 2}" y="${(Y(seuil) + 9).toFixed(1)}" font-size="8" fill="#d6be8c" opacity="0.85">avec 50 cm de marge</text>
+      <line x1="${gx}" x2="${W - dx}" y1="${Y(seuil).toFixed(1)}" y2="${Y(seuil).toFixed(1)}" stroke="#d6be8c" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/><text x="${W - dx}" y="${(Y(seuil) + 9).toFixed(1)}" font-size="8" fill="#d6be8c" opacity="0.85" text-anchor="end">avec 50 cm de marge</text>
       <text x="${gx + 2}" y="${haut + 20}" font-size="8.5" fill="#6fb3e0">la mer</text>
       <path d="${d}" fill="none" stroke="#6fb3e0" stroke-width="2" stroke-linejoin="round"/>${ici}</svg>
       <p class="petit2" style="margin:0">Une seule courbe : la hauteur de la mer. Quand elle passe sous le trait en tirets, le point est à sec (bandes vertes).</p>`;
@@ -376,7 +386,7 @@
     const k = app.indice(g, ll.lng, ll.lat), z = k < 0 ? NaN : g.z[k];
     if (!(z === z)) { dire('Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
-    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
+    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t - 3e5]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
     const suiv = plages.find(p => p[1] > Date.now()) || plages[0];
     cible.innerHTML = (plages.length ? `À sec ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>` : niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures' : 'Il reste sous l\'eau dans les 48 heures') + `, sol à <span class="fort">${m(z)}</span>.`;
@@ -874,7 +884,8 @@
     [q1, q4, q3, q2].forEach(q => famille('Mer', q));
     famille('Mer', P.themes.profondeurs);
     // Vie de la baie : ce qu'on peut y croiser, pour le plaisir de savoir, pas pour la pêche.
-    famille('Nature', Socle.sortiesOiseaux({ maree: { lire: maree, niveau, extremes } }));
+    laMaree = { lire: maree, niveau, extremes }; lesIlots = ilots;
+    sorties = Socle.sortiesOiseaux({ maree: laMaree }); famille('Nature', sorties);
     famille('Nature', q6);
     famille('Nature', P.themes.poissons);
     famille('Nature', qCoq);
@@ -905,6 +916,17 @@
   Socle.direct.installer(app, { vent: false });
   // De près, les vagues du moment en volume (allumées d'office, « Vagues » dans la liste des fonds).
   Socle.vaguesDuMoment(app, laMer, { points: [{ nom: 'au large de Saint-Quay', p: [-2.75, 48.67] }, { nom: 'au milieu de la baie', p: [-2.62, 48.62] }, { nom: 'au large d\'Erquy', p: [-2.45, 48.68] }, { nom: 'au large de Bréhat', p: [-2.95, 48.90] }, { nom: 'au large de Fréhel', p: [-2.30, 48.72] }], large: [-3.4, 48.45, -2.0, 49.0], ou: 'de Bréhat au cap Fréhel', defaut: false });
+
+  // ---------- L'entrée : ce que chaque activité garde de la carte, et ce qu'elle répond d'avance ----------
+  const { dires } = Socle.entree; let sortie = null;
+  const cadrer = (o, s, e, n) => app.map.fitBounds([[o, s], [e, n]], { padding: app.marges({ top: 130, bottom: 230, left: 24, right: 60 }), pitch: 0, bearing: 0, duration: 0 });
+  app.entree.regler('oiseaux', { sans: ['vagues', 'bati'], themes: [sorties, 'Oiseaux vus', 'Calme', 'Marée'], dire: dires.oiseaux({ theme: sorties, app, chez: app.cfg.maison.centre, garder: x => { sortie = x; } }), ouvrir: () => sortie ? sorties.montrer(app, sortie.id) : app.choisir(sorties) });
+  app.entree.regler('reserve', { sans: ['vagues', 'bati'], themes: [qReserve, qQuietude, 'Estran', 'Coquillages', 'Algues vertes'],
+    ouvrir() { cadrer(-2.735, 48.495, -2.60, 48.565); return app.choisir(qReserve); } });
+  app.entree.regler('estran', { sans: ['arbres', 'bati'], themes: ['Passage', 'Réserve', 'Marée', 'Estran'], dire: dires.estran({ maree: laMaree, ilots: lesIlots }),
+    ouvrir() { cadrer(-2.86, 48.49, -2.40, 48.68); return app.choisir(app.questions.find(q => q.theme === 'Passage')); } });
+  app.entree.regler('venir', { sans: ['vagues'], themes: ['Bus', 'Prévisions', 'Vent'] });
+  app.entree.prete();
 })();
 </script>
 </body>

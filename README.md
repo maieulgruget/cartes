@@ -303,6 +303,17 @@ Choisir une espèce, ou toucher un poisson, cerne de doré là où son milieu ex
 
 Au-delà du secteur de la baie, les milieux couvrent toute la côte bretonne : profondeur et nature du fond tous les kilomètres (`plongee-baie/large/habitats.json`, écrit par `relais/mer_bretagne.py`, 28 000 points jusqu'à 90 m d'eau), lus à l'ouverture de « Poissons ». Plus grossier que la baie : la fiche d'un point dit « environ ».
 
+### L'entrée par activité (`socle/entree.js`, `socle/entree-dires.js`)
+Une carte qui sert à plusieurs choses s'ouvre sur une page courte : une activité par bloc, sa réponse du jour dessous, et une frise des heures commune à tous les blocs. Toucher un bloc mène à la même carte, réglée pour lui : quatre à six thèmes, une vue, les boutons utiles. « Toute la carte » garde l'ensemble. Une activité n'est qu'un réglage : aucun thème n'est recopié.
+- **Où** : La baie, Marées, Maison de la Baie, Montgirod, Annecy, La Réunion. Pas sur les cartes d'une seule activité (champignons, plongée, voile, vagues, étoiles, baleines) : ce serait un toucher de plus. Provence a déjà son accueil.
+- **Déclarer** : `entree: { point, fuseau, altitude, apercu, tout, activites: [{ id, nom, picto, attend }] }` dans `Socle.creer`, puis en fin de page `app.entree.regler(id, { themes, dire, ouvrir, sans })` et `app.entree.prete()`. Les pictogrammes sont dans `entree.js`.
+- **Répondre** : `Socle.entree.dires` a une réponse par activité (estran, plage, oiseaux, dehors, champignons, ski, station, soleil, doree, etoiles, phares, passage). Chacune reçoit la journée `J` (lever, coucher, prévision, vigilance) et rend `{ texte, note, frise }`, ou rien : la phrase d'attente reste alors. Après le coucher du soleil, toutes parlent du lendemain. Par vent fort ou vigilance vagues-submersion, aucun îlot n'est annoncé.
+- **Adresses** : `?activite=estran` ouvre droit dans l'activité ; un lien vers un thème ne passe pas par l'entrée. Le geste « retour » y ramène.
+- **Soleil d'un village** : `python3 relais/horizon.py 6.7368 45.5923` donne la crête tous les 3 degrés, à coller dans la page.
+
+### Les îlots à pied sec (`socle/passages.js`, `relais/passages.py` ; thème « Passage »)
+Trois îlots se rejoignent à pied : la Comtesse, le Verdelet, Saint-Michel. `python3 relais/passages.py` cherche sur le RGE ALTI le chemin le plus haut entre la plage et l'îlot, et garde son point le plus bas : le seuil (+3,05 m, −3,90 m, −1,05 m). La page le compare à la marée, avec 50 cm de marge, et donne les heures. À refaire si un relevé plus récent paraît : un sillon de galets bouge.
+
 ### Sorties oiseaux (`socle/sorties-oiseaux.js`, La baie, Marées, Maison de la Baie)
 « Quelle sortie oiseaux en ce moment ? » Les oiseaux par ce qu'on va faire et par saison : vingt sorties, de la baie de Lannion à celle de Lancieux et jusque dans les bois de l'intérieur, en huit activités (l'affût à marée haute, la vasière à marée basse, les falaises, le large, l'aube en forêt, le crépuscule, les étangs, le bateau). Le mois choisi garde les sorties de saison ; celles du mois en cours sont rangées par leur prochain bon moment, calculé d'après la marée ou le soleil. Un lieu touché donne sa saison, quand y aller, ce qu'on y voit, la règle à suivre pour ne pas déranger, et les espèces signalées là ce mois-ci.
 

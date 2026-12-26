@@ -19,7 +19,7 @@
     const lire = () => L || (L = fetch(opts.donnees).then(r => { if (!r.ok) throw new Error('passages ' + r.status); return r.json(); }).catch(e => { L = null; throw e; }));
     function fenetres(s, seuil, t0, duree = 48 * H) {
       const out = []; let deb = null; const z = seuil - MARGE;
-      for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + duree; t += 3e5) { const sec = opts.maree.niveau(s, t) < z; if (sec && deb == null) deb = t; if (!sec && deb != null) { out.push([deb, t]); deb = null; } }
+      for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + duree; t += 3e5) { const sec = opts.maree.niveau(s, t) < z; if (sec && deb == null) deb = t; if (!sec && deb != null) { out.push([deb, t - 3e5]); deb = null; } }   // la fin est la dernière heure encore sûre, pas la première qui ne l'est plus
       if (deb != null) out.push([deb, t0 + duree]); return out;
     }
     // En clair : « aujourd'hui de 12 h 40 à 17 h 30 ». Un créneau commencé se dit par sa fin ; de nuit, on le dit aussi.
@@ -44,6 +44,11 @@
         map.addLayer({ id: 'passage-ligne', type: 'line', source: 'passage', filter: ['==', ['get', 'k'], 'ligne'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': '#f0c65a', 'line-width': 3.4, 'line-dasharray': [1.2, 1.6] } });
         map.addLayer({ id: 'passage-bas', type: 'circle', source: 'passage', filter: ['==', ['get', 'k'], 'bas'], paint: { 'circle-radius': 7, 'circle-color': '#c0563f', 'circle-stroke-color': '#fff', 'circle-stroke-width': 2 } });
       }
+      // Le bloc du bas prend d'abord sa place : le chemin se cadre dans ce qui reste.
+      setTimeout(() => cadrer(p), 260);
+    }
+    function cadrer(p) {
+      if (!map.getSource('passage')) return;
       const x = p.trace.map(q => q[0]), y = p.trace.map(q => q[1]), pil = document.querySelector('.pilote.plein'), t = pil && pil.querySelector('.p-tete'), b = pil && pil.querySelector('.p-bas');
       map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], { padding: app.marges({ top: (t ? t.getBoundingClientRect().bottom : 90) + 30, bottom: b ? Math.min(innerHeight * .6, innerHeight - b.getBoundingClientRect().top) + 30 : Math.round(innerHeight * .45), left: 40, right: 70 }), maxZoom: 16, pitch: 0, bearing: 0, duration: 1100 });
     }

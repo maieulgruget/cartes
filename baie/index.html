@@ -263,7 +263,7 @@
     let d = ''; pts.forEach((p, i) => { if (p[1] === p[1]) d += (d ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1); });
     // créneaux à sec, avec la marge
     let bandes = '', deb = null; const seuil = z - marge;
-    for (const p of pts) { const sec = p[1] < seuil; if (sec && deb == null) deb = p[0]; if ((!sec || p === pts[pts.length - 1]) && deb != null) { bandes += `<rect x="${X(deb).toFixed(1)}" y="${haut}" width="${Math.max(1, X(p[0]) - X(deb)).toFixed(1)}" height="${H - haut - bas}" fill="#2a9d8f" opacity="0.32"/><text x="${((X(deb) + X(p[0])) / 2).toFixed(1)}" y="${haut + 10}" font-size="8.5" fill="#bfeee6" text-anchor="middle">${hhmm(deb)}–${hhmm(p[0])}</text>`; deb = null; } }
+    for (const p of pts) { const sec = p[1] < seuil; if (sec && deb == null) deb = p[0]; if ((!sec || p === pts[pts.length - 1]) && deb != null) { bandes += `<rect x="${X(deb).toFixed(1)}" y="${haut}" width="${Math.max(1, X(p[0]) - X(deb)).toFixed(1)}" height="${H - haut - bas}" fill="#2a9d8f" opacity="0.32"/><text x="${((X(deb) + X(p[0])) / 2).toFixed(1)}" y="${haut + 10}" font-size="8.5" fill="#bfeee6" text-anchor="middle">${hhmm(deb)}–${hhmm(p[0] - (sec ? 0 : 3e5))}</text>`; deb = null; } }
     // repères : toutes les six heures, et le changement de jour
     let axes = ''; const d0 = new Date(t0); d0.setMinutes(0, 0, 0);
     for (let t = d0.getTime(); t <= t0 + T; t += 36e5) { if (t < t0) continue; const hh = new Date(t).getHours(); if (hh % 6) continue; axes += `<line x1="${X(t).toFixed(1)}" x2="${X(t).toFixed(1)}" y1="${haut}" y2="${H - bas}" stroke="currentColor" opacity="${hh ? 0.12 : 0.4}"/><text x="${X(t).toFixed(1)}" y="${H - bas + 10}" font-size="8.5" fill="currentColor" opacity="0.75" text-anchor="middle">${hh} h</text>${hh === 0 ? `<text x="${(X(t) + 3).toFixed(1)}" y="${H - 3}" font-size="9" fill="currentColor" opacity="0.9">${jour(t + 36e5)}</text>` : ''}`; }
@@ -272,7 +272,7 @@
       ${bandes}${axes}
       <text x="2" y="${Y(hi) + 4}" font-size="8.5" fill="currentColor" opacity="0.75">${hi} m</text><text x="2" y="${Y(lo) + 2}" font-size="8.5" fill="currentColor" opacity="0.75">${lo} m</text>
       <line x1="${gx}" x2="${W - dx}" y1="${Y(z).toFixed(1)}" y2="${Y(z).toFixed(1)}" stroke="#d6be8c" stroke-width="1.6"/><text x="${W - dx}" y="${(Y(z) - 3).toFixed(1)}" font-size="8.5" fill="#d6be8c" text-anchor="end">le point : ${m(z)}</text>
-      <line x1="${gx}" x2="${W - dx}" y1="${Y(seuil).toFixed(1)}" y2="${Y(seuil).toFixed(1)}" stroke="#d6be8c" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/><text x="${gx + 2}" y="${(Y(seuil) + 9).toFixed(1)}" font-size="8" fill="#d6be8c" opacity="0.85">avec 50 cm de marge</text>
+      <line x1="${gx}" x2="${W - dx}" y1="${Y(seuil).toFixed(1)}" y2="${Y(seuil).toFixed(1)}" stroke="#d6be8c" stroke-width="1" stroke-dasharray="3 3" opacity="0.8"/><text x="${W - dx}" y="${(Y(seuil) + 9).toFixed(1)}" font-size="8" fill="#d6be8c" opacity="0.85" text-anchor="end">avec 50 cm de marge</text>
       <text x="${gx + 2}" y="${haut + 20}" font-size="8.5" fill="#6fb3e0">la mer</text>
       <path d="${d}" fill="none" stroke="#6fb3e0" stroke-width="2" stroke-linejoin="round"/>${ici}</svg>
       <p class="petit2" style="margin:0">Une seule courbe : la hauteur de la mer. Quand elle passe sous le trait en tirets, le point est à sec (bandes vertes).</p>`;
@@ -294,7 +294,7 @@
     const k = app.indice(g, ll.lng, ll.lat), z = k < 0 ? NaN : g.z[k];
     if (!(z === z)) { dire('Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
-    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
+    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t - 3e5]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
     const suiv = plages.find(p => p[1] > Date.now()) || plages[0];
     cible.innerHTML = (plages.length ? `À sec ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>` : niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures' : 'Il reste sous l\'eau dans les 48 heures') + `, sol à <span class="fort">${m(z)}</span>.`;

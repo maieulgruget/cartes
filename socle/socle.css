@@ -792,7 +792,7 @@ body.bureau .geolegende { left: auto; right: 66px; width: 440px; bottom: 16px; }
 .entree::-webkit-scrollbar { display: none; }
 .entree:not([hidden]) { display: flex; flex-direction: column; }
 .entree[hidden] { display: none; }
-.en-haut { position: relative; flex: 1 0 auto; max-height: calc(290px + env(safe-area-inset-top)); display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(150px + env(safe-area-inset-top)); padding: calc(56px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left));
+.en-haut { position: relative; flex: 1 0 auto; max-height: calc(max(250px, 38vh) + env(safe-area-inset-top)); display: flex; flex-direction: column; justify-content: flex-end; min-height: calc(150px + env(safe-area-inset-top)); padding: calc(56px + env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 14px max(18px, env(safe-area-inset-left));
   background: linear-gradient(rgba(14, 22, 34, .42), rgba(14, 22, 34, .3) 38%, var(--bg)), var(--vue, none) center 34% / cover; }
 .en-cartes, .en-x { position: absolute; top: calc(10px + env(safe-area-inset-top)); background: rgba(14, 23, 38, .72); border-color: transparent; min-height: 40px; font-size: 14px; }
 .en-cartes { left: max(12px, env(safe-area-inset-left)); padding: 8px 15px 8px 12px; }

@@ -23,6 +23,8 @@
 <link rel="stylesheet" href="../socle/socle.css">
 <script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script src="../socle/socle.js"></script>
+<script src="../socle/entree.js"></script>
+<script src="../socle/entree-dires.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/direct.js"></script>
 <script src="../socle/previsions.js"></script>
@@ -45,6 +47,13 @@
     recherche: { centre: [6.7368, 45.5923], rayonKm: 60, profil: 'montagne', deps: ['73'] },
     fondsExclus: ['cassini'],   // la Savoie n'était pas française au XVIIIe siècle : la carte de Cassini ne la couvre pas
     fondsEnPlus: ['pentes'],   // les pentes de plus de 30° de l'IGN, sur la carte au 1/25 000 : le fond de préparation d'une sortie à skis
+    /* L'entrée par activité (socle/entree.js). Le temps y est lu à 1800 m, là où l'on va, pas au village. */
+    entree: { point: [6.7368, 45.5923], altitude: 1800, apercu: '../apercus/tarentaise.webp', tout: 'Aussi le vent en altitude, la forêt, les cartes anciennes', activites: [
+      { id: 'ski', nom: 'Ski de randonnée', picto: 'ski', attend: 'Le risque d\'avalanche, la neige, l\'itinéraire' },
+      { id: 'station', nom: 'Skier en station', picto: 'station', attend: 'La neige au village et en haut' },
+      { id: 'marche', nom: 'Marcher', picto: 'marche', attend: 'Les bonnes heures, les refuges, un itinéraire' },
+      { id: 'soleil', nom: 'Chercher le soleil', picto: 'soleil', attend: 'Quand il passe la crête, et sur quels versants' }
+    ] },
     maison: { nom: 'Montgirod', centre: [6.7368, 45.5923], zoom: 15 },
     fond: 'plan', volumes: [],   // s'ouvre sur le Plan HD, avec la neige du jour ; arbres et bâtiments à la demande
     lod2: 'lod2/', toitDefaut: 'ardoise',   // toits en pente reconstruits (Roofer) sur les villages des Chapelles, affichés d'office de près ; toit inconnu : gris, comme la lauze et le bac acier du pays
@@ -425,6 +434,18 @@
   // « Gel ») ni les ombres portées (thème « Ombres ») : elles chargeaient le fond.
   const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
   app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
+
+  // ---------- L'entrée : ce que chaque activité garde de la carte, et ce qu'elle répond d'avance (socle/entree-dires.js) ----------
+  const { dires } = Socle.entree, bulletin = async id => { await lireBera(); return bera && bera.massifs[id || massif]; };
+  app.entree.regler('ski', { themes: [qPentes, qTrace, 'Épaisseur', 'Gel', 'Refuges', 'Prévisions'], dire: dires.ski({ bulletin }),
+    ouvrir() { Socle.entree.vue(app, 'Dôme de Vaugelaz'); return app.choisir(qPentes); } });
+  app.entree.regler('station', { themes: [qStations, 'Prévisions', 'Vent', 'Ensoleillement', 'Bus'], dire: dires.station({ bulletin, stations: [Object.assign({ massif: '6' }, STATIONS[0]), Object.assign({ massif: '6' }, STATIONS[1])] }),
+    ouvrir() { map.jumpTo({ center: [6.845, 45.56], zoom: 10.8, pitch: 30, bearing: 0 }); return app.choisir(qStations); } });
+  app.entree.regler('marche', { themes: [qTrace, 'Prévisions', 'Ensoleillement', 'Refuges', 'Bus'], dire: dires.dehors({ ventMax: 38, froid: -8, ciel: .3 }) });
+  app.entree.regler('soleil', { themes: ['Ensoleillement', 'Ombres', 'Voir d\'ici', 'Prévisions'], dire: dires.soleil({ app, point: [6.7368, 45.5923], ou: 'à Montgirod',
+    // Hauteur de la crête tous les 3 degrés, depuis le nord, vue du village : python3 relais/horizon.py 6.7368 45.5923
+    horizon: [17.1, 14.6, 14.6, 13.9, 12.9, 12.9, 12.9, 12.3, 12.3, 12.3, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 9.8, 8.2, 8.2, 8.2, 6.1, 6.1, 5.6, 6.2, 6.7, 7.1, 7.9, 8.8, 9.5, 10.8, 11.3, 11.3, 11.5, 11.3, 11.2, 11.3, 11.6, 11.3, 11.2, 11.9, 11.3, 12, 11.3, 10.5, 9.2, 8.4, 7.9, 7.9, 9, 9.8, 9.6, 10.7, 9.6, 9.3, 8.9, 8, 6.9, 7.9, 8.4, 8.6, 8.9, 8.4, 7.9, 8.1, 7.9, 6, 6.3, 5.8, 5.4, 5.5, 5.4, 4.6, 5.3, 6, 7.2, 8, 8.7, 9.4, 10.3, 11.1, 12.8, 12.9, 13.5, 14.1, 15.4, 15.8, 15.8, 17.3, 18.5, 18.5, 18.7, 20.2, 20.8, 21.5, 24.2, 25.2, 25.2, 22.8, 22.9, 24.3, 25.1, 25.8, 23.7, 23.7, 24, 24.4, 25.1, 23.8, 23.9, 23.9, 23.9, 21.9, 21.6, 21.6, 21.3, 20.2, 19.7] }) });
+  app.entree.prete();
 })();
 </script>
 </body>
