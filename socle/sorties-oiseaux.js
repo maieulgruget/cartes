@@ -46,6 +46,16 @@
         classer(app); if (choisi) decrire(app); else if (map.getZoom() > 11.5 || map.getZoom() < 7.8) map.easeTo({ center: [-2.72, 48.62], zoom: 8.9, pitch: 0, duration: 1000 });
         if (opts.maree) { q._maree = await opts.maree.lire().catch(() => null); if (app.active === q) { classer(app); if (choisi) decrire(app); } }   // la marée arrive après : les moments se complètent
       },
+      /* La prochaine sortie où l'on peut être à temps, pour la page d'entrée : on compte dix minutes, plus la route à 45 km/h à vol
+         d'oiseau, et il doit rester trois quarts d'heure sur place. À moins d'une heure et demie d'écart, la plus proche l'emporte. */
+      async prochaine(app, chez) {
+        await lire(); if (opts.maree && !q._maree) q._maree = await opts.maree.lire().catch(() => null);
+        const n = Date.now(), m0 = new Date().getMonth() + 1, l = [];
+        for (const s of D.sorties) { if (!s.m.includes(m0)) continue; const d = app.distKm(chez, s.c), arrive = n + 6e5 + d / 45 * H; if (d > 40) continue; const m = (moments(app, s) || []).find(x => x.b - Math.max(x.a, arrive) > 2.7e6); if (m) l.push({ s, d, a: Math.max(m.a, arrive), debut: m.a, b: m.b, deja: m.a <= arrive }); }
+        if (!l.length) return null; const t = Math.min(...l.map(x => x.a)), x = l.filter(y => y.a <= t + 1.5 * H).sort((u, v) => u.d - v.d)[0];
+        return { id: x.s.id, nom: x.s.nom, a: x.a, debut: x.debut, b: x.b, deja: x.deja, km: x.d, quoi: ACTES[x.s.a][0], autres: l.filter(y => y !== x).map(y => [y.a, y.b]) };
+      },
+      async montrer(app, id) { choisi = id; acte = null; mois = new Date().getMonth() + 1; await app.choisir(q); if (app.active === q) decrire(app, true); },
       toucher(app, ll) {
         const p = app.map.project(ll), f = app.map.queryRenderedFeatures([[p.x - 16, p.y - 16], [p.x + 16, p.y + 16]], { layers: ['so'] })[0];
         if (f) { choisi = f.properties.id; decrire(app, true); return; }

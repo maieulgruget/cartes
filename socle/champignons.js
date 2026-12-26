@@ -126,6 +126,8 @@ Socle.champignons = function (app, cfg) {
   const seuils = {}, obs = { cle: '', liste: null };
   const masquesNotes = new Set(), masquesForet = new Set();   // niveaux masqués, gardés d'une ouverture à l'autre
   const q1 = {
+    // Pour la page d'entrée (socle/entree.js) : les espèces en saison, le temps des quatorze derniers jours, et l'espèce à montrer en ouvrant.
+    especes: CHAMPIGNONS, meteo: () => meteoPassee(), altitude: () => REF.alt, prendre(k) { if (CHAMPIGNONS[k]) choisi = k; },
     theme: 'Champignons', libelle: 'Où chercher ?',
     aide: 'Les classes sont relatives à chaque espèce : le « meilleur » est le dixième le plus favorable de la forêt regardée en vue d\'ensemble, avec un plancher qui évite d\'annoncer un meilleur quand rien n\'est vraiment favorable. C\'est un potentiel d\'habitat, pas une garantie de cueillette. Les observations viennent de la base ouverte GBIF (iNaturalist, inventaires) : peu nombreuses, concentrées près des chemins, et les bons coins sont rarement partagés. Les sentiers sont ceux de la BD TOPO de l\'IGN. Pour le champignon choisi, chaque maille reçoit une note : le type de forêt qui lui convient, multiplié par l\'altitude où la température de la semaine lui va, et par la fraîcheur du versant (nord et est favorisés, davantage par temps sec). Les préférences de chaque espèce sont des règles de cueilleur simplifiées, pas des mesures : la carte désigne des secteurs plausibles, pas des coins sûrs. Les dessins rappellent une silhouette, ils ne servent pas à identifier un champignon.',
     async ouvrir(app) {
@@ -278,7 +280,7 @@ Socle.champignons = function (app, cfg) {
         }
         peindreNotes(); if (obsActif) chargerObs(); if (sentActif) setTimeout(chargerSentiers, 400);
         c.querySelector('.mot').textContent = ch.mot;
-        let avis = !ch.mois.includes(mois) ? `<span class="fort">Hors saison</span> (elle va de ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[0] - 1]} à ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[ch.mois.length - 1] - 1]}) : la carte montre les secteurs, pas une pousse en cours.` : '';
+        let avis = !ch.mois.includes(mois) ? `<span class="fort">Hors saison</span> (elle va de ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[0] - 1]} à ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[ch.mois.length - 1] - 1]}) : la carte montre les secteurs, pas une pousse en cours.` : `<span class="fort">${ch.nom}</span>, en saison.`;
         if (p) {
           const zBas = Math.round((REF.alt + (p.t7 - ch.temp[1]) / 6.5 * 1000) / 50) * 50, zHaut = Math.round((REF.alt + (p.t7 - ch.temp[0]) / 6.5 * 1000) / 50) * 50;
           const lo = Math.max(ch.alt[0], zBas), hi = Math.min(ch.alt[1], zHaut);

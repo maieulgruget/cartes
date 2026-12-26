@@ -25,6 +25,7 @@
 <script src="../socle/socle.js"></script>
 <script src="../socle/lod2.js?v=4"></script>
 <script src="../socle/maree.js"></script>
+<script src="../socle/passages.js"></script>
 <script src="../socle/mer.js"></script>
 <script src="../socle/vagues-moment.js"></script>
 <script src="../socle/sorties-oiseaux.js"></script>
@@ -208,7 +209,7 @@
      (tirets). Les créneaux où le point est à sec sont teintés ; un trait vertical marque l'instant présent. */
   function courbe(s, t0, z, marge) {
     const W = 330, H = 132, gx = 30, dx = 6, haut = 12, bas = 26, T = 48 * 36e5, pts = [];
-    for (let t = t0; t <= t0 + T; t += 6e5) pts.push([t, niveau(s, t)]);
+    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + T; t += 3e5) pts.push([t, niveau(s, t)]);   // de cinq en cinq minutes rondes : les mêmes heures partout
     const vals = pts.map(p => p[1]).filter(v => v === v); if (!vals.length) return '';
     const lo = Math.floor(Math.min(...vals, z - marge) - 0.5), hi = Math.ceil(Math.max(...vals, z) + 0.5);
     const X = t => gx + (W - gx - dx) * (t - t0) / T, Y = v => haut + (H - haut - bas) * (hi - v) / (hi - lo);
@@ -246,7 +247,7 @@
     const k = app.indice(g, ll.lng, ll.lat), z = k < 0 ? NaN : g.z[k];
     if (!(z === z)) { dire('Au large : le relevé n\'y donne pas de hauteur.'); return; }
     const MARGE = 0.5, t0 = depart(), plages = []; let deb = null;
-    for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
+    for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < z - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
     if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
     const suiv = plages.find(p => p[1] > Date.now()) || plages[0];
     cible.innerHTML = (plages.length ? `À sec ${jour(suiv[0])} de <span class="fort">${hhmm(suiv[0])}</span> à <span class="fort">${hhmm(suiv[1])}</span>` : niveau(s, t0) < z ? 'La mer ne l\'atteint pas dans les 48 heures' : 'Il reste sous l\'eau dans les 48 heures') + `, sol à <span class="fort">${m(z)}</span>.`;
@@ -255,19 +256,37 @@
     // La même réponse en bref dans une bulle sur le point, comme les thèmes Niveau et Profondeur ; le détail reste au panneau.
     app.bulle(ll, `<span class="fort">${plages.length ? `À sec ${jour(suiv[0])} de ${hhmm(suiv[0])} à ${hhmm(suiv[1])}` : niveau(s, t0) < z ? 'Hors d\'eau pendant 48 h' : 'Sous l\'eau pendant 48 h'}</span><small>sol à ${m(z)}, avec 50 cm de marge</small>`);
   }
+  const ilots = Socle.passages(app, { donnees: '../baie/passages.json', maree: { lire: maree, niveau } });
   const q4 = {
     theme: 'Passage', libelle: 'Quand puis-je passer ici ?',
     aide: 'Heures où le point touché est à sec, avec 50 cm de marge. Un point à sec peut être coupé de la côte par un chenal plus bas : le thème Traversée regarde tout un trajet. À vérifier avec les horaires officiels.',
     async ouvrir(app) {
       const s = await maree(); if (!s) { app.repondre(q4.libelle, sansMaree); return; }
-      const c = app.repondre(q4.libelle, champJour() + '<p class="etat">Touche un point de l\'estran : un rocher, un banc de sable, un passage à gué.</p><div class="courbe"></div>');
+      const c = app.repondre(q4.libelle, champJour() + '<p class="etat"></p><div class="courbe"></div><div class="ilots"></div>');
       const suivre = () => { if (app.active === q4) peindreMer(niveau(s, depart())); };
-      brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier); });
-      app.suivre(q4, suivre); await suivre();
+      /* Les îlots que l'on rejoint à pied, et leurs heures ; en choisir un montre le chemin, son point le plus bas et la marée. */
+      const liste = c.querySelector('.ilots'), etat = c.querySelector('.etat'), graphe = c.querySelector('.courbe');
+      const lister = async () => {
+        q4.lieu = null; q4.dernier = null; tourPassage++; ilots.oter(); app.retirer('pointmer'); app.sansBulle(); graphe.innerHTML = '';
+        etat.innerHTML = 'Touche un point de l\'estran, ou choisis un îlot à rejoindre à pied.';
+        try { liste.innerHTML = await ilots.liste(s, depart()); } catch (e) { liste.innerHTML = ''; }
+        liste.querySelectorAll('[data-p]').forEach(b => { b.onclick = async () => aller((await ilots.lire())[+b.dataset.p]); });
+      };
+      const retour = () => { liste.innerHTML = '<button class="pa-retour">‹ Les îlots à pied sec</button>'; liste.firstChild.onclick = lister; };
+      const aller = p => {
+        q4.dernier = null; tourPassage++; app.retirer('pointmer'); app.sansBulle(); const vers = q4.lieu !== p; q4.lieu = p; const f = ilots.prochain(s, p, depart());
+        etat.innerHTML = `<span class="fort">${app.propre(p.nom)}</span> : ${f ? 'à pied sec <span class="fort">' + ilots.dire(f, depart()) + '</span>' : 'la mer ne descend pas assez dans les deux jours'}.`;
+        graphe.innerHTML = courbe(s, depart(), p.seuil, ilots.MARGE) + `<p class="petit2">${app.propre(p.note)} La mer coupe le passage au point rouge, le plus bas du chemin. Fais demi-tour dès qu'elle remonte, et vérifie l'horaire officiel : un sillon de galets bouge d'un hiver à l'autre.</p>` + mention(s, depart());
+        retour(); if (vers) ilots.poser(p);
+      };
+      q4.quitter = () => { if (q4.lieu) { q4.lieu = null; ilots.oter(); } retour(); };
+      brancherJour(c, () => { suivre(); if (q4.dernier) passage(q4.dernier); else if (q4.lieu) aller(q4.lieu); else lister(); });
+      q4.aller = i => ilots.lire().then(l => aller(l[i]));
+      app.suivre(q4, suivre); lister(); ilots.marquer().catch(() => { }); await suivre();
     },
-    toucher(app, ll) { q4.dernier = ll; passage(ll); },
-    plein: () => ({ bloc: '.courbe' }),
-    fermer(app) { tourPassage++; q4.dernier = null; laMer.rendre(); app.retirer('pointmer'); }
+    toucher(app, ll) { const i = ilots.touche(ll); if (i >= 0) { q4.aller(i); return; } if (q4.quitter) q4.quitter(); q4.dernier = ll; passage(ll); },
+    plein: () => ({ bloc: ['.courbe', '.ilots'] }),
+    fermer(app) { tourPassage++; q4.dernier = null; q4.lieu = null; q4.quitter = null; ilots.oter(); ilots.effacer(); laMer.rendre(); app.retirer('pointmer'); }
   };
   // ---------- 5. Traversée : c'est le point le plus bas du trajet qui fixe la fenêtre ----------
   const T = Socle.traceOutils;
@@ -287,7 +306,7 @@
       d.bon = eau < 0; d.repere = d.xy[eau < 0 ? d.imin : eau]; d.repereNom = eau < 0 ? `le point le plus bas : ${m(d.zmin)}` : 'l\'eau barre la route'; d.repereGenre = eau < 0 ? 'bas' : 'alerte';
       let txt = `<p>Départ ${jourLong(t1)} à ${hhmm(t1)} : ${eau < 0 ? '<span class="fort">tu passes à sec</span>, avec au moins 50 cm de marge.' : `<span class="fort">la mer barre la route</span> ${eau ? `à ${T.km(d.dist[eau])} du départ, vers ${hhmm(t1 + d.temps[eau] * 36e5)}` : 'dès le départ'}${fond > 0.1 ? ` ; il y aurait jusqu'à ${fond.toFixed(1).replace('.', ',')} m d'eau sur le trajet` : ''}.`}</p>`;
       const t0 = depart(), plages = []; let deb = null;
-      for (let t = t0; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < d.zmin - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
+      for (let t = Math.ceil(t0 / 3e5) * 3e5; t <= t0 + 48 * 36e5; t += 3e5) { const sec = niveau(s, t) < d.zmin - MARGE; if (sec && deb == null) deb = t; if (!sec && deb != null) { plages.push([deb, t]); deb = null; } }
       if (deb != null) plages.push([deb, t0 + 48 * 36e5]);
       const ok = plages.filter(p => (p[1] - p[0]) / 36e5 > marche);
       d.bref = eau < 0 ? 'À sec à cette heure' : ok.length ? `À sec ${jour(ok[0][0])}, ${hhmm(ok[0][0])} → ${hhmm(ok[0][1])}` : 'La mer barre la route';

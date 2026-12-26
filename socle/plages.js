@@ -6,7 +6,9 @@
    - de près, l'ombre portée dessinée sur le terrain, calculée ici sur le relevé de surface (falaise, arbres, maisons), avec
      la mer à son niveau de l'heure : l'ombre descend, la mer monte, on voit ce qui reste de sable au soleil.
 
-   app.question(Socle.plages({ fuseau, donnees: 'plages.json', maree: { lire, niveau }, mer, preferee: 'Plage des Rosaires' })) */
+   app.question(Socle.plages({ fuseau, donnees: 'plages.json', maree: { lire, niveau }, mer, preferee: 'Plage des Rosaires', ciel }))
+     ciel(t) : le ciel prévu à l'instant t, en deux mots, ou rien. Le calcul, lui, suppose toujours le soleil dégagé.
+   Le thème rendu répond aussi sans s'ouvrir (page d'entrée, socle/entree.js) : q.compter(app, J, centre, rayon), et q.aLHeure(jour, minutes). */
 (function () {
   'use strict';
   const S = window.Socle, L = S.lumiere, RAD = Math.PI / 180, hm = L.hm;
@@ -136,16 +138,18 @@
       c.querySelector('.heure').textContent = hm(e.minutes);
       const et = c.querySelector('.etat'), li = c.querySelector('.ps-liste'), fi = c.querySelector('.ps-fiche'), mettre = (n, h) => { if (n.innerHTML !== h) n.innerHTML = h; };
       if (choisie) {
-        mettre(et, dire(choisie)); mettre(li, '');
+        mettre(et, dire(choisie) + (cielIci() ? ` Ciel prévu${cielIci().replace(', ciel prévu', '')}.` : '')); mettre(li, '');
         mettre(fi, `<div class="ps-tete"><span><b>${app.propre(choisie.n)}</b> <small>${app.propre(choisie.c)}</small></span><button data-v="jour" aria-pressed="${vue === 'jour'}">La journée</button><button data-v="annee" aria-pressed="${vue === 'annee'}">L'année</button></div>${vue === 'jour' ? dessinJour(choisie) : dessinAnnee(choisie)}`);
         fi.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => { vue = b.dataset.v; remplir(); }; });
       } else {
         const so = soleilIci(), v = ordre.filter(p => p !== D.preferee || map.getBounds().contains(p.p)), n = v.filter(p => { const x = ici(journee(p)); return x && x.etat === 'soleil'; }).length;
-        mettre(et, so.hauteur <= 0 ? `À ${hm(e.minutes)}, le soleil est couché.` : `À ${hm(e.minutes)}, <span class="fort">${n ? n + ` plage${n > 1 ? 's' : ''} au soleil` : 'aucune plage au soleil'}</span> sur ${v.length}, soleil au ${L.cap(so.azimut)}. Touche une plage pour y aller.`);
+        mettre(et, so.hauteur <= 0 ? `À ${hm(e.minutes)}, le soleil est couché.` : `À ${hm(e.minutes)}, <span class="fort">${n ? n + ` plage${n > 1 ? 's' : ''} au soleil` : 'aucune plage au soleil'}</span> sur ${v.length}, soleil au ${L.cap(so.azimut)}${cielIci()}. Touche une plage pour y aller.`);
         mettre(fi, ''); mettre(li, ordre.map(p => `<button class="ps-l" data-n="${p.id}"><span>${app.propre(p.n)}<small>${bref(p)}</small></span>${trait(p)}</button>`).join(''));
         li.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => choisir(D.plages[b.dataset.n - 1], true); });
       }
     }
+    // Le soleil peut éclairer la plage et les nuages le cacher : le ciel prévu à cette heure, quand on le connaît.
+    const cielIci = () => { const x = opts.ciel && soleilIci().hauteur > 0 ? opts.ciel(temps(e.jour, e.minutes)) : ''; return x ? `, ciel prévu : <span class="fort">${x}</span>` : ''; };
     const soleilIci = () => { const ct = map.getCenter(); return app.soleil(new Date(temps(e.jour, e.minutes)), ct.lat, ct.lng); };
     function choisir(p, aller) {
       choisie = p; if (aller || !p) { G.dernier = null; app.sansBulle(); } if (map.getLayer('plages-choix')) map.setFilter('plages-choix', ['==', ['id'], p ? p.id : 0]);
@@ -223,9 +227,20 @@
     }
 
     const q = {
+      // Combien de plages au soleil, de demi-heure en demi-heure, autour d'un point ; et la plage préférée, jusqu'à quand.
+      async compter(a, J, centre, rayon) {
+        await lire(); if (opts.maree && !serie) serie = await opts.maree.lire().catch(() => null);
+        const P = D.plages.filter(p => a.distKm(p.p, centre) <= rayon), out = [], fav = D.preferee;
+        for (let t = J.minuit; t <= J.minuit + 864e5; t += 18e5) {
+          const so = a.soleil(new Date(t), centre[1], centre[0]); if (so.hauteur <= 0.5) continue;
+          const niv = mer(t); out.push({ t, n: P.filter(p => etatDe(part(p, so, niv)) === 'soleil').length, fav: !!fav && etatDe(part(fav, so, niv)) === 'soleil' });
+        }
+        return { sur: P.length, heures: out, preferee: fav ? fav.n : '' };
+      },
+      aLHeure(jour, minutes) { e.jour = jour; e.minutes = Math.round(minutes / 10) * 10; },
       theme: opts.theme || 'Plage au soleil', libelle: 'Quelle plage est au soleil ?',
       schema: `<svg viewBox="0 0 320 130" role="img" aria-label="La falaise porte son ombre sur le haut de la plage ; plus bas le sable est au soleil, puis vient la mer"><path d="M0 130V30L70 26L92 58L104 92L250 112L320 118V130Z" fill="currentColor" opacity=".2"/><path d="M70 26L92 58L104 92L190 104Z" fill="#3a4a6b" opacity=".75"/><path d="M190 104L250 112" stroke="#f0c65a" stroke-width="5"/><path d="M250 112H320V118Z" fill="${MER}"/><circle cx="22" cy="12" r="9" fill="#f0c65a"/><path d="M22 12L190 104" stroke="#e63946" stroke-width="1.5" stroke-dasharray="4 3"/><g ${F}><text x="108" y="88">à l'ombre</text><text x="196" y="98">au soleil</text><text x="268" y="108">mer</text></g></svg>`,
-      aide: 'La carte compare la hauteur du soleil à celle de la côte, vue du sable. L\'horizon a été relevé une fois pour toutes en quarante-huit points de chaque plage, tous les 3 degrés, sur le relevé LiDAR HD de l\'IGN : falaise, arbres et maisons compris, jusqu\'à 15 km. Une plage est dite au soleil quand la moitié au moins de son sable à sec l\'est. De près, l\'ombre dessinée sur le terrain est calculée à part, à quelques mètres près. Le dessin de la journée se lit de haut en bas comme la plage : l\'ombre descend du pied de la côte, la mer monte du bas. Le ciel est supposé dégagé : les nuages ne comptent pas. Les arbres sont ceux du jour du relevé, et comptés opaques. Compter une dizaine de minutes d\'écart possible, davantage quand le soleil est très bas. La marée vient du modèle d\'Open-Meteo, à une vingtaine de centimètres près le plus souvent ; ce n\'est pas l\'annuaire du Shom.',
+      aide: 'La carte compare la hauteur du soleil à celle de la côte, vue du sable. L\'horizon a été relevé une fois pour toutes en quarante-huit points de chaque plage, tous les 3 degrés, sur le relevé LiDAR HD de l\'IGN : falaise, arbres et maisons compris, jusqu\'à 15 km. Une plage est dite au soleil quand la moitié au moins de son sable à sec l\'est. De près, l\'ombre dessinée sur le terrain est calculée à part, à quelques mètres près. Le dessin de la journée se lit de haut en bas comme la plage : l\'ombre descend du pied de la côte, la mer monte du bas. Le calcul suppose le ciel dégagé ; le ciel prévu (Open-Meteo) est écrit à côté quand il est connu. Les arbres sont ceux du jour du relevé, et comptés opaques. Compter une dizaine de minutes d\'écart possible, davantage quand le soleil est très bas. La marée vient du modèle d\'Open-Meteo, à une vingtaine de centimètres près le plus souvent ; ce n\'est pas l\'annuaire du Shom.',
       async ouvrir(a) {
         app = a; map = a.map; const n = L.maintenant(opts.fuseau); if (!e.jour) Object.assign(e, n);
         app.occupe(true, 'Lecture des plages…'); try { await lire(); } finally { app.occupe(false); }
