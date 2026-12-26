@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#eef3f7">
+<title>Lac d'air froid, Chapelle-des-Bois (maquette)</title>
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="../glacier-blanc/lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script src="../glacier-blanc/lib/maplibre-gl.js"></script>
+</head>
+<body>
+<div id="carte" aria-label="Carte de la combe de Chapelle-des-Bois"></div>
+
+<header id="titre">
+  <h1>Lac d'air froid</h1>
+  <p>Chapelle-des-Bois, Haut-Jura</p>
+</header>
+
+<p id="legende"><span><i id="pastille"></i>air froid, selon la température</span><span><i class="autre"></i>autres cuvettes, sans relevé</span></p>
+
+<div id="outils">
+  <button type="button" id="b3d" aria-pressed="true" aria-label="Relief en 3D">3D</button>
+  <button type="button" id="bVue" aria-label="Revenir à la vue de départ"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5M6.5 10v9h11v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg></button>
+</div>
+
+<main id="panneau">
+  <div class="tete">
+    <button type="button" id="jouer" aria-label="Lancer la nuit"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path id="picto" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    <output id="heure">17 h</output>
+    <p id="degres"><b id="temp"></b><span id="quoi"></span></p>
+  </div>
+  <p id="phrase" aria-live="polite"></p>
+  <svg id="coupe" role="img" aria-label="Coupe de la combe, du mont Noir au Risoux"></svg>
+  <svg id="courbe" role="slider" tabindex="0" aria-label="Heure de la nuit" aria-valuemin="17" aria-valuemax="33"></svg>
+  <div class="fond" role="group" aria-label="Fond de carte">
+    <button type="button" data-fond="relief" aria-pressed="true">Relief</button>
+    <button type="button" data-fond="plan" aria-pressed="false">Plan IGN</button>
+    <button type="button" data-fond="photo" aria-pressed="false">Photo</button>
+  </div>
+  <details id="details">
+    <summary>Ce qui est mesuré, ce qui est supposé</summary>
+    <div class="texte">
+      <p>Nuit du 29 au 30 décembre 2024 : vent nul à la station, haute pression.</p>
+      <p><b class="puce sur">Mesuré</b> La forme de la cuvette, au LiDAR : <span id="chiffres"></span></p>
+      <p><b class="puce sur">Mesuré</b> La température, à la station de l'association Infoclimat, installée au fond de la combe, à 1 072 m. Les ronds de la courbe sont des relevés, le pointillé est estimé entre eux. L'emplacement exact de la station reste à demander.</p>
+      <p><b class="puce sup">Supposé</b> La vitesse de remplissage. La carte met quatre heures. C'est plausible : une couche de moins d'un mètre, descendue de tous les versants, suffit à remplir la cuvette, et c'est en début de nuit qu'une cuvette refroidit le plus vite.</p>
+      <p><b class="puce sup">Simplifié</b> La surface. Un vrai lac d'air froid n'a pas de bord net et s'épaissit au-dessus du trop-plein : à La Brévine, à une soixantaine de kilomètres, il monte à une centaine de mètres au-dessus du fond. La carte s'arrête au bord, seule hauteur que le relief donne ; le voile clair autour rappelle que le froid continue plus haut.</p>
+      <p><b class="puce sup">Simplifié</b> Le mouvement. L'air ne fait pas que descendre des pentes : il se refroidit aussi sur place, à l'abri du vent.</p>
+      <p><b>Les autres cuvettes</b>, en gris-bleu, suivent le même calcul, mais sans thermomètre connu de cette maquette. Leur froid n'est pas mesuré ici.</p>
+      <p class="sources">Relief, plan et photo : IGN (Licence Ouverte). Températures : Infoclimat, réseau StatIC (Licence Ouverte). Douceur sur les crêtes du Jura : <a href="https://www.meteosuisse.admin.ch/portrait/meteosuisse-blog/fr/2025/01/changement-de-temps-pour-la-nouvelle-annee.html" target="_blank" rel="noopener">MétéoSuisse</a>. La Brévine : <a href="https://link.springer.com/article/10.1007/s00704-016-1944-1" target="_blank" rel="noopener">Vitasse et al., 2017</a>. Remplissage et débordement : Lehner et al., 2017. Maquette personnelle, décembre 2026 : ce n'est pas une prévision.</p>
+    </div>
+  </details>
+</main>
+<script src="carte.js"></script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+/* Le froid en bleu, la douceur des hauteurs en ocre : l'inversion se lit d'un coup d'œil. */
+@font-face { font-family: Cabin; src: url(../glacier-blanc/polices/cabin-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Cabin; src: url(../glacier-blanc/polices/cabin-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: Cabin; src: url(../glacier-blanc/polices/cabin-latin-600-italic.woff2) format("woff2"); font-weight: 600; font-style: italic; font-display: swap; }
+@font-face { font-family: "Cabin Condensed"; src: url(../glacier-blanc/polices/cabin-condensed-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Cabin Condensed"; src: url(../glacier-blanc/polices/cabin-condensed-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root { color-scheme: light; --givre: #f2f6f9; --trait: #cfdae3; --encre: #17263c; --encre-2: #53647a; --froid: #2f5fb3; --doux: #b4531d; --teinte: #a9d6ea; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #e4eaef; color: var(--encre); font-family: Cabin, "Gill Sans", "Trebuchet MS", sans-serif; }
+#carte { position: absolute; inset: 0 0 var(--bas, 380px) 0; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2.5px solid var(--doux); outline-offset: 2px; }
+
+#titre { position: absolute; top: calc(env(safe-area-inset-top) + 12px); left: 16px; right: 76px; pointer-events: none; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 8px #fff, 0 0 14px rgba(255,255,255,.9); }
+#titre h1 { margin: 0; font-size: 27px; line-height: 1.05; font-weight: 600; letter-spacing: .01em; }
+#titre p { margin: 3px 0 0; font-size: 15.5px; font-weight: 600; color: var(--encre-2); }
+#legende { position: absolute; left: 12px; bottom: calc(var(--bas, 380px) + 10px); margin: 0; display: flex; flex-direction: column; gap: 3px; font: 600 13px/1.2 "Cabin Condensed", Cabin, sans-serif; pointer-events: none; background: rgba(242,246,249,.86); padding: 6px 9px; border-radius: 9px; }
+#legende span { display: flex; align-items: center; gap: 6px; } #legende i { width: 13px; height: 13px; border-radius: 4px; background: var(--froid); } #legende .autre { background: #8299b3; }
+#outils { position: absolute; top: calc(env(safe-area-inset-top) + 12px); right: 12px; display: flex; flex-direction: column; gap: 8px; }
+#outils button { width: 44px; height: 44px; border: 1px solid var(--trait); border-radius: 12px; background: var(--givre); display: grid; place-items: center; font: 700 17px/1 "Cabin Condensed", Cabin, sans-serif; }
+#outils button[aria-pressed="true"] { background: var(--encre); border-color: var(--encre); color: #fff; }
+
+#panneau { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--givre); border-top: 1px solid var(--trait); padding: 12px 16px calc(env(safe-area-inset-bottom) + 8px); max-height: 84%; overflow-y: auto; overscroll-behavior: contain; }
+.tete { display: flex; align-items: center; gap: 12px; }
+#jouer { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--encre); color: #fff; display: grid; place-items: center; }
+#heure { font: 700 40px/1 "Cabin Condensed", Cabin, sans-serif; font-variant-numeric: tabular-nums; min-width: 3.05em; white-space: nowrap; }
+#degres { margin: 0; display: flex; flex-direction: column; line-height: 1.1; }
+#degres b { font: 700 25px/1 "Cabin Condensed", Cabin, sans-serif; font-variant-numeric: tabular-nums; color: var(--froid); white-space: nowrap; }
+#degres span { font-size: 13.5px; color: var(--encre-2); margin-top: 3px; }
+#phrase { margin: 10px 0 4px; font-size: 17px; line-height: 1.32; min-height: 2.64em; }
+
+svg { display: block; width: 100%; overflow: visible; }
+#coupe { height: 104px; }
+#coupe .sol { fill: #d6dee6; stroke: var(--encre); stroke-width: 1.4; stroke-linejoin: round; }
+#coupe .air { stroke: none; }
+#coupe .surface { stroke: #fff; stroke-width: 1.5; }
+#coupe text, #courbe text { font: 600 13px "Cabin Condensed", Cabin, sans-serif; fill: var(--encre-2); }
+#coupe .doux { fill: var(--doux); } #coupe .blanc { fill: #fff; font-size: 13.5px; } #coupe .fort { fill: var(--encre); }
+#courbe { height: 76px; margin-top: 6px; touch-action: none; cursor: ew-resize; }
+#courbe:focus { outline: none; } #courbe:focus-visible .bille { stroke: var(--doux); }
+#courbe .nuit { fill: #e1e9f0; }
+#courbe .ligne { fill: none; stroke: var(--froid); stroke-width: 2; stroke-dasharray: 3 4; }
+#courbe .releve { fill: #fff; stroke: var(--froid); stroke-width: 2; }
+#courbe .ici { stroke: var(--encre); stroke-width: 1.5; }
+#courbe .bille { stroke: #fff; stroke-width: 2.5; fill: var(--encre); }
+
+.fond { display: flex; border: 1px solid var(--trait); border-radius: 11px; overflow: hidden; background: #fff; margin-top: 8px; }
+.fond button { flex: 1; border: 0; background: none; min-height: 44px; font-size: 15px; white-space: nowrap; }
+.fond button + button { border-left: 1px solid var(--trait); }
+.fond button[aria-pressed="true"] { background: #dce8f3; font-weight: 600; }
+
+#details { font-size: 15px; line-height: 1.45; }
+#details summary { min-height: 44px; display: flex; align-items: center; color: var(--froid); font-weight: 600; cursor: pointer; }
+#details summary::-webkit-details-marker { display: none; }
+#details .texte { max-width: 62ch; padding-bottom: 8px; }
+#details p { margin: 0 0 11px; } #details a { color: var(--froid); }
+.puce { display: inline-block; padding: 1px 7px; border-radius: 6px; font: 600 13px/1.5 "Cabin Condensed", Cabin, sans-serif; margin-right: 3px; }
+.sur { background: #cfe0f4; color: #1d3f7d; } .sup { background: #f7e2d2; color: #86390f; }
+.sources { font-size: 13.5px; color: var(--encre-2); }
+
+.lieu { font: 600 13.5px/1.12 "Cabin Condensed", Cabin, sans-serif; color: var(--encre); white-space: pre; pointer-events: none; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 7px #fff; transition: opacity .4s; }
+.lieu.village { font-size: 15.5px; } .lieu.village b { display: block; font-weight: 700; color: var(--froid); }
+.lieu.haut { color: var(--doux); font-family: Cabin, sans-serif; font-style: italic; }
+.lieu.eau { color: #2d6f9b; font-family: Cabin, sans-serif; font-style: italic; font-size: 12.5px; }
+.loin .lieu.second { display: none; }
+.lieu.fondlac { color: #fff; text-shadow: 0 0 3px rgba(23,38,60,.75), 0 0 6px rgba(23,38,60,.5); }
+.point { pointer-events: none; font-family: Cabin, sans-serif; font-size: 14.5px; line-height: 1.3; background: var(--encre); color: #fff; padding: 7px 10px; border-radius: 10px; max-width: 210px; }
+.point::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--encre); border-bottom: 0; }
+.point b { font-weight: 600; display: block; }
+.maplibregl-ctrl-attrib { font-size: 10.5px; }
+
+@media (max-width: 374px), (max-width: 899px) and (max-height: 520px) and (orientation: landscape) {
+  .tete { gap: 8px; } #heure { font-size: 32px; } #degres b { font-size: 21px; } #phrase { font-size: 15.5px; } #coupe { height: 84px; } #courbe { height: 64px; }
+}
+/* Ordinateur et téléphone couché : le panneau passe en colonne à gauche, la carte garde le reste. */
+@media (min-width: 900px) {
+  :root { --colonne: 460px; }
+  #titre { left: calc(var(--colonne) + 28px); top: 24px; } #titre h1 { font-size: 44px; } #titre p { font-size: 19px; }
+  #outils { top: 24px; right: 24px; }
+  #panneau { padding: 28px 26px 16px !important; } #heure { font-size: 60px; } #jouer { width: 56px; height: 56px; } #degres b { font-size: 34px; } #degres span { font-size: 15px; }
+  #phrase { font-size: 20px; margin: 20px 0 16px; } #coupe { height: 170px; } #courbe { height: 120px; margin-top: 18px; } .fond { margin-top: 18px; } #details { margin-top: 8px; }
+  #legende { left: calc(var(--colonne) + 24px); bottom: 24px; font-size: 14.5px; } #coupe text, #courbe text { font-size: 14.5px; }
+  .lieu { font-size: 15.5px; } .lieu.village { font-size: 18px; } .lieu.eau { font-size: 14px; }
+}
+@media (max-width: 899px) and (max-height: 520px) and (orientation: landscape) { :root { --colonne: 360px; } #titre, #legende { left: calc(var(--colonne) + 14px); } #legende { bottom: 10px; } }
+@media (min-width: 900px), (max-height: 520px) and (orientation: landscape) {
+  #carte { inset: 0 0 0 var(--colonne); }
+  #panneau { top: 0; right: auto; width: var(--colonne); max-height: none; border-top: 0; border-right: 1px solid var(--trait); padding-left: calc(env(safe-area-inset-left) + 16px); }
+}
+@media (max-width: 899px) and (max-height: 700px) and (orientation: portrait) { .lieu.haut, #titre p { display: none; } #legende { font-size: 12px; padding: 4px 7px; } }
