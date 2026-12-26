@@ -6,7 +6,7 @@
    quelque chose change.
 
      const v = S.viseur.creer(canvas)            v.muet : pas d'image sur cet appareil (sans WebGL 2) ; les altitudes et les visées restent justes
-     await v.lieu(app, { centre, rayon, photo })  lit le relief et la photo ; l'image s'affine à mesure (v.surImage)
+     await v.lieu(app, { centre, rayon, photo })  lit le relief et la photo ; l'image s'affine à mesure (v.surPhoto(rang), négatif si elle manque)
      v.soleil(azimut, hauteur)                    degrés, azimut depuis le nord
      v.rendre({ lon, lat, z, cap, nac, th, tv })  z en mètres au-dessus de la mer ; th, tv : tangentes des demi-angles du cadre
      v.projeter(lon, lat, z)                      { x, y } entre 0 et 1 dans la dernière image, ou null derrière la caméra
@@ -53,10 +53,10 @@
     vec3 n = normalize(vN), a = texture(uPhoto, vUv).rgb;
     vec3 terre = mix(vec3(0.10, 0.13, 0.06), vec3(0.16, 0.13, 0.10), smoothstep(0.75, 0.5, n.z));
     float y = dot(a, vec3(0.25, 0.65, 0.10));
-    if (vPos.z < 0.4 || (vPos.z < 3.0 && a.b > a.g * 0.97 && y < 0.2)) {   // la mer, vagues comprises : la photo tire au violet, et au large elle s'arrête (blanc uni) ; la mer, elle, continue
+    if (vPos.z < 0.4 || (vPos.z < 3.0 && ((a.b > a.g * 0.97 && y < 0.2) || y > 0.97))) {   // la mer, vagues comprises : la photo tire au violet, et au large elle s'arrête (blanc uni) ; la mer, elle, continue
       vec3 g = textureLod(uPhoto, vUv, 4.0).rgb; a = mix(a, vec3(0.30, 0.95, 1.30) * y + vec3(0.003, 0.012, 0.020), 0.75 * smoothstep(0.30, 0.08, y));
       a = mix(a, vec3(0.013, 0.048, 0.074), uAPhoto < 0.5 ? 1.0 : smoothstep(uBlanc, uBlanc + 0.2, min(g.r, min(g.g, g.b))));
-    } else a = mix(terre, a * (1.0 + 1.1 * exp(-20.0 * y)), uAPhoto);   // la photo a déjà ses ombres : on les relève, pour ne pas les compter deux fois
+    } else a = mix(terre, mix(terre * 0.26, a * (1.0 + 1.1 * exp(-20.0 * y)), smoothstep(0.0, 0.035, y)), uAPhoto);   // la photo a déjà ses ombres : on les relève, pour ne pas les compter deux fois
     float jour = texture(uJourMap, vUv).r, l = max(dot(n, uSoleil), 0.0) * jour;
     vec3 amb = mix(vec3(0.62, 0.78, 1.0), vec3(0.80, 0.78, 0.92), uDore) * uAmb * (0.72 + 0.28 * n.z);
     vec3 c = a * (amb + uFeu * l) * uExpo;
@@ -68,8 +68,16 @@
   precision highp float; uniform vec2 uTan; uniform mat3 uRep; out vec3 vD;
   void main() { vec2 p = vec2(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0); vD = transpose(uRep) * vec3(p * uTan, 1.0); gl_Position = vec4(p, 0.99999, 1.0); }`;
   const CIEL_F = `#version 300 es
-  precision highp float; in vec3 vD; out vec4 sortie; ${CIEL}
-  void main() { sortie = vec4(tirage(ciel(normalize(vD), 1.0)), 1.0); }`;
+  precision highp float; in vec3 vD; out vec4 sortie; uniform vec3 uCam, uFeu; uniform float uExpo, uAmb; ${CIEL}
+  void main() {
+    vec3 d = normalize(vD), c = ciel(d, 1.0);
+    if (d.z < 0.0 && uCam.z > 1.0) {   // sous l'horizon, au-delà du dernier carré de relief : la mer, sinon une bande blanche restait entre elle et le ciel
+      float l = uCam.z / -d.z, b = 1.0 - exp(-l * 0.000042 - pow(l / 30000.0, 2.0));
+      vec3 m = vec3(0.013, 0.048, 0.074) * (mix(vec3(0.62, 0.78, 1.0), vec3(0.80, 0.78, 0.92), uDore) * uAmb + uFeu * max(uSoleil.z, 0.0)) * uExpo;
+      c = mix(m, ciel(normalize(vec3(d.xy, 0.02)), 0.0), b);
+    }
+    sortie = vec4(tirage(c), 1.0);
+  }`;
 
   function creer(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -167,9 +175,9 @@
       // L'appareil s'expose sur la scène : le soir, il ouvre.
       const expo = 1.34 / (amb * 0.8 + 2.15 * force * (0.22 + 0.62 * Math.max(0, vS[2]))) * pose;
       gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.bindVertexArray(null);
-      const commun = u => { gl.uniformMatrix3fv(u.uRep, false, rep); gl.uniform2f(u.uTan, vu.th, vu.tv); gl.uniform3fv(u.uSoleil, vS); gl.uniform1f(u.uJour, jour); gl.uniform1f(u.uDore, dore * (sol.h > -4 ? 1 : 0)); };
+      const commun = u => { gl.uniform3f(u.uCam, cx, cy, vu.z); gl.uniform3fv(u.uFeu, feu); gl.uniform1f(u.uAmb, amb); gl.uniform1f(u.uExpo, expo); gl.uniformMatrix3fv(u.uRep, false, rep); gl.uniform2f(u.uTan, vu.th, vu.tv); gl.uniform3fv(u.uSoleil, vS); gl.uniform1f(u.uJour, jour); gl.uniform1f(u.uDore, dore * (sol.h > -4 ? 1 : 0)); };
       gl.useProgram(progC.p); commun(progC.u); gl.depthMask(false); gl.depthFunc(gl.ALWAYS); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
-      gl.useProgram(prog.p); commun(prog.u); gl.uniform3f(prog.u.uCam, cx, cy, vu.z); gl.uniform3fv(prog.u.uFeu, feu); gl.uniform1f(prog.u.uAmb, amb); gl.uniform1f(prog.u.uExpo, expo); gl.uniform1i(prog.u.uPhoto, 0); gl.uniform1i(prog.u.uJourMap, 1);
+      gl.useProgram(prog.p); commun(prog.u); gl.uniform1i(prog.u.uPhoto, 0); gl.uniform1i(prog.u.uJourMap, 1);
       niveaux.forEach((n, i) => {
         const g = charger(n);
         if (ombrer(n, finesse || 1) || !g.jour) { g.jour = true; gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, g.tj); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, n.w, n.h, 0, gl.RED, gl.UNSIGNED_BYTE, n.jour); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); }
@@ -199,7 +207,7 @@
     }
 
     const api = {
-      surImage: null, get muet() { return muet; }, get pret() { return niveaux.length > 0; }, get photo() { return niveaux.length > 0 && !!niveaux[0].photo; }, get niveaux() { return niveaux; },
+      surImage: null, surPhoto: null, get muet() { return muet; }, get pret() { return niveaux.length > 0; }, get photo() { return niveaux.length > 0 && !!niveaux[0].photo; }, get niveaux() { return niveaux; },
       /* Le voisinage : centre [lon, lat], rayon en mètres du premier carré. Le relief d'abord (l'image paraît dès qu'il est là),
          puis la photo, du plus près au plus loin. Renvoie faux si le relief n'a pas répondu ou si l'on a changé de lieu entre-temps. */
       async lieu(app, { centre, rayon, photo }) {
@@ -211,7 +219,8 @@
         niveaux = [niveau(g[0], g[3] && g[3].w === g[0].w && g[3].h === g[0].h ? g[3] : null), niveau(g[1]), niveau(g[2])]; redire();
         const ici = niveaux, T = [1536, 1024, 1024];
         (async () => { for (let i = 0; i < 3; i++) {
-          try { const r = await fetch(`${WMS}&LAYERS=${photo}&BBOX=${ici[i].merc.map(v => v.toFixed(2)).join()}&WIDTH=${T[i]}&HEIGHT=${T[i]}`); if (!r.ok) continue; const im = await createImageBitmap(await r.blob()); if (moi !== tour) { im.close(); return; } ici[i].photo = im; redire(); } catch (e) { }
+          let im = null; for (let essai = 0; essai < 2 && !im; essai++) try { if (essai) await new Promise(f => setTimeout(f, 1500)); const r = await fetch(`${WMS}&LAYERS=${photo}&BBOX=${ici[i].merc.map(v => v.toFixed(2)).join()}&WIDTH=${T[i]}&HEIGHT=${T[i]}`); if (r.ok) im = await createImageBitmap(await r.blob()); } catch (e) { }
+          if (moi !== tour) { if (im) im.close(); return; } if (im) { ici[i].photo = im; redire(); } if (api.surPhoto) api.surPhoto(im ? i : -1 - i);
         } })();
         return true;
       },
@@ -240,6 +249,8 @@
         if (h <= 0) return false; const [x0, y0] = localDe(lon, lat), z0 = hauteur(x0, y0) + 1.5, tan = Math.tan(h * RAD), dx = Math.sin(az * RAD), dy = Math.cos(az * RAD), zmax = Math.max(...niveaux.map(q => q.zmax));
         for (let t = 12; ; t += Math.max(4, t * 0.03)) { const zr = z0 + tan * t; if (zr > zmax || t > 30000) return true; if (hauteur(x0 + dx * t, y0 + dy * t) > zr) return false; }
       },
+      // Jusqu'où porte un regard avant de toucher quelque chose (mètres, 25 km au plus).
+      portee(p, cap, nac) { const [cx, cy] = localDe(p.lon, p.lat), c = Math.cos(nac * RAD), d = [Math.sin(cap * RAD) * c, Math.cos(cap * RAD) * c, Math.sin(nac * RAD)]; for (let t = 4; t < 25000; t += Math.max(3, t * 0.02)) if (hauteur(cx + d[0] * t, cy + d[1] * t) >= p.z + d[2] * t) return t; return 25000; },
       // Le point du sol vu à une place de l'image (x, y entre 0 et 1), ou null dans le ciel.
       viser(px, py) {
         if (!vu || !niveaux.length) return null; const r = repere(vu.cap, vu.nac), a = (px * 2 - 1) * vu.th, b = (1 - py * 2) * vu.tv, d = [0, 1, 2].map(i => r.f[i] + r.d[i] * a + r.h[i] * b), [cx, cy] = localDe(vu.lon, vu.lat);
