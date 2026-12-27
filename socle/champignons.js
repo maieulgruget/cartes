@@ -1,4 +1,4 @@
-/* Champignons : où chercher, a-t-il assez plu, quelle forêt ici. Commun aux cartes d'Annecy, de Gréolières et de La baie, qui
+/* Champignons : où chercher, a-t-il assez plu, quelle forêt ici. Commun aux cartes d'Annecy, de Gréolières, de Viroflay et de La baie, qui
    n'apportent que ce qui est propre à leur lieu : les espèces et leurs règles, les forêts, l'altitude de référence.
 
    const [chercher, pluie, foret] = Socle.champignons(app, {
@@ -6,10 +6,14 @@
      foret: { url, bornes },        peuplements fournis avec la page, et leur emprise [ouest, sud, est, nord]
      alt: 1100,                     altitude à laquelle la météo du secteur est ramenée
      chenes: true, pin: '…',        les chênes comptés à part ; le nom des pins dans la légende
+     chataigniers: true,            les châtaigneraies comptées à part
+     types: ['chene', …],           les seuls types montrés dans la légende du thème Forêt (tous par défaut)
+     acces: { url, m: 50 },         près des villes : seules les forêts publiques sont notées, hors enceintes militaires et à plus
+                                    de m mètres des grandes routes (types domaniale, autre, militaire, et lignes « routes »)
      note: '…'                      ce que sont, ici, les peuplements de la BD Forêt
    });
    Règle d'une espèce : { gbif, nom, mois: [saison], alt: [bas, haut], temp: [moyenne favorable], pluie: mm utiles sur 14 jours,
-   frais: 0 à 1 (préfère les versants frais), arbres: { type de peuplement: poids de 0 à 1 }, mot }. */
+   frais: 0 à 1 (préfère les versants frais), arbres: { type de peuplement: poids de 0 à 1 }, mot, gel: true (supporte le gel) }. */
 (function () {
 'use strict';
 const Socle = window.Socle;
@@ -27,26 +31,53 @@ const DESSINS = {
   coulemelle: V('<rect x="18.5" y="14" width="3" height="22" rx="1.5" fill="#e9dcc3"/><rect x="16" y="20" width="8" height="2.4" rx="1.2" fill="#b89b72"/><path d="M4 15a16 8 0 0 1 32 0z" fill="#e2cfa8"/><circle cx="20" cy="9" r="2.6" fill="#8a6a43"/><circle cx="12" cy="12" r="1.2" fill="#8a6a43"/><circle cx="28" cy="12" r="1.2" fill="#8a6a43"/><circle cx="16" cy="10" r="1" fill="#8a6a43"/><circle cx="24.5" cy="10" r="1" fill="#8a6a43"/>'),
   cepenoir: V('<rect x="14" y="19" width="12" height="16" rx="6" fill="#d9c7a3"/><path d="M5 21a15 13 0 0 1 30 0z" fill="#3b2a1e"/>'),
   sanguin: V('<rect x="16" y="20" width="8" height="15" rx="4" fill="#e2a37c"/><path d="M5 20a15 9 0 0 1 30 0z" fill="#c9653f"/><path d="M9 19a11 6 0 0 1 22 0M13 18a7 4 0 0 1 14 0" fill="none" stroke="#8e2f2a" stroke-width="1.3"/><circle cx="26" cy="27" r="1.6" fill="#8e1f2a"/>'),
+  cepeete: V('<rect x="14" y="19" width="12" height="16" rx="6" fill="#dcc29a"/><path d="M16 23h8M16 27h8M16 31h8M18 20v14M22 20v14" stroke="#c4a578" stroke-width=".9"/><path d="M5 21a15 13 0 0 1 30 0z" fill="#b98a55"/><path d="M12 17l4-3 3 3M21 13l4 3 4-1M17 20l3-2 4 2" fill="none" stroke="#e3c79b" stroke-width="1.2"/>'),
+  langue: V('<path d="M12 4v32" stroke="#6b4e35" stroke-width="9"/><path d="M15 13c10-3 20 1 21 7 0 6-9 8-21 5z" fill="#a8322d"/><path d="M15 25c9 3 18 2 20.6-3" fill="none" stroke="#e9b7a0" stroke-width="2.4"/><path d="M19 16c5-1 10 0 13 3M19 19.500c4-.6 7 0 9 1.500" fill="none" stroke="#7c1f1f" stroke-width="1.2"/>'),
+  pleurote: V('<path d="M8 4v32" stroke="#7a6248" stroke-width="8"/><path d="M12 12c8-6 20-4 23 2-4 5-14 5-23 2z" fill="#7d8794"/><path d="M12 16c7 3 16 3 23-2" fill="none" stroke="#eef0ec" stroke-width="2"/><path d="M12 23c7-5 17-3 19 2-4 5-12 5-19 2z" fill="#949da8"/><path d="M12 27c6 3 13 3 19-2" fill="none" stroke="#eef0ec" stroke-width="2"/>'),
   bai: V('<rect x="15" y="19" width="10" height="16" rx="5" fill="#d8b98a"/><path d="M5 21a15 12 0 0 1 30 0z" fill="#6b3a1f"/><path d="M8 21h24" stroke="#c9d06a" stroke-width="2"/>'),
   piedbleu: V('<rect x="16" y="19" width="8" height="16" rx="4" fill="#a99ad6"/><path d="M5 20a15 10 0 0 1 30 0z" fill="#8a78b8"/><path d="M11 20v3M16 20v4M20 20v4M24 20v4M29 20v3" stroke="#6b5a9a" stroke-width="1.2"/>')
 };
 Socle.champignons = function (app, cfg) {
   const { map } = app, CHAMPIGNONS = cfg.especes;
   // Les chênes à part (cfg.chenes) là où ils font le paysage ; ailleurs, la BD Forêt les range avec les autres feuillus.
-  const LIB = Object.assign({ feuillus: 'feuillus', hetre: 'hêtre' }, cfg.chenes ? { chene: 'chêne' } : {}, { mixte_f: 'feuillus et conifères', mixte_c: 'conifères et feuillus', sapin: 'sapin ou épicéa', coniferes: 'conifères', pin: cfg.pin || 'pin', ouvert: 'lande ou pelouse' });
-  const TEINTE = { feuillus: '#7fb069', hetre: '#a7c957', chene: '#c2603f', mixte_f: '#5fa8a0', mixte_c: '#3d8b8b', sapin: '#2f6690', coniferes: '#3a7ca5', pin: '#c9a227', ouvert: '#8d7b68' };
+  const LIB = Object.assign({ feuillus: 'feuillus', hetre: 'hêtre' }, cfg.chenes ? { chene: 'chêne' } : {}, cfg.chataigniers ? { chataignier: 'châtaignier' } : {}, { mixte_f: 'feuillus et conifères', mixte_c: 'conifères et feuillus', sapin: 'sapin ou épicéa', coniferes: 'conifères', pin: cfg.pin || 'pin', ouvert: cfg.ouvert || 'lande ou pelouse' });
+  const TEINTE = { feuillus: '#7fb069', hetre: '#a7c957', chene: '#c2603f', chataignier: '#ecd06f', mixte_f: '#5fa8a0', mixte_c: '#3d8b8b', sapin: '#2f6690', coniferes: '#3a7ca5', pin: '#c9a227', ouvert: '#8d7b68' };
   const CODES = Object.keys(LIB);
+  const petit = n => n.charAt(0).toLowerCase() + n.slice(1);   // « cèpe de Bordeaux » dans une phrase
 
   /* Forêts : celles du secteur sont fournies avec la page (cfg.foret : { url, bornes }), lues à part pour ne pas retarder
      l'ouverture ; plus loin, les peuplements de la vue sont lus auprès de l'IGN.
      Le fichier est compact (relais/foret_compacte.py) : une liste de types, et des contours en écarts d'un point à
      l'autre, au cent millième de degré. Même tracé que le GeoJSON d'origine, pour deux fois moins à télécharger. */
   const BORNES = cfg.foret.bornes; let foret = null, cleForet = null, foretPosee = null, promesse = null;
-  const locale = () => promesse || (promesse = fetch(cfg.foret.url).then(r => { if (!r.ok) throw new Error('forêts ' + r.status); return r.json(); }).then(d => ({ type: 'FeatureCollection', features: d.f.map(([k, polys]) => ({
-    type: 'Feature', properties: { g: d.types[k][0], t: d.types[k][1] },
-    geometry: { type: 'MultiPolygon', coordinates: polys.map(p => p.map(r => { const l = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; l.push([x / 1e5, y / 1e5]); } l.push(l[0]); return l; })) } })) })).catch(e => { promesse = null; throw e; }));
-  setTimeout(() => locale().catch(() => { }), 3000);   // d'avance, une fois la carte posée : le premier thème ouvert les trouve prêtes
-  const groupe = pr => { const e = pr.essence || '', t = pr.tfv || ''; return /feuillus prépondérants/.test(t) ? 'mixte_f' : /conifères prépondérants/.test(t) ? 'mixte_c' : e === 'Hêtre' ? 'hetre' : cfg.chenes && /^Chênes décidus/.test(e) ? 'chene' : e === 'Sapin, épicéa' ? 'sapin' : /^Pin/.test(e) ? 'pin' : e === 'Mixte' ? 'mixte_f' : /Conifères|Mélèze|Douglas/.test(e) ? 'coniferes' : /NC|NR/.test(e) || !e ? 'ouvert' : 'feuillus'; };
+  const ligne = r => { const l = []; let x = 0, y = 0; for (let i = 0; i < r.length; i += 2) { x += r[i]; y += r[i + 1]; l.push([x / 1e5, y / 1e5]); } return l; };
+  const decoder = d => d.f.map(([k, polys]) => ({ type: 'Feature', properties: { g: d.types[k][0], t: d.types[k][1] }, geometry: { type: 'MultiPolygon', coordinates: polys.map(p => p.map(r => { const l = ligne(r); l.push(l[0]); return l; })) } }));
+  const locale = () => promesse || (promesse = fetch(cfg.foret.url).then(r => { if (!r.ok) throw new Error('forêts ' + r.status); return r.json(); }).then(d => ({ type: 'FeatureCollection', features: decoder(d) })).catch(e => { promesse = null; throw e; }));
+
+  /* Où l'on peut cueillir (cfg.acces) : près d'une ville, la moitié des bois sont des parcs privés, des domaines fermés ou des
+     camps, et les grandes routes passent en pleine forêt. Rien n'y est noté ; en touchant, la carte dit pourquoi. */
+  const LARGEUR = cfg.acces ? cfg.acces.m || 50 : 0, MOTIFS = ['', 'hors des forêts publiques, il faut l\'accord du propriétaire', 'c\'est une enceinte militaire', `à moins de ${LARGEUR} m d'une grande route, les champignons retiennent les polluants`];
+  let acces = null, promesseAcces = null;
+  const lireAcces = () => !cfg.acces ? Promise.resolve(null) : promesseAcces || (promesseAcces = fetch(cfg.acces.url).then(r => { if (!r.ok) throw new Error('accès ' + r.status); return r.json(); }).then(d => (acces = { zones: decoder(d), routes: d.routes.map(ligne) })).catch(() => { promesseAcces = null; return null; }));
+  const dansAnneau = (x, y, a) => { let r = false; for (let i = 0, j = a.length - 1; i < a.length; j = i++) if ((a[i][1] > y) !== (a[j][1] > y) && x < (a[j][0] - a[i][0]) * (y - a[i][1]) / (a[j][1] - a[i][1]) + a[i][0]) r = !r; return r; };
+  // La forêt publique au point touché, et la règle qui s'y applique.
+  const foretPublique = ll => {
+    const f = acces && acces.zones.find(z => z.properties.g !== 'militaire' && z.geometry.coordinates.some(p => dansAnneau(ll.lng, ll.lat, p[0]) && !p.slice(1).some(t => dansAnneau(ll.lng, ll.lat, t))));
+    return f ? ` <span class="fort">${app.propre(f.properties.t)}</span> : ${f.properties.g === 'domaniale' ? 'cueillette familiale tolérée, 5 litres par personne et par jour, sauf avis contraire affiché sur place' : 'le règlement est à vérifier sur place'}.` : '';
+  };
+  // Un code par maille : 0 on peut noter, 1 hors forêt publique, 2 enceinte militaire, 3 bord de grande route. Rien au-delà du secteur fourni.
+  function exclusions(g, tracer, X, Y) {
+    if (!acces) return null;
+    const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.globalCompositeOperation = 'lighter';
+    for (const z of acces.zones) { ctx.fillStyle = z.properties.g === 'militaire' ? '#00ff00' : '#ff0000'; tracer(ctx, z.geometry); ctx.fill('evenodd'); }
+    ctx.strokeStyle = '#0000ff'; ctx.lineWidth = Math.max(1, 2 * LARGEUR / g.pas); ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath();
+    for (const l of acces.routes) l.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.stroke();
+    const px = ctx.getImageData(0, 0, g.w, g.h).data, ex = new Uint8Array(g.w * g.h), i0 = X(BORNES[0]), i1 = X(BORNES[2]), j0 = Y(BORNES[3]), j1 = Y(BORNES[1]);
+    for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) { if (i < i0 || i > i1 || j < j0 || j > j1) continue; const k = j * g.w + i; ex[k] = px[4 * k + 1] > 127 ? 2 : px[4 * k] < 128 ? 1 : px[4 * k + 2] > 127 ? 3 : 0; }
+    return ex;
+  }
+  setTimeout(() => { locale().catch(() => { }); lireAcces(); }, 3000);   // d'avance, une fois la carte posée : le premier thème ouvert les trouve prêtes
+  const groupe = pr => { const e = pr.essence || '', t = pr.tfv || ''; return /feuillus prépondérants/.test(t) ? 'mixte_f' : /conifères prépondérants/.test(t) ? 'mixte_c' : e === 'Hêtre' ? 'hetre' : cfg.chenes && /^Chênes décidus/.test(e) ? 'chene' : cfg.chataigniers && e === 'Châtaignier' ? 'chataignier' : e === 'Sapin, épicéa' ? 'sapin' : /^Pin/.test(e) ? 'pin' : e === 'Mixte' ? 'mixte_f' : /Conifères|Mélèze|Douglas/.test(e) ? 'coniferes' : /NC|NR/.test(e) || !e ? 'ouvert' : 'feuillus'; };
   const poserForet = () => { if (foret && foretPosee !== foret && map.getLayoutProperty('foret', 'visibility') !== 'none') { foretPosee = foret; map.getSource('foret').setData(foret); } };   // la carte ne découpe les contours que si le thème Forêt les montre
   async function foretDeLaVue() {
     const b = app.emprise(0.05), ct = map.getCenter(), M = 0.04;
@@ -97,18 +128,15 @@ Socle.champignons = function (app, cfg) {
   // ---------- Grille : altitude, pente, exposition et type de forêt par maille ----------
   const memo = {};
   async function terrain() {
-    await foretDeLaVue();
+    await foretDeLaVue(); await lireAcces();
     const b = app.emprise(0), cle = b.map(v => v.toFixed(4)).join();
     if (memo.cle === cle) return memo;
     app.occupe(true, 'Lecture du relief…'); const g = await app.grille(b, 420); const a = app.pentes(g);
     // Les polygones de forêt sont dessinés dans une image aux dimensions de la grille : un code de couleur par type.
     const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; const ctx = c.getContext('2d', { willReadFrequently: true });
     const X = lon => (app.versMerc(lon, 0)[0] - g.x0) / (g.x1 - g.x0) * g.w, Y = lat => (g.y1 - app.versMerc(0, lat)[1]) / (g.y1 - g.y0) * g.h;
-    for (const f of foret.features) {
-      ctx.fillStyle = `rgb(${(CODES.indexOf(f.properties.g) + 1) * 20},0,0)`; ctx.beginPath();
-      for (const poly of (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.coordinates)) for (const an of poly) { an.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); }
-      ctx.fill('evenodd');
-    }
+    const tracer = (ctx, geo) => { ctx.beginPath(); for (const poly of (geo.type === 'Polygon' ? [geo.coordinates] : geo.coordinates)) for (const an of poly) { an.forEach((p, i) => i ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))); ctx.closePath(); } };
+    for (const f of foret.features) { ctx.fillStyle = `rgb(${(CODES.indexOf(f.properties.g) + 1) * 20},0,0)`; tracer(ctx, f.geometry); ctx.fill('evenodd'); }
     const px = ctx.getImageData(0, 0, g.w, g.h).data, type = new Uint8Array(g.w * g.h);
     for (let k = 0; k < type.length; k++) type[k] = Math.round(px[4 * k] / 20);
     // Position dans le relief : un point plus bas que ses alentours (creux, bas de pente) garde mieux l'humidité.
@@ -118,7 +146,7 @@ Socle.champignons = function (app, cfg) {
       for (const [di, dj] of [[D, 0], [-D, 0], [0, D], [0, -D]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.w || jj >= g.h) continue; const v = g.z[jj * g.w + ii]; if (v === v) { som += v; n++; } }
       creux[k] = (z === z && n) ? Math.max(0, Math.min(1, 0.5 + (som / n - z) / 30)) : 0.5;
     }
-    Object.assign(memo, { cle, g, a, type, creux }); app.occupe(false); return memo;
+    Object.assign(memo, { cle, g, a, type, creux, exclu: exclusions(g, tracer, X, Y) }); app.occupe(false); return memo;
   }
 
   // ---------- 1. Où chercher tel champignon ----------
@@ -136,7 +164,7 @@ Socle.champignons = function (app, cfg) {
         <div class="legende"></div>
         <div class="puces" style="margin-top:6px"><button class="bobs" aria-pressed="false" title="Les trouvailles publiées de cette espèce (base GBIF) : des points datés sur la carte">Trouvailles signalées</button><button class="bsent" aria-pressed="false" title="Les sentiers, et en turquoise ceux qui longent une zone « meilleur »">Sentiers</button></div>
         <p class="obs petit2"></p><p class="sent petit2"></p>
-        <p class="petit">Note de chaque maille : type de forêt × altitude où la température de la semaine convient × fraîcheur du versant × creux du relief. Les classes sont relatives à l'espèce : « le meilleur » est le dixième le plus favorable de la forêt regardée, « très bon » les deux dixièmes suivants. C'est un potentiel d'habitat, pas une garantie de cueillette. Touche les niveaux de la légende pour n'en garder qu'un : il ressort alors en teinte vive.</p>`);
+        <p class="petit">Note de chaque maille : type de forêt × altitude où la température de la semaine convient × fraîcheur du versant × creux du relief. Les classes sont relatives à l'espèce : « le meilleur » est le dixième le plus favorable de la forêt regardée, « très bon » les deux dixièmes suivants. C'est un potentiel d'habitat, pas une garantie de cueillette. Touche les niveaux de la légende pour n'en garder qu'un : il ressort alors en teinte vive.${cfg.acces ? ` Seules les forêts publiques sont notées, hors enceintes militaires et à plus de ${LARGEUR} m des grandes routes.` : ''}</p>`);
       /* Classes relatives : chaque espèce est classée par rapport à elle-même. Le « meilleur » est le dixième le plus
          favorable de la forêt regardée, le « très bon » les deux dixièmes suivants. Un plancher absolu évite d'annoncer un
          « meilleur » quand rien n'est vraiment favorable. Les seuils sont pris sur une vue d'ensemble et gardés en zoomant. */
@@ -260,7 +288,7 @@ Socle.champignons = function (app, cfg) {
         p = await meteoPassee();
         const ch = CHAMPIGNONS[choisi], mois = new Date().getMonth() + 1, sec = p ? p.pluie14 < ch.pluie * 0.6 : false;
         const note = k => {
-          const z = g.z[k], t = CODES[type[k] - 1]; if (!(z === z) || !t) return 0;
+          const z = g.z[k], t = CODES[type[k] - 1]; if (!(z === z) || !t || (memo.exclu && memo.exclu[k])) return 0;
           let n = ch.arbres[t] || 0; if (!n) return 0;
           // altitude : plage habituelle, resserrée par la température de la semaine si on la connaît
           let fa = z < ch.alt[0] - 150 || z > ch.alt[1] + 150 ? 0 : (z < ch.alt[0] || z > ch.alt[1]) ? 0.4 : 1;
@@ -280,13 +308,15 @@ Socle.champignons = function (app, cfg) {
         }
         peindreNotes(); if (obsActif) chargerObs(); if (sentActif) setTimeout(chargerSentiers, 400);
         c.querySelector('.mot').textContent = ch.mot;
-        let avis = !ch.mois.includes(mois) ? `<span class="fort">Hors saison</span> (elle va de ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[0] - 1]} à ${['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'][ch.mois[ch.mois.length - 1] - 1]}) : la carte montre les secteurs, pas une pousse en cours.` : `<span class="fort">${ch.nom}</span>, en saison.`;
+        const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+        let avis = !ch.mois.includes(mois) ? `<span class="fort">Hors saison</span> (elle va ${/^[ao]/.test(MOIS[ch.mois[0] - 1]) ? 'd\'' : 'de '}${MOIS[ch.mois[0] - 1]} à ${MOIS[ch.mois[ch.mois.length - 1] - 1]}) : la carte montre les secteurs, pas une pousse en cours.` : `<span class="fort">${ch.nom}</span>, en saison.`;
         if (p) {
           const zBas = Math.round((REF.alt + (p.t7 - ch.temp[1]) / 6.5 * 1000) / 50) * 50, zHaut = Math.round((REF.alt + (p.t7 - ch.temp[0]) / 6.5 * 1000) / 50) * 50;
           const lo = Math.max(ch.alt[0], zBas), hi = Math.min(ch.alt[1], zHaut);
-          avis += ` Cette semaine, la température lui convient ${cfg.alt < 300 && lo <= ch.alt[0] && hi >= ch.alt[1] ? '<span class="fort">partout ici</span>' : lo < hi ? `entre <span class="fort">${lo} et ${hi} m</span>` : (zHaut < ch.alt[0] ? 'nulle part : il fait trop froid, même en bas' : 'nulle part : il fait trop chaud, même en haut')}. Pluie des 14 derniers jours : <span class="fort">${Math.round(p.pluie14)} mm</span>${sec ? ', trop peu : les versants frais sont favorisés' : ', suffisant'}${p.tmin3 < -1 ? '. Il a gelé ces trois derniers jours, ce qui arrête la plupart des pousses' : ''}.`;
+          avis += ` Cette semaine, la température ${lo < hi ? 'lui convient' : 'ne lui convient'} ${cfg.alt < 300 && lo <= ch.alt[0] && hi >= ch.alt[1] ? '<span class="fort">partout ici</span>' : lo < hi ? `entre <span class="fort">${lo} et ${hi} m</span>` : (zHaut <= ch.alt[0] ? 'nulle part : il fait trop froid' : 'nulle part : il fait trop chaud') + (cfg.alt < 300 ? '' : zHaut <= ch.alt[0] ? ', même en bas' : ', même en haut')}. Pluie des 14 derniers jours : <span class="fort">${Math.round(p.pluie14)} mm</span>${sec ? ', trop peu : les versants frais sont favorisés' : ', suffisant'}${p.tmin3 < -1 ? '. Il a gelé ces trois derniers jours, ' + (ch.gel ? 'ce que ce champignon supporte' : 'ce qui arrête la plupart des pousses') : ''}.`;
         } else avis += ' La météo des derniers jours ne répond pas : la note ne tient compte que de la forêt, de l\'altitude et du versant.';
         if (max < 0.5) avis += ' <span class="fort">Rien n\'atteint le niveau « meilleur »</span> dans cette zone en ce moment : la carte ne montre que du possible ou du bon.';
+        if (cfg.acces && !acces) avis += ' Les limites des forêts publiques n\'ont pas pu être lues : tous les bois sont notés, y compris les parcs privés.';
         c.querySelector('.etat').innerHTML = avis;
       };
       c.querySelector('.bobs').onclick = e => { obsActif = !obsActif; e.target.setAttribute('aria-pressed', obsActif); chargerObs(); };
@@ -299,7 +329,7 @@ Socle.champignons = function (app, cfg) {
     toucher(app, ll) {
       const { g, a, type, notes } = memo; const k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !notes) return;
       const t = CODES[type[k] - 1], e = a.expo[k];
-      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, ${t ? LIB[t] : 'hors forêt'}, pente de ${Math.round(a.pente[k])}° tournée vers ${['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(e / 45) % 8]}${passe ? `, environ ${Math.round(tempA(passe, g.z[k]))} °C de moyenne cette semaine` : ''}. Note : <span class="fort">${Math.round(notes[k] * 100)} / 100</span> pour ${CHAMPIGNONS[choisi].nom.toLowerCase()}${memo.classes && memo.classes[k] ? `, classe « ${{ p: 'possible', b: 'bon', t: 'très bon', m: 'le meilleur' }[memo.classes[k]]} »` : ''}.`;
+      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, ${t ? LIB[t] : 'hors forêt'}, pente de ${Math.round(a.pente[k])}° tournée vers ${['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(e / 45) % 8]}${passe ? `, environ ${Math.round(tempA(passe, g.z[k]))} °C de moyenne cette semaine` : ''}. ${t && memo.exclu && memo.exclu[k] ? `<span class="fort">Pas de note</span> : ${MOTIFS[memo.exclu[k]]}.` : `Note : <span class="fort">${Math.round(notes[k] * 100)} / 100</span> pour ${petit(CHAMPIGNONS[choisi].nom)}${memo.classes && memo.classes[k] ? `, classe « ${{ p: 'possible', b: 'bon', t: 'très bon', m: 'le meilleur' }[memo.classes[k]]} »` : ''}.`}${foretPublique(ll)}`;
     },
     fermer(app) { app.retirer('note', 'reperes', 'obs-nombre', 'obs-groupes', 'obs-mois', 'obs', 'sentiers-bons', 'sentiers', 'sentiers-bord', 'sentiers-loin', 'sentiers-loin-bord'); }
   };
@@ -347,15 +377,15 @@ Socle.champignons = function (app, cfg) {
     async ouvrir(app) {
       q3.fondAvant = app.fond; if (app.fond !== 'ombrage') app.mettreFond('ombrage');
       map.setLayoutProperty('foret', 'visibility', 'visible');
-      app.suivre(q3, foretDeLaVue); foretDeLaVue().catch(() => { });
+      app.suivre(q3, foretDeLaVue); foretDeLaVue().catch(() => { }); lireAcces();
       const c3 = app.repondre(q3.libelle, `<p class="etat">Touche une forêt pour connaître son peuplement, ou un type de la légende pour le masquer.</p><div class="legende"></div>
         <p class="petit">La BD Forêt décrit des peuplements, pas des arbres : ${cfg.note}</p>`);
       const filtrer = m => map.setFilter('foret', m.size ? ['!', ['in', ['get', 'g'], ['literal', [...m]]]] : null);
-      app.legende(c3, CODES.map(c => ({ cle: c, couleur: TEINTE[c], texte: LIB[c] })), filtrer, masquesForet); filtrer(masquesForet);
+      app.legende(c3, CODES.filter(c => !cfg.types || cfg.types.includes(c)).map(c => ({ cle: c, couleur: TEINTE[c], texte: LIB[c] })), filtrer, masquesForet); filtrer(masquesForet);
     },
     toucher(app, ll) {
       const f = map.queryRenderedFeatures(map.project(ll), { layers: ['foret'] })[0];
-      document.querySelector('.reponse .etat').innerHTML = f ? `<span class="fort">${app.propre(Socle.foretLisible ? Socle.foretLisible(f.properties.t) : f.properties.t)}</span>. Champignons qui s'y plaisent : ${Object.values(CHAMPIGNONS).filter(c => (c.arbres[f.properties.g] || 0) >= 0.8).map(c => c.nom.toLowerCase()).join(', ') || 'aucun de la liste'}.` : 'Ce point n\'est pas en forêt.';
+      document.querySelector('.reponse .etat').innerHTML = f ? `<span class="fort">${app.propre(Socle.foretLisible ? Socle.foretLisible(f.properties.t) : f.properties.t)}</span>. Champignons qui s'y plaisent : ${Object.values(CHAMPIGNONS).filter(c => (c.arbres[f.properties.g] || 0) >= 0.8).map(c => petit(c.nom)).join(', ') || 'aucun de la liste'}.${foretPublique(ll)}` : 'Ce point n\'est pas en forêt.';
     },
     fermer(app) { map.setLayoutProperty('foret', 'visibility', 'none'); if (q3.fondAvant && q3.fondAvant !== app.fond) app.mettreFond(q3.fondAvant); }
   };

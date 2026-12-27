@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Champignons">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Où chercher les champignons — Viroflay, Versailles et Fausses-Reposes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preload" href="../socle/style-gris.json" as="fetch" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/foret.js"></script>
+<script src="../socle/champignons.js"></script>
+<script src="../socle/pluie.js"></script>
+<script src="../socle/trace.js"></script>
+</head>
+<body>
+<script>
+(async function () {
+  const app = await Socle.creer({
+    id: 'viroflay', racine: '../', vigilance: ['78', '92'], titre: 'Où chercher', sousTitre: 'Champignons : Fausses-Reposes, Viroflay, Versailles',
+    chercher: 'Chercher une forêt, un étang, une gare, une adresse',   // ce que la recherche invite à trouver sur cette carte
+    centre: [2.1620, 48.8180], zoom: 13, pitch: 45, bearing: 0, pitch3d: 55,
+    recherche: { centre: [2.162, 48.818], rayonKm: 25, profil: 'foret' },   // à cheval sur deux départements : la recherche lit celui de la vue
+    fondsEnPlus: ['infrarouge'],   // la photo en infrarouge sépare d'un coup d'œil feuillus, résineux et clairières
+    maison: { nom: 'Viroflay', centre: [2.1710, 48.8029], zoom: 14.2 },
+    signets: [
+      { nom: 'Toute la forêt de Fausses-Reposes', centre: [2.1630, 48.8230], zoom: 12.9, pitch: 0, bearing: 0 },
+      { nom: 'Depuis la gare de Viroflay Rive Droite', note: 'le versant sud de Fausses-Reposes', centre: [2.1683, 48.8100], zoom: 14.3, pitch: 50, bearing: 0 },
+      { nom: 'Étangs de Corot', note: 'Ville-d\'Avray, le fond du vallon', centre: [2.1790, 48.8195], zoom: 14.4, pitch: 50, bearing: -60 },
+      { nom: 'Butte de Picardie et Haras de Jardy', note: 'côté Versailles', centre: [2.1540, 48.8190], zoom: 14.2, pitch: 50, bearing: 0 },
+      { nom: 'Pavillon du Butard', note: 'La Celle-Saint-Cloud', centre: [2.1431, 48.8380], zoom: 14.3, pitch: 50, bearing: 0 },
+      { nom: 'Forêt de Meudon, étangs des Écrevisses et de l\'Ursine', note: 'depuis Viroflay Rive Gauche ou Chaville', centre: [2.1930, 48.7960], zoom: 13.8, pitch: 50, bearing: 0 },
+      { nom: 'Porchefontaine et bois des Gonards', note: 'forêt de Versailles', centre: [2.1450, 48.7870], zoom: 13.8, pitch: 50, bearing: 0 },
+      { nom: 'Bois de Satory', note: 'au sud du château', centre: [2.0980, 48.7900], zoom: 13.6, pitch: 50, bearing: 0 },
+      { nom: 'La Malmaison, étang de Saint-Cucufa', centre: [2.1639, 48.8545], zoom: 14, pitch: 50, bearing: 0 },
+      { nom: 'Forêt de Marly', centre: [2.0410, 48.8720], zoom: 12.8, pitch: 45, bearing: 0 },
+      { nom: 'Forêt de Port-Royal', note: 'vallée de Chevreuse', centre: [2.0250, 48.7500], zoom: 13.2, pitch: 45, bearing: 0 }
+    ],
+    sources: 'Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Marly à la vallée de Chevreuse, et lue à la volée plus loin. Forêts publiques, grandes routes et enceintes militaires : BD TOPO de l\'IGN. Relief : LiDAR HD de l\'IGN. Pluie et température : Open-Meteo, 14 derniers jours. Liste des espèces : celles que des promeneurs et des inventaires ont signalées dans ces bois (GBIF, relevé du 27 décembre 2026). Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : l\'amanite phalloïde, mortelle, est signalée dans ces bois. En cas de doute, faire vérifier la récolte par un pharmacien ou une société mycologique, et ne pas se fier à une application de reconnaissance. En forêt domaniale, la cueillette familiale est tolérée, 5 litres par personne et par jour, sauf avis contraire affiché sur place. L\'Anses conseille de ne pas cueillir au bord des routes : les 50 mètres écartés ici sont un choix de prudence, pas un seuil sanitaire.'
+  });
+  const { map } = app;
+
+  /* Règles par champignon. arbres : poids de chaque type de peuplement (0 à 1). alt : plage d'altitude habituelle (ici, elle ne trie rien :
+     le relief va de 30 à 180 m). temp : plage de température moyenne de l'air favorable. mois : saison. pluie : cumul utile sur 14 jours (mm).
+     frais : préfère les versants frais. */
+  /* La liste vient des observations publiées dans le secteur (GBIF, 27/12/2026, 48,70-48,90 N et 1,95-2,28 E) : langue-de-bœuf 130, coulemelle 24,
+     bolet bai 21, pleurote 18, cèpe de Bordeaux 13, pied bleu 9, cèpe d'été 7, chanterelle en tube 6, cèpe noir 5, trompette 3, girolle 1.
+     Pied-de-mouton, lactaire délicieux et morille : aucune, ils ne sont pas proposés. Les saisons suivent aussi les mois de ces observations.
+     Contrôle : les 26 langues-de-bœuf situées à 100 m près et en forêt se répartissent comme les bois eux-mêmes (feuillus mêlés 54 % pour 55 % de la
+     surface, chênes 27 pour 28, châtaigniers 19 pour 13) : le type de bois ne la départage pas, d'où des poids voisins. Pour les autres espèces, trop
+     peu de points précis (6 au plus) pour vérifier quoi que ce soit : ce sont des règles générales, à relire par quelqu'un du pays. */
+  const CHAMPIGNONS = {
+    cepe: { gbif: 5954958, nom: 'Cèpe de Bordeaux', mois: [8, 9, 10, 11], alt: [0, 400], temp: [9, 18], pluie: 30, frais: 0.3,
+      arbres: { chataignier: 1, hetre: 1, chene: 0.9, feuillus: 0.85, mixte_f: 0.9, mixte_c: 0.8, sapin: 0.7, coniferes: 0.6, pin: 0.6 }, mot: 'Sous châtaigniers, chênes et hêtres, en lisière et au bord des allées ; une dizaine de jours après une bonne pluie. Ici, presque toutes les trouvailles sont d\'octobre.' },
+    langue: { gbif: 2531012, nom: 'Langue-de-bœuf', mois: [8, 9, 10, 11], alt: [0, 400], temp: [8, 19], pluie: 20, frais: 0.2,
+      arbres: { chene: 1, chataignier: 1, feuillus: 0.9, mixte_f: 0.8 }, mot: 'Le comestible le plus signalé dans ces bois : une langue rouge et juteuse au pied des vieux chênes et châtaigniers, en septembre et octobre. L\'âge de l\'arbre compte plus que le type de bois, et la carte ne le connaît pas : cherche les gros troncs.' },
+    cepeete: { gbif: 5954691, nom: 'Cèpe d\'été', mois: [6, 7, 8, 9, 10], alt: [0, 400], temp: [13, 23], pluie: 30, frais: 0.1,
+      arbres: { chene: 1, chataignier: 1, hetre: 0.8, feuillus: 0.8, mixte_f: 0.6 }, mot: 'Le premier cèpe de l\'année : chênes et châtaigniers, bois clairs et bords d\'allée, après les orages de juin comme en septembre.' },
+    cepenoir: { gbif: 8733688, nom: 'Cèpe noir', mois: [7, 8, 9, 10], alt: [0, 400], temp: [14, 23], pluie: 30, frais: 0,
+      arbres: { chene: 1, chataignier: 0.8, feuillus: 0.6, mixte_f: 0.4 }, mot: 'Tête-de-nègre, le cèpe des chênaies chaudes : lisières et pentes au soleil, en août et septembre. Peu commun ici.' },
+    bai: { gbif: 7832732, nom: 'Bolet bai', mois: [9, 10, 11], alt: [0, 400], temp: [6, 16], pluie: 30, frais: 0.4,
+      arbres: { pin: 1, coniferes: 1, sapin: 1, mixte_c: 1, mixte_f: 0.9, chataignier: 0.8, hetre: 0.7, chene: 0.6, feuillus: 0.6 }, mot: 'Sols acides, sous les rares pins comme sous les châtaigniers : chapeau brun, pores qui bleuissent au toucher. En octobre et novembre.' },
+    coulemelle: { gbif: 8914748, nom: 'Coulemelle', mois: [8, 9, 10, 11], alt: [0, 400], temp: [8, 19], pluie: 25, frais: 0.1,
+      arbres: { ouvert: 1, feuillus: 0.6, chene: 0.6, chataignier: 0.5, mixte_f: 0.5, pin: 0.5, coniferes: 0.4, mixte_c: 0.4 }, mot: 'Lépiote élevée : clairières, coupes, lisières et bords d\'allée, en pleine lumière ; grande, avec un anneau qui coulisse sur le pied. Les petites lépiotes sont dangereuses, et l\'amanite phalloïde, mortelle, pousse dans ces bois.' },
+    trompette: { gbif: 2554662, nom: 'Trompette de la mort', mois: [9, 10, 11], alt: [0, 400], temp: [5, 15], pluie: 40, frais: 0.7,
+      arbres: { hetre: 1, chene: 0.9, feuillus: 0.8, chataignier: 0.6, mixte_f: 0.6 }, mot: 'Creux et bas de pente humides, sous hêtres, chênes et charmes, en troupes dans les feuilles mortes. Peu signalée ici.' },
+    pleurote: { gbif: 2526530, nom: 'Pleurote en huître', mois: [11, 12, 1, 2, 3], alt: [0, 400], temp: [0, 11], pluie: 20, frais: 0.4, gel: true,
+      arbres: { hetre: 1, feuillus: 0.9, mixte_f: 0.8, chene: 0.6, chataignier: 0.5, mixte_c: 0.4 }, mot: 'Le champignon de l\'hiver, en touffes étagées sur les troncs morts et les souches de feuillus. Il cherche du bois mort plus qu\'un sol : regarde les arbres tombés, surtout en décembre.' },
+    piedbleu: { gbif: 5242048, nom: 'Pied bleu', mois: [10, 11, 12, 1], alt: [0, 400], temp: [2, 13], pluie: 25, frais: 0.3,
+      arbres: { feuillus: 1, mixte_f: 1, chene: 0.9, hetre: 0.9, chataignier: 0.8, mixte_c: 0.8, pin: 0.6, coniferes: 0.6 }, mot: 'Dans les litières épaisses de feuilles, en ronds, tard en saison ; lames et pied lilas. À bien cuire.' },
+    tube: { gbif: 2554536, nom: 'Chanterelle en tube', mois: [10, 11, 12, 1], alt: [0, 400], temp: [2, 12], pluie: 30, frais: 0.7,
+      arbres: { pin: 1, coniferes: 1, sapin: 1, mixte_c: 1, mixte_f: 0.9, chataignier: 0.8, hetre: 0.8, chene: 0.7, feuillus: 0.7 }, mot: 'Mousse et bois pourri, sur sol acide et frais, souvent par dizaines ; d\'octobre à décembre ici.' },
+    girolle: { gbif: 5249504, nom: 'Girolle', mois: [6, 7, 8, 9, 10], alt: [0, 400], temp: [11, 20], pluie: 30, frais: 0.5,
+      arbres: { chene: 1, hetre: 1, chataignier: 0.9, feuillus: 0.9, mixte_f: 0.9, mixte_c: 0.7, pin: 0.6 }, mot: 'Talus moussus et sols acides, sous chênes et hêtres ; revient aux mêmes endroits. Rare ici : une seule trouvaille publiée.' }
+  };
+  // À l'ouverture : le premier de la liste qui est en saison ce mois-ci.
+  const mois = new Date().getMonth() + 1, choisi = Object.keys(CHAMPIGNONS).find(k => CHAMPIGNONS[k].mois.includes(mois)) || 'cepe';
+  // Le calcul et les thèmes sont communs aux cartes de champignons (socle/champignons.js) ; ici, ce qui est propre au lieu.
+  const [q1, q2, q3] = Socle.champignons(app, { especes: CHAMPIGNONS, choisi, foret: { url: 'foret.json', bornes: [1.95, 48.70, 2.28, 48.92] }, acces: { url: 'acces.json', m: 50 }, alt: 120, chenes: true, chataigniers: true,
+    ouvert: 'clairière ou coupe', types: ['chataignier', 'chene', 'hetre', 'feuillus', 'mixte_f', 'mixte_c', 'pin', 'ouvert'],
+    note: 'ici, les « feuillus » sont des mélanges de chênes, de châtaigniers, de charmes et de bouleaux ; les forêts d\'un seul arbre sont à part. D\'après l\'ONF, Fausses-Reposes compte 47 % de châtaigniers et 38 % de chênes.' });
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  [q1, q2, q3].forEach(q => famille('Champignons', q));
+  famille('Sortir', Socle.trace({ cle: 'viroflay-rando', nom: 'Sortie champignons', theme: 'Itinéraire', libelle: 'Par où passer ?', sentiers: true, seuilPente: false,
+    pied: 'Tracé calculé sur les sentiers de la BD TOPO.' }));
+})();
+</script>
+</body>
+</html>

@@ -1783,7 +1783,7 @@
        arrêté) ne dit plus rien. */
     const PHENOMENES = { 1: 'vent violent', 2: 'pluie-inondation', 3: 'orages', 4: 'crues', 5: 'neige-verglas', 6: 'canicule', 7: 'grand froid', 8: 'avalanches', 9: 'vagues-submersion' };
     const TEINTES = { 2: ['jaune', '#f2d13a'], 3: ['orange', '#f08a24'], 4: ['rouge', '#e0332b'] };
-    const NOMS_DEP = { '06': 'Alpes-Maritimes', '13': 'Bouches-du-Rhône', '22': 'Côtes-d\'Armor', '2A': 'Corse-du-Sud', '2B': 'Haute-Corse', '73': 'Savoie', '74': 'Haute-Savoie' };
+    const NOMS_DEP = { '06': 'Alpes-Maritimes', '13': 'Bouches-du-Rhône', '22': 'Côtes-d\'Armor', '2A': 'Corse-du-Sud', '2B': 'Haute-Corse', '73': 'Savoie', '74': 'Haute-Savoie', '78': 'Yvelines', '92': 'Hauts-de-Seine' };
     let vigi = null;   // [{ quand: 'aujourd'hui' | 'demain', max, ph: { id: couleur }, deps: { dep: max } }]
     const urlVigilance = new URL('vigilance.json', SOCLE_ICI).href;
     async function lireVigilance() {
