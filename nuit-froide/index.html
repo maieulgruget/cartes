@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f2f6f9">
+<title>Une nuit, quatorze trous à froid (maquette)</title>
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="titre">
+  <h1>Une nuit, quatorze trous à froid</h1>
+  <p>Du 3 au 4 janvier 2025, de 17 h à 17 h</p>
+</header>
+
+<section id="pays" aria-label="Carte des quatorze stations, avec leur température à l'heure choisie">
+  <img id="fond" src="fond.webp" alt="" width="1000" height="1468">
+  <svg id="traits" aria-hidden="true"></svg>
+  <div id="liste" role="group" aria-label="Choisir une station"></div>
+</section>
+
+<main id="nuit">
+  <div class="tete">
+    <button type="button" id="jouer" aria-label="Lancer la nuit"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path id="picto" d="M8 5v14l11-7z" fill="currentColor"/></svg></button>
+    <output id="heure">17 h</output>
+    <button type="button" id="suivant">Moment suivant <span aria-hidden="true">›</span></button>
+  </div>
+  <p id="phrase" aria-live="polite"></p>
+  <svg id="courbes" role="slider" tabindex="0" aria-label="Heure" aria-valuemin="0" aria-valuemax="1440"></svg>
+  <p class="cle"><span><i class="c1"></i>cuvette fermée</span><span><i class="c2"></i>vallée, plaine ou causse</span><span><i class="c3"></i><b id="choisie"></b></span></p>
+
+  <h2>Cinq cuvettes à la même échelle</h2>
+  <p class="aide">Chaque coupe fait 3 km de large, hauteurs ×4. La partie colorée est ce que le relief peut retenir, à la température de la station.</p>
+  <div id="coupes"></div>
+
+  <details>
+    <summary>Ce qui est mesuré, ce qui est supposé</summary>
+    <div class="texte">
+      <p><b class="puce sur">Mesuré</b> Les températures : <span id="nombre"></span> relevés, un toutes les dix à trente minutes selon la station, avec un trou de quarante minutes au plus. Entre deux relevés, un trait droit.</p>
+      <p><b class="puce sur">Mesuré</b> La forme des cinq cuvettes, au LiDAR : la profondeur va jusqu'au point où l'air sortirait vraiment. À Darbounouse, elle réunit la combe et ses voisines.</p>
+      <p><b class="puce sup">Supposé</b> La couleur des coupes. Une station mesure un seul point. À La Chaumoz elle est au bord de la cuvette, ailleurs elle est au fond ou dans le bas.</p>
+      <p><b class="puce sup">Supposé</b> Les causes. Le ciel qui se dégage explique sans doute les chutes brutales, et le vent les réchauffements brutaux. Mais quatre stations seulement donnent le vent, et aucune de celles qui se vident d'un coup. Les nuages ne sont pas mesurés.</p>
+      <p><b class="puce sup">À savoir</b> Les stations vont de 42 à 1 479 m d'altitude, avec des capteurs différents. Comparer deux degrés d'écart entre deux lieux n'a donc pas grand sens ; comparer l'heure et la forme des courbes, oui.</p>
+      <p><b class="puce sup">À savoir</b> Pour l'Oscence et Mas-Saint-Chély, la position publiée ne colle pas au relief. Le point est juste à l'échelle de cette carte, pas au mètre près.</p>
+      <div class="defile"><table id="table"><caption>Les quatorze stations</caption><thead><tr><th>Station</th><th>Altitude</th><th>17 h</th><th>Minimale</th><th>À</th><th>Relevés de</th><th>Licence</th></tr></thead><tbody></tbody></table></div>
+      <p class="sources">Relevés : <a href="https://www.infoclimat.fr/opendata/" target="_blank" rel="noopener">Infoclimat</a>, réseau StatIC, et les propriétaires des stations cités dans le tableau. Choix des lieux d'après la <a href="https://juliendidez.github.io/carte-taf/" target="_blank" rel="noopener">carte des trous à froid</a> de Julien Didez. Relief et limites : IGN (Licence Ouverte), SRTM. La cuvette de La Chaumoz a <a href="../air-froid/">sa propre carte</a>. Maquette personnelle et non commerciale, décembre 2026.</p>
+    </div>
+  </details>
+</main>
+<script src="carte.js"></script>
+</body>
+</html>

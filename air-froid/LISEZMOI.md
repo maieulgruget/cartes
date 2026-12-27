@@ -29,7 +29,8 @@ voisines de même bord (à 60 cm près) prennent sa couleur ; les autres restent
   (Infoclimat publie 1 072 m), soit le niveau du bord, 30 m au-dessus du point le plus bas et à 1,2 km de lui.
 - Supposé : la couleur du lac. C'est la température de La Chaumoz ; le trou à froid connu est dans la tourbière, sans thermomètre.
 - Supposé : l'épaisseur. 30 m est ce que le relief peut retenir, pas une observation. Avec les brises et la forêt, la couche réelle est
-  sans doute plus mince. La carte des trous à froid de J. Didez donne 15 m de profondeur à la tourbière de la Norbière, méthode à demander.
+  sans doute plus mince. La carte des trous à froid de J. Didez donne 15 m à la tourbière de la Norbière, avec un haut à 1 058,3 m : le
+  niveau où elle rejoint le creux voisin dans le LiDAR. Les deux chiffres ne se contredisent donc sans doute pas (à lui faire confirmer).
 - Supposé : quatre heures pour se remplir. 28,1 millions de m³ sur 33,6 km² font une couche de 84 cm ; Lehner et al. (2017) trouvent que
   la cuvette du Grünloch, en Autriche, refroidit surtout dans les premières heures, puis que l'air sort par le col le plus bas.
 - Simplifié : une surface nette et plate. À La Brévine (Vitasse et al., 2017), la limite haute est vers 1 150 m, une centaine de mètres
