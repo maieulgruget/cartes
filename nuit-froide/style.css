@@ -1,0 +1,59 @@
+/* Même famille que air-froid/ : le froid en bleu, la douceur en ocre, le blanc cassé de la neige. */
+@font-face { font-family: Cabin; src: url(../glacier-blanc/polices/cabin-latin-400-normal.woff2) format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: Cabin; src: url(../glacier-blanc/polices/cabin-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Cabin Condensed"; src: url(../glacier-blanc/polices/cabin-condensed-latin-600-normal.woff2) format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Cabin Condensed"; src: url(../glacier-blanc/polices/cabin-condensed-latin-700-normal.woff2) format("woff2"); font-weight: 700; font-display: swap; }
+:root { color-scheme: light; --givre: #f2f6f9; --trait: #cfdae3; --encre: #17263c; --encre-2: #53647a; --froid: #2f5fb3; --gris: #9fb0c0; --doux: #b4531d; --cond: "Cabin Condensed", Cabin, sans-serif; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--givre); color: var(--encre); font: 400 16px/1.45 Cabin, "Gill Sans", "Trebuchet MS", sans-serif; padding: 0 env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left); }
+button { font: inherit; color: inherit; cursor: pointer; } a { color: var(--froid); }
+:focus-visible { outline: 2.5px solid var(--doux); outline-offset: 2px; }
+#titre { padding: calc(env(safe-area-inset-top) + 12px) 16px 8px; }
+#titre h1 { margin: 0; font-size: 23px; line-height: 1.1; font-weight: 600; text-wrap: balance; } #titre p { margin: 3px 0 0; font-size: 15px; font-weight: 600; color: var(--encre-2); }
+
+#pays { position: relative; height: 344px; margin: 0 16px 0 0; }
+#fond { position: absolute; left: 0; top: 0; height: 100%; width: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 88%, transparent), linear-gradient(transparent, #000 4%, #000 96%, transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, transparent, #000 7%, #000 88%, transparent), linear-gradient(transparent, #000 4%, #000 96%, transparent); mask-composite: intersect; }
+#traits { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#traits path { fill: none; stroke: #7d8fa3; stroke-width: 1; } #traits path.ici { stroke: var(--encre); stroke-width: 1.8; }
+#traits circle { stroke: #fff; stroke-width: 1.6; } #traits circle.creux { stroke: var(--encre); stroke-width: 2; }
+#traits .massif { font: 600 13px var(--cond); fill: #6b7d92; letter-spacing: .02em; paint-order: stroke; stroke: rgba(242,246,249,.85); stroke-width: 3px; }
+#liste { position: absolute; right: 0; top: 0; bottom: 0; width: 138px; display: flex; flex-direction: column; }
+#liste button { flex: 1; min-height: 0; display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 0; text-align: left; font: 600 14px/1 var(--cond); white-space: nowrap; color: var(--encre-2); }
+#liste button.creux { color: var(--encre); font-weight: 700; font-size: 15px; }
+#liste b { flex: none; width: 45px; padding: 4px 0; border-radius: 5px; text-align: center; font: 700 13.5px/1 var(--cond); font-variant-numeric: tabular-nums; }
+#liste button[aria-pressed="true"] span { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; color: var(--encre); }
+
+#nuit { padding: 6px 16px 0; }
+.tete { display: flex; align-items: center; gap: 12px; }
+#jouer { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--encre); color: #fff; display: grid; place-items: center; }
+#heure { flex: 1; font: 700 36px/1 var(--cond); white-space: nowrap; }
+#suivant { min-height: 44px; border: 1px solid var(--trait); border-radius: 11px; background: #fff; padding: 0 14px; font-weight: 600; font-size: 15px; }
+#phrase { margin: 8px 0 4px; font-size: 17px; line-height: 1.32; min-height: 2.64em; text-wrap: pretty; }
+svg { display: block; } #courbes { width: 100%; height: 178px; touch-action: pan-y; cursor: ew-resize; overflow: visible; }
+#courbes:focus { outline: none; } #courbes:focus-visible .bille { stroke: var(--doux); }
+#courbes text { font: 600 13px var(--cond); fill: var(--encre-2); } #courbes .nom { fill: var(--encre); font-weight: 700; font-size: 14px; paint-order: stroke; stroke: var(--givre); stroke-width: 4px; stroke-linejoin: round; }
+#courbes .noir { fill: #e3ebf2; } #courbes .grille { stroke: #d3dde6; stroke-width: 1; } #courbes .zero { stroke: #aab9c7; }
+#courbes path { fill: none; stroke-linejoin: round; } #courbes .c2 { stroke: var(--gris); stroke-width: 1.2; } #courbes .c1 { stroke: var(--froid); stroke-width: 1.7; } #courbes .c3 { stroke: var(--encre); stroke-width: 3; }
+#courbes .ici { stroke: var(--encre); stroke-width: 1.3; } #courbes .bille { stroke: #fff; stroke-width: 2.5; } #courbes .moment { fill: var(--doux); }
+.cle { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 6px 0 0; font: 600 13.5px/1.4 var(--cond); color: var(--encre-2); } .cle span { display: flex; align-items: center; gap: 6px; } .cle b { color: var(--encre); }
+.cle i { width: 18px; height: 0; border-top: 2px solid var(--froid); } .cle .c2 { border-top: 1.5px solid var(--gris); } .cle .c3 { border-top: 3px solid var(--encre); }
+
+h2 { font-size: 20px; line-height: 1.2; font-weight: 600; margin: 30px 0 4px; } .aide { margin: 0 0 6px; color: var(--encre-2); font-size: 15px; max-width: 60ch; }
+.coupe { margin: 0 0 14px; } .coupe p { margin: 0; display: flex; align-items: baseline; gap: 8px; } .coupe b { font-weight: 600; font-size: 17px; } .coupe span { color: var(--encre-2); font-size: 14.5px; } .coupe em { margin-left: auto; font: 700 18px/1 var(--cond); font-variant-numeric: tabular-nums; }
+.coupe svg { width: 100%; height: 86px; overflow: hidden; } .coupe .sol { fill: #d6dee6; stroke: var(--encre); stroke-width: 1.3; stroke-linejoin: round; } .coupe .bord { stroke: #fff; stroke-width: 1.5; }
+
+details { margin-top: 14px; font-size: 15.5px; } summary { min-height: 44px; display: flex; align-items: center; color: var(--froid); font-weight: 600; cursor: pointer; } summary::-webkit-details-marker { display: none; }
+.texte { max-width: 66ch; } .texte p { margin: 0 0 11px; } .sources { font-size: 14px; color: var(--encre-2); }
+.puce { display: inline-block; padding: 1px 7px; border-radius: 6px; font: 600 13px/1.5 var(--cond); margin-right: 3px; } .sur { background: #cfe0f4; color: #1d3f7d; } .sup { background: #f7e2d2; color: #86390f; }
+.defile { overflow-x: auto; margin: 16px 0; } table { border-collapse: collapse; font: 600 14px/1.3 var(--cond); white-space: nowrap; font-variant-numeric: tabular-nums; } caption { text-align: left; font: 600 16px/1.3 Cabin, sans-serif; padding-bottom: 6px; }
+th, td { text-align: right; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--trait); } th { color: var(--encre-2); } th:first-child, td:first-child, th:nth-child(6), td:nth-child(6), th:last-child, td:last-child { text-align: left; }
+
+@media (max-width: 374px) { #titre h1 { font-size: 20.5px; } #pays { height: 322px; } #liste { width: 128px; } #liste button { font-size: 13px; } #liste button.creux { font-size: 13.5px; } #heure { font-size: 31px; } #phrase { font-size: 16px; } #courbes { height: 160px; } }
+@media (min-width: 900px) {
+  body { display: grid; grid-template-columns: minmax(480px, 46vw) minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: 36px; max-width: 1500px; margin: 0 auto; padding: 0 36px 40px 20px; }
+  #titre { grid-column: 1; padding: 26px 0 10px 16px; } #titre h1 { font-size: 34px; } #titre p { font-size: 18px; }
+  #pays { grid-column: 1; grid-row: 2; position: sticky; top: 16px; height: min(calc(100vh - 150px), 66vw); margin: 0; }
+  #traits .massif { font-size: 16px; }
+  #liste { width: 172px; } #liste button { font-size: 16px; } #liste button.creux { font-size: 17.5px; } #liste b { width: 54px; font-size: 16px; padding: 6px 0; }
+  #nuit { grid-column: 2; grid-row: 1 / span 2; padding: 26px 0 0; } #heure { font-size: 54px; } #phrase { font-size: 21px; margin: 14px 0 10px; } #courbes { height: 330px; } #courbes text { font-size: 14.5px; } #courbes .nom { font-size: 16px; } .coupe svg { height: 118px; } #jouer { width: 56px; height: 56px; }
+}
