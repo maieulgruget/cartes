@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f2f6f9">
+<title>Nuits froides, ligne par ligne</title>
+<link rel="icon" href="../icone-180.png">
+<link rel="apple-touch-icon" href="../icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="titre">
+  <h1>Nuits froides, ligne par ligne</h1><p id="perimetre">Lecture des relevés…</p>
+</header>
+
+<section id="commandes" aria-label="Réglages de la vue">
+  <div class="choix" id="source" role="group" aria-label="Données affichées"><button type="button" data-v="reel">Vrais relevés</button><button type="button" data-v="fictif">Hiver fictif</button></div>
+  <div class="choix" id="mode" role="group" aria-label="Vue"><button type="button" data-v="nuit">Une nuit</button><button type="button" data-v="nuits">Toutes les nuits</button></div>
+  <div class="reglage" id="bloc-cale"><span id="l-cale">Caler sur</span><div class="choix" id="cale" role="group" aria-labelledby="l-cale"><button type="button" data-v="heure">heure</button><button type="button" data-v="plongee">plongée</button><button type="button" data-v="min">minimum</button><button type="button" data-v="lacher">réchauffement</button></div></div>
+  <label class="reglage">Ranger par <select id="tri"><option value="geo">nord vers sud</option><option value="alt">altitude</option><option value="plongee">plongée</option><option value="min">minimum</option><option value="lacher">réchauffement</option></select></label>
+  <div class="reglage" id="bloc-zoom"><span id="l-zoom">Montrer</span><div class="choix zoom" role="group" aria-labelledby="l-zoom"><button type="button" data-v="1">Nuit</button><button type="button" data-v="7">Semaine</button><button type="button" data-v="0">Tout</button></div></div>
+  <label class="reglage case" id="bloc-super"><input type="checkbox" id="super"> Superposer</label>
+</section>
+
+<main>
+<div id="partition">
+<div id="fixe">
+  <p id="fictif" hidden>Hiver inventé pour essayer l'outil : aucune mesure ici.</p>
+  <div class="nav">
+    <button type="button" id="avant" aria-label="Nuit précédente"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2 id="nuit">…</h2>
+    <button type="button" id="apres" aria-label="Nuit suivante"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <output id="heure"></output>
+    <button type="button" class="simple" id="entiere" hidden>Nuit entière</button>
+    <div class="choix zoom" id="zoom" role="group" aria-label="Durée affichée"><button type="button" data-v="1">Nuit</button><button type="button" data-v="7">Semaine</button><button type="button" data-v="0">Tout</button></div>
+  </div>
+  <canvas id="periode" height="30" aria-label="Toute la période : toucher pour aller à une nuit" role="img"></canvas>
+  <div class="ligne axe"><span class="vide"></span><div class="trace"><canvas id="axe" height="22" aria-hidden="true"></canvas></div><div class="faits"><b>Plongée</b><b>Minimum</b><b>Réchauffement</b></div></div>
+</div>
+
+  <div class="ligne" id="ensemble" hidden><span class="vide"></span><div class="trace"><canvas class="tous" role="img" aria-label="Toutes les lignes superposées"></canvas></div><p class="faits"></p></div>
+  <div id="lignes" tabindex="0" role="group" aria-label="Lignes des stations. Flèches gauche et droite : déplacer le repère. Page précédente et suivante : changer de nuit."></div>
+  <p class="cle" id="cle"></p>
+</div>
+
+  <section class="bas">
+    <h2>Mesures</h2>
+    <p class="aide" id="aide-table"></p>
+    <div class="defile"><table id="table"><thead></thead><tbody></tbody></table></div>
+    <button type="button" class="simple" id="telecharger">Télécharger toutes les nuits (CSV)</button>
+  </section>
+
+  <details id="donnees">
+    <summary>Ajouter des relevés</summary>
+    <div class="texte">
+      <p>Choisis un ou plusieurs fichiers d'export d'Infoclimat. Ils restent dans ce navigateur : rien n'est envoyé.</p>
+      <label class="simple fichier">Choisir des fichiers<input type="file" id="fichiers" accept=".csv,text/csv,text/plain" multiple></label>
+      <button type="button" class="simple" id="oublier" hidden>Effacer les relevés ajoutés</button>
+      <p id="etat" role="status"></p>
+      <h3>Préparer un export</h3>
+      <p>Une demande couvre sept jours au plus. Colle ta clé à la fin de l'adresse, dans la barre du navigateur, jamais dans cette page.</p>
+      <p class="dates"><label>Du <input type="date" id="du"></label><label>au <input type="date" id="au"></label></p>
+      <ol id="liens"></ol>
+    </div>
+  </details>
+  <details id="methode">
+    <summary>Comment les moments sont repérés</summary>
+    <div class="texte">
+      <label class="seuil">Vitesse à dépasser <input type="range" id="seuil" min="1" max="5" step="0.5" value="2"> <output id="v-seuil">2 °C par heure</output></label>
+      <p><b>Plongée</b> : la baisse, entre 15 h et le minimum, qui dépasse le plus cette vitesse sur sa durée. L'outil refait le calcul de 1,5 à 3 °C par heure : si le départ bouge, il donne la marge ; si la plongée se perd, il la dit « faible ».</p>
+      <p><b>Réchauffement</b> : la hausse la plus nette après le minimum. Elle est « brutale » à partir de 4 °C en vingt minutes ; l'heure donnée est alors celle de ces vingt minutes, sinon celle du départ.</p>
+      <p><b>Précision</b> : les relevés sont ramenés à un point toutes les dix minutes. Sur l'hiver fictif, où l'on connaît la réponse, une plongée en pleine nuit est manquée une fois sur cinq, quand elle est trop faible ; quand elle est trouvée, c'est à dix minutes près dans près de neuf cas sur dix. Le soir, le départ se mêle au refroidissement normal de fin de journée : son heure est moins sûre.</p>
+      <p><b>Coucher du soleil</b> : calculé pour un horizon plat. Au fond d'une combe, l'ombre arrive plus tôt.</p>
+      <p class="sources">Relevés : <a href="https://www.infoclimat.fr/opendata/" target="_blank" rel="noopener">Infoclimat</a>, réseau StatIC, et les propriétaires des stations : <span id="qui"></span>. Plusieurs sont en CC BY-NC : usage personnel et non commercial. <a href="../">La même nuit sur la carte</a>.</p>
+    </div>
+  </details>
+</main>
+<script type="module" src="appli.js"></script>
+</body>
+</html>

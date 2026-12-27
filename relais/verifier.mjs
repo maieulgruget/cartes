@@ -1,9 +1,11 @@
 /* Vérifie que le site tient debout, sans l'ouvrir : node relais/verifier.mjs (aussi lancé à chaque demande de fusion).
-   - chaque script se lit, y compris ceux écrits dans les pages ;
+   - chaque script se lit, y compris ceux écrits dans les pages et les modules, dont les fichiers importés existent ;
    - chaque fichier appelé par une page (scripts, styles, icônes, aperçus) existe ;
    - chaque JSON et GeoJSON se lit ;
    - chaque carte du dépôt est sur la page d'accueil, avec son aperçu, et chaque lien de l'accueil mène à une carte. */
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, statSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join, dirname, extname } from 'node:path';
 import { Script } from 'node:vm';
 
@@ -12,9 +14,17 @@ const fichiers = []; (function lister(d) { for (const n of readdirSync(d)) { if 
 const lire = f => readFileSync(f, 'utf8');
 const script = (f, code, ligne) => { try { new Script(code, { filename: f, lineOffset: ligne }); } catch (e) { dire(f, `${e.message} (${(e.stack || '').split('\n')[0]})`); } };
 
+// Un module (import, export) ne se lit pas comme un script : node le contrôle depuis une copie en .mjs, sans l'exécuter.
+const estModule = code => /^(?:import|export)\b/m.test(code), tampon = mkdtempSync(join(tmpdir(), 'verifier-')); process.on('exit', () => rmSync(tampon, { recursive: true, force: true }));
+function module(f, code) {
+  const c = join(tampon, 'm.mjs'); writeFileSync(c, code); const r = spawnSync(process.execPath, ['--check', c], { encoding: 'utf8' });
+  if (r.status) dire(f, `${(r.stderr.match(/^\w*Error: .*$/m) || ['module illisible'])[0]} (ligne ${(r.stderr.match(/m\.mjs:(\d+)/) || [, '?'])[1]})`);
+  for (const m of code.matchAll(/^(?:import|export)\b[^'"\n]*?from\s*['"](\.[^'"]+)['"]/gm)) if (!existsSync(join(dirname(f), m[1]))) dire(f, `fichier absent : ${m[1]}`);
+}
+
 for (const f of fichiers) {
   const ext = extname(f);
-  if (ext === '.js' && !f.includes('/lib/')) script(f, lire(f), 0);
+  if (ext === '.js' && !f.includes('/lib/')) { const code = lire(f); estModule(code) ? module(f, code) : script(f, code, 0); }
   if (['.json', '.geojson', '.webmanifest'].includes(ext)) { try { JSON.parse(lire(f)); } catch (e) { dire(f, e.message); } }
   if (ext !== '.html') continue;
   const h = lire(f);

@@ -1,5 +1,6 @@
 """Nuit du 3 au 4 janvier 2025 dans quatorze trous à froid : refait nuit-froide/donnees/lieux.json et nuit-froide/fond.webp.
-   Demande numpy, scipy, Pillow. Entrée : nuit-froide/donnees/export_infoclimat.csv (heures UTC). Sources et limites : nuit-froide/LISEZMOI.md."""
+   Demande numpy, scipy, Pillow. Entrée : nuit-froide/donnees/export_infoclimat.csv (heures UTC). Sources et limites : nuit-froide/LISEZMOI.md.
+   Avec --stations : refait seulement nuit-froide/analyse/stations.json."""
 import datetime as dt,json,math,os,urllib.request
 import numpy as np
 from scipy import ndimage as nd
@@ -66,7 +67,13 @@ def fond():
     dehors=c*.28+np.array([242,246,249.])*.72; mer=z<=0; dehors[mer]=(214,226,235); f3=F[...,None]; im=c*f3+dehors*(1-f3)
     b=nd.gaussian_gradient_magnitude(F,1.0); b=np.clip(b/b.max()*1.2,0,1)[...,None]*.55; im=im*(1-b)+np.array([83,100,122.])*b
     Image.fromarray(im.astype('u1')).save(ICI+'/fond.webp',quality=86,method=6); return w,h
-if __name__=='__main__':
+def stations():
+    """Fiche des stations pour analyse/ : position, propriétaire, licence, cuvette (reprise de lieux.json)."""
+    C={q['id']:q.get('cuvette') for q in json.load(open(ICI+'/donnees/lieux.json',encoding='utf-8'))['lieux']}
+    R=[dict({'id':k,'nom':n,'ou':ou,'lat':la,'lon':lo,'alt':alt,'qui':qui,'licence':lic},**({'cuvette':{i:C[k][i] for i in('creux','ha','place')}} if C.get(k) else {})) for k,(n,ou,la,lo,alt,qui,lic,f,p) in L.items()]
+    open(ICI+'/analyse/stations.json','w',encoding='utf-8').write('[\n'+',\n'.join(json.dumps(q,ensure_ascii=False) for q in R)+'\n]\n'); print(len(R),'stations')
+if __name__=='__main__' and '--stations' in __import__('sys').argv: stations()
+elif __name__=='__main__':
     S=releves(); w,h=fond(); W,s,E,N=CADRE; x0,y0=a.merc(W,s); x1,y1=a.merc(E,N); R=[]
     for k,(nom,ou,la,lo,alt,qui,lic,f,place) in L.items():
         X,Y=a.merc(lo,la); q={'id':k,'nom':nom,'ou':ou,'alt':alt,'x':round((X-x0)/(x1-x0),4),'y':round((y1-Y)/(y1-y0),4),'qui':qui,'licence':lic,'t':S[k]}
