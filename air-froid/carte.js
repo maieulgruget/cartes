@@ -11,12 +11,10 @@
   const RELEVES = csv.trim().split(/\r?\n/).slice(1).map(l => { const c = l.split(';'); return { h: (Date.parse(c[0] + ':00Z') - JOUR0) / 36e5, t: +c[1] }; }).sort((a, b) => a.h - b.h);
   const borne = (x, a, b) => Math.min(b, Math.max(a, x)), lisse = x => { x = borne(x, 0, 1); return x * x * (3 - 2 * x); };
 
-  // ---------- température : exponentielle calée sur les relevés (à 0,1 °C près), puis recalée pour passer par chacun ----------
-  const brute = h => -18.78 + 14.24 * Math.exp(-(h - 17) / 5.52);
+  // ---------- température : d'un relevé au suivant, en ligne droite (il y en a un toutes les demi-heures) ----------
   function degres(h) {
-    const e = RELEVES.map(r => r.t - brute(r.h)); let i = RELEVES.findIndex(r => r.h >= h);
-    if (i === 0) return brute(h) + e[0]; if (i < 0) return brute(h) + e[e.length - 1];
-    const a = RELEVES[i - 1], b = RELEVES[i], u = (h - a.h) / (b.h - a.h); return brute(h) + e[i - 1] + (e[i] - e[i - 1]) * u;
+    const i = RELEVES.findIndex(r => r.h >= h); if (i < 0) return RELEVES[RELEVES.length - 1].t; if (i === 0) return RELEVES[0].t;
+    const a = RELEVES[i - 1], b = RELEVES[i]; return a.t + (b.t - a.t) * (h - a.h) / (b.h - a.h);
   }
   const releve = h => RELEVES.some(r => Math.abs(r.h - h) < .02);
   // part de la profondeur atteinte : vite d'abord, puis de moins en moins (durée supposée)
@@ -52,7 +50,7 @@
 
   // ---------- le lac peint ----------
   /* Une seule surface par cuvette, à la hauteur de l'heure. Dans la combe de Chapelle-des-Bois, la couleur est la température
-     relevée à la station ; dans les autres, sans relevé, un gris-bleu qui ne change pas. */
+     relevée à La Chaumoz, au bord de la cuvette (le fond n'a pas de thermomètre) ; dans les autres, sans relevé, un gris-bleu qui ne change pas. */
   const lac = (() => {
     const W = imCreux.width, H = imCreux.height, l = toile(W, H).getContext('2d', { willReadFrequently: true }); l.drawImage(imCreux, 0, 0);
     const p = l.getImageData(0, 0, W, H).data, image = toile(W, H), g = image.getContext('2d'), im = g.createImageData(W, H), pts = [], halo = [];
@@ -105,7 +103,7 @@
     X = t => 9 + (t - DEBUT) / (FIN - DEBUT) * (w - 18); Y = t => 7 + (t + 3) / -16.6 * (b - 14);
     let d = ''; for (let t = DEBUT; t <= FIN + .01; t += .25) d += (d ? 'L' : 'M') + X(t).toFixed(1) + ',' + Y(degres(t)).toFixed(1);
     svg.innerHTML = `<rect class="nuit" x="0" y="0" width="${X(LEVER)}" height="${b}" rx="6"/>` + [17, 21, 25, 29, 33].map(t => `<text x="${X(t)}" y="${h - 1}" text-anchor="${t === 17 ? 'start' : t === 33 ? 'end' : 'middle'}" ${t === 17 ? 'dx="-9"' : t === 33 ? 'dx="9"' : ''}>${enHeure(t)}</text>`).join('')
-      + `<path class="ligne" d="${d}"/>` + RELEVES.map(r => `<circle class="releve" cx="${X(r.h)}" cy="${Y(r.t)}" r="3.4"/>`).join('') + `<text x="${X(LEVER) - 8}" y="17" text-anchor="end">Température à la station</text>`
+      + `<path class="ligne" d="${d}"/>` + RELEVES.map(r => `<circle class="releve" cx="${X(r.h)}" cy="${Y(r.t)}" r="2.2"/>`).join('') + `<text x="${X(LEVER) - 8}" y="17" text-anchor="end">Température à La Chaumoz</text>`
       + `<line class="ici" id="ici" y1="2" y2="${b}"/><circle class="bille" id="bille" r="8"/>`;
   }
 
@@ -113,10 +111,10 @@
   function phrase(h) {
     const m = Math.round(part(h) * G.creux);
     if (h < 17.5) return 'Le soleil est couché. L\'air se refroidit au ras de la neige et descend vers le fond.';
-    if (h < PLEIN - .15) return `La cuvette se remplit : jusqu'à ${m}${NS}m d'air froid au plus profond.`;
-    if (h < 24) return `La cuvette est pleine : ${Math.round(G.creux)}${NS}m d'air froid. Le trop-plein s'échappe au nord, par le point le plus bas.`;
-    if (h < LEVER) return `Le lac déborde et refroidit encore, alors qu'il fait plus de 0${NS}°C sur les crêtes.`;
-    return `Le soleil est levé, mais le froid reste au fond : il ne dépassera pas ${MOINS}0,4${NS}°C de la journée.`;
+    if (h < PLEIN - .15) return `Si rien ne brasse l'air, le froid monte dans la cuvette : ici, ${m}${NS}m au plus profond.`;
+    if (h < 24) return `Pleine, la cuvette tiendrait ${Math.round(G.creux)}${NS}m d'air froid. Le surplus s'échapperait au nord.`;
+    if (h < LEVER) return `L'air refroidit encore à La Chaumoz, alors qu'il fait plus de 0${NS}°C sur les crêtes.`;
+    return `Le soleil est levé, mais le froid tient : La Chaumoz ne dépassera pas ${MOINS}0,4${NS}°C de la journée.`;
   }
 
   // ---------- carte ----------
@@ -166,6 +164,8 @@
   poser('lieu eau', 'Lac des Mortes', [6.0986, 46.578]); poser('lieu eau second', 'Lac de Bellefontaine', [6.0918, 46.5727]);
   const eloigner = () => document.body.classList.toggle('loin', map.getZoom() < 12.9); map.on('zoomend', eloigner); eloigner();
   const mHaut = poser('lieu haut', '', [6.1330, 46.5890], 'bottom', [0, -4]); mHaut.getElement().textContent = 'Le Risoux';
+  const STATION = [6.090816, 46.592783];   // position donnée par Infoclimat (décembre 2026)
+  poser('station', '', STATION); poser('lieu', 'Station Infoclimat\nLa Chaumoz', STATION, 'left', [10, 0]);
   let point = null;
   async function toucher(lo, la) {
     const a = await altitude(lo, la); if (a === null) return; point = { lo, la, a, c: lac.ici(lo, la) };
@@ -174,7 +174,7 @@
   }
   function direPoint() {
     if (!point) return; const c = point.c, n = c ? c.d - (1 - part(t)) * c.D : 0;
-    const texte = !c ? 'Hors des cuvettes : l\'air froid n\'y reste pas.' : n > .5 ? `Sous ${Math.round(n)}${NS}m d'air froid${c.combe ? '' : ' (cuvette sans relevé)'}.` : part(t) < 1 ? 'Dans une cuvette, pas encore atteint.' : 'Au bord du lac.';
+    const texte = !c ? 'Hors des cuvettes : l\'air froid n\'y reste pas.' : n > .5 ? `Sous ${Math.round(n)}${NS}m d'air froid au plus${c.combe ? '' : ' (cuvette sans relevé)'}.` : part(t) < 1 ? 'Dans une cuvette, pas encore atteint.' : 'Au bord du lac.';
     point.m.getElement().innerHTML = `<b>${nb(point.a)}${NS}m</b>${texte}`;
   }
   map.on('click', e => { if (point) { point.m.remove(); const p = point; point = null; if (map.project([p.lo, p.la]).dist(e.point) < 40) return; } toucher(e.lngLat.lng, e.lngLat.lat); });
@@ -196,9 +196,9 @@
     remplirCoupe(t); $('ici').setAttribute('x1', X(t)); $('ici').setAttribute('x2', X(t)); $('bille').setAttribute('cx', X(t)); $('bille').setAttribute('cy', Y(d));
     const h = Math.round(t * 2) / 2, cle = String(h); if (cle === dit) { direPoint(); return; } dit = cle;
     const dh = degres(h), sur = releve(h), T = (sur ? '' : 'env. ') + (sur ? enDegres(dh) : MOINS + Math.round(-dh) + NS + '°C');
-    $('heure').textContent = enHeure(h); $('temp').textContent = T; $('quoi').textContent = sur ? 'relevé à la station' : 'estimé à la station';
+    $('heure').textContent = enHeure(h); $('temp').textContent = T; $('quoi').textContent = sur ? 'relevé à La Chaumoz' : 'estimé à La Chaumoz';
     const p = phrase(h); if ($('phrase').textContent !== p) $('phrase').textContent = p;
-    mVillage.getElement().innerHTML = 'Chapelle-des-Bois'; const m = part(h) * G.creux; mFond.getElement().textContent = m > 6 ? `${Math.round(m)}${NS}m d'air froid` : '';
+    mVillage.getElement().innerHTML = 'Chapelle-des-Bois'; const m = part(h) * G.creux; mFond.getElement().textContent = m > 6 ? `${Math.round(m)}${NS}m au plus` : '';
     $('pastille').style.background = `rgb(${teinte(degres(h)).map(Math.round)})`; svg.setAttribute('aria-valuenow', h); svg.setAttribute('aria-valuetext', `${enHeure(h)}, ${T}`); direPoint();
   }
   const aller = v => { t = borne(v, DEBUT, FIN); if (!attente) { attente = true; requestAnimationFrame(() => { attente = false; dessiner(); }); } };

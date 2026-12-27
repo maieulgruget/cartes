@@ -39,8 +39,8 @@ svg { display: block; width: 100%; overflow: visible; }
 #courbe { height: 76px; margin-top: 6px; touch-action: none; cursor: ew-resize; }
 #courbe:focus { outline: none; } #courbe:focus-visible .bille { stroke: var(--doux); }
 #courbe .nuit { fill: #e1e9f0; }
-#courbe .ligne { fill: none; stroke: var(--froid); stroke-width: 2; stroke-dasharray: 3 4; }
-#courbe .releve { fill: #fff; stroke: var(--froid); stroke-width: 2; }
+#courbe .ligne { fill: none; stroke: var(--froid); stroke-width: 2; }
+#courbe .releve { fill: #fff; stroke: var(--froid); stroke-width: 1.6; }
 #courbe .ici { stroke: var(--encre); stroke-width: 1.5; }
 #courbe .bille { stroke: #fff; stroke-width: 2.5; fill: var(--encre); }
 
@@ -64,6 +64,7 @@ svg { display: block; width: 100%; overflow: visible; }
 .lieu.eau { color: #2d6f9b; font-family: Cabin, sans-serif; font-style: italic; font-size: 12.5px; }
 .loin .lieu.second { display: none; }
 .lieu.fondlac { color: #fff; text-shadow: 0 0 3px rgba(23,38,60,.75), 0 0 6px rgba(23,38,60,.5); }
+.station { width: 13px; height: 13px; border-radius: 50%; background: var(--encre); border: 2.5px solid #fff; box-shadow: 0 0 0 1.5px var(--encre); pointer-events: none; transition: opacity .4s; }
 .point { pointer-events: none; font-family: Cabin, sans-serif; font-size: 14.5px; line-height: 1.3; background: var(--encre); color: #fff; padding: 7px 10px; border-radius: 10px; max-width: 210px; }
 .point::after { content: ""; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: var(--encre); border-bottom: 0; }
 .point b { font-weight: 600; display: block; }
