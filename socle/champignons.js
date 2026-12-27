@@ -12,8 +12,10 @@
                                     de m mètres des grandes routes (types domaniale, autre, militaire, et lignes « routes »)
      note: '…'                      ce que sont, ici, les peuplements de la BD Forêt
    });
+     gros: { url }                  les gros arbres relevés au LiDAR HD (relais/gros_arbres.mjs), pour les espèces qui ont « gros »
    Règle d'une espèce : { gbif, nom, mois: [saison], alt: [bas, haut], temp: [moyenne favorable], pluie: mm utiles sur 14 jours,
-   frais: 0 à 1 (préfère les versants frais), arbres: { type de peuplement: poids de 0 à 1 }, mot, gel: true (supporte le gel) }. */
+   frais: 0 à 1 (préfère les versants frais), arbres: { type de peuplement: poids de 0 à 1 }, mot, gel: true (supporte le gel),
+   gros: 0 à 1 (part de la note qui dépend d'un gros arbre à moins de 25 m) }. */
 (function () {
 'use strict';
 const Socle = window.Socle;
@@ -100,6 +102,31 @@ Socle.champignons = function (app, cfg) {
   map.addSource('foret', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'foret', type: 'fill', source: 'foret', layout: { visibility: 'none' }, paint: { 'fill-color': ['match', ['get', 'g'], ...CODES.flatMap(c => [c, TEINTE[c]]), '#888'], 'fill-opacity': 0.55 } }, 'analyses');
 
+  /* Les gros arbres (cfg.gros) : hauteur et largeur de houppier relevées au LiDAR HD, arbre par arbre. Pour un champignon qui vit
+     sur les vieux troncs, ils comptent à 25 m à la ronde, d'autant plus qu'ils sont gros ; de près, la carte les marque. */
+  const RAYON = 25; let gros = null, promesseGros = null, grosActif = true;
+  const ampleur = a => Math.min(1, (a.h * a.l - 450) / 150);   // hauteur × houppier : 500 m² pour les plus petits gardés, 600 et plus pour les plus gros
+  const lireGros = () => !cfg.gros ? Promise.resolve(null) : promesseGros || (promesseGros = fetch(cfg.gros.url).then(r => { if (!r.ok) throw new Error('arbres ' + r.status); return r.json(); }).then(d => {
+    const l = []; let x = 0, y = 0; for (let i = 0; i < d.a.length; i += 4) { x += d.a[i]; y += d.a[i + 1]; l.push({ lon: x / 1e5, lat: y / 1e5, h: d.a[i + 2], l: d.a[i + 3] }); }
+    return (gros = l.sort((a, b) => ampleur(a) - ampleur(b)));   // les plus gros en dernier : ils sont peints par-dessus
+  }).catch(() => { promesseGros = null; return null; }));
+  // Une valeur par maille, de 0 (aucun gros arbre à moins de 25 m) à 1.
+  function presGros(g, X, Y) {
+    if (!gros) return null; if (memo.gros && memo.grosDe === g) return memo.gros;
+    const c = document.createElement('canvas'); c.width = g.w; c.height = g.h; const ctx = c.getContext('2d', { willReadFrequently: true }), r = Math.max(0.8, RAYON / g.pas);
+    for (const a of gros) { const x = X(a.lon), y = Y(a.lat); if (x < -r || y < -r || x > g.w + r || y > g.h + r) continue; ctx.fillStyle = `rgb(${Math.round(255 * ampleur(a))},0,0)`; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.fill(); }
+    const px = ctx.getImageData(0, 0, g.w, g.h).data, v = new Float32Array(g.w * g.h); for (let k = 0; k < v.length; k++) v[k] = px[4 * k + 3] > 127 ? px[4 * k] / 255 : 0;
+    memo.gros = v; memo.grosDe = g; return v;
+  }
+  const montrerGros = oui => {
+    if (!oui || !gros) { app.retirer('gros'); return; }
+    if (!map.getSource('gros')) map.addSource('gros', { type: 'geojson', data: { type: 'FeatureCollection', features: gros.map(a => ({ type: 'Feature', properties: { l: a.l }, geometry: { type: 'Point', coordinates: [a.lon, a.lat] } })) } });
+    // Un anneau à la largeur vraie du houppier, dès que l'on voit les allées : au niveau 14, un point ; au niveau 18, l'arbre.
+    const m = (z) => 2 ** z * 512 / (40075017 * Math.cos(map.getCenter().lat * Math.PI / 180));
+    if (!map.getLayer('gros')) map.addLayer({ id: 'gros', type: 'circle', source: 'gros', minzoom: 14, paint: { 'circle-color': 'rgba(25,227,200,0.28)', 'circle-stroke-color': '#0b6b5f', 'circle-stroke-width': 1.4, 'circle-pitch-alignment': 'map',
+      'circle-radius': ['interpolate', ['exponential', 2], ['zoom'], 14, 2.2, 15.5, ['max', 3, ['*', ['get', 'l'], m(15.5) / 2]], 19, ['*', ['get', 'l'], m(19) / 2]] } });
+  };
+
   // ---------- Météo des 14 derniers jours, ramenée à l'altitude ----------
   const REF = { lat: map.getCenter().lat, lon: map.getCenter().lng, alt: cfg.alt }, ALT = cfg.alt.toLocaleString('fr-FR') + ' m';
   let passe = null, clePasse = null;
@@ -146,7 +173,7 @@ Socle.champignons = function (app, cfg) {
       for (const [di, dj] of [[D, 0], [-D, 0], [0, D], [0, -D]]) { const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= g.w || jj >= g.h) continue; const v = g.z[jj * g.w + ii]; if (v === v) { som += v; n++; } }
       creux[k] = (z === z && n) ? Math.max(0, Math.min(1, 0.5 + (som / n - z) / 30)) : 0.5;
     }
-    Object.assign(memo, { cle, g, a, type, creux, exclu: exclusions(g, tracer, X, Y) }); app.occupe(false); return memo;
+    Object.assign(memo, { cle, g, a, type, creux, exclu: exclusions(g, tracer, X, Y), X, Y }); app.occupe(false); return memo;
   }
 
   // ---------- 1. Où chercher tel champignon ----------
@@ -162,7 +189,7 @@ Socle.champignons = function (app, cfg) {
       const c = app.repondre(q1.libelle, `<div class="vignettes esp">${Object.entries(CHAMPIGNONS).map(([k, v]) => `<button data-k="${k}" aria-pressed="${k === choisi}">${DESSINS[k]}<span>${v.nom}</span></button>`).join('')}</div>
         <p class="mot"></p><p class="etat"></p>
         <div class="legende"></div>
-        <div class="puces" style="margin-top:6px"><button class="bobs" aria-pressed="false" title="Les trouvailles publiées de cette espèce (base GBIF) : des points datés sur la carte">Trouvailles signalées</button><button class="bsent" aria-pressed="false" title="Les sentiers, et en turquoise ceux qui longent une zone « meilleur »">Sentiers</button></div>
+        <div class="puces" style="margin-top:6px"><button class="bobs" aria-pressed="false" title="Les trouvailles publiées de cette espèce (base GBIF) : des points datés sur la carte">Trouvailles signalées</button> ${cfg.gros ? '<button class="bgros" aria-pressed="false" hidden title="Les plus gros arbres relevés par le LiDAR : hauts, et larges de houppier">Gros arbres</button>' : ''}<button class="bsent" aria-pressed="false" title="Les sentiers, et en turquoise ceux qui longent une zone « meilleur »">Sentiers</button></div>
         <p class="obs petit2"></p><p class="sent petit2"></p>
         <p class="petit">Note de chaque maille : type de forêt × altitude où la température de la semaine convient × fraîcheur du versant × creux du relief. Les classes sont relatives à l'espèce : « le meilleur » est le dixième le plus favorable de la forêt regardée, « très bon » les deux dixièmes suivants. C'est un potentiel d'habitat, pas une garantie de cueillette. Touche les niveaux de la légende pour n'en garder qu'un : il ressort alors en teinte vive.${cfg.acces ? ` Seules les forêts publiques sont notées, hors enceintes militaires et à plus de ${LARGEUR} m des grandes routes.` : ''}</p>`);
       /* Classes relatives : chaque espèce est classée par rapport à elle-même. Le « meilleur » est le dixième le plus
@@ -284,9 +311,11 @@ Socle.champignons = function (app, cfg) {
       };
       let p = await meteoPassee();
       const dessiner = async () => {
+        if (CHAMPIGNONS[choisi].gros) await lireGros();
         const { g, a, type } = await terrain(); if (app.active !== q1) return;
         p = await meteoPassee();
-        const ch = CHAMPIGNONS[choisi], mois = new Date().getMonth() + 1, sec = p ? p.pluie14 < ch.pluie * 0.6 : false;
+        const ch = CHAMPIGNONS[choisi], mois = new Date().getMonth() + 1, sec = p ? p.pluie14 < ch.pluie * 0.6 : false, troncs = ch.gros ? presGros(g, memo.X, memo.Y) : null;
+        const bg = c.querySelector('.bgros'); if (bg) { bg.hidden = !(ch.gros && gros); bg.setAttribute('aria-pressed', grosActif); } montrerGros(ch.gros && grosActif);
         const note = k => {
           const z = g.z[k], t = CODES[type[k] - 1]; if (!(z === z) || !t || (memo.exclu && memo.exclu[k])) return 0;
           let n = ch.arbres[t] || 0; if (!n) return 0;
@@ -297,7 +326,8 @@ Socle.champignons = function (app, cfg) {
           const e = a.expo[k], pe = a.pente[k], nord = e === e ? (Math.cos(e * Math.PI / 180) + 1) / 2 : 0.5, poids = Math.min(1, ch.frais + (sec ? 0.3 : 0));
           const ff = (1 - poids) + poids * nord, fp = pe > 40 ? 0.3 : pe > 30 ? 0.7 : 1;
           const fh = 1 + 0.35 * ch.frais * (2 * memo.creux[k] - 1);   // creux humides favorisés pour les espèces qui aiment le frais
-          return Math.min(1, n * fa * ff * fp * fh);
+          const fg = troncs ? 1 - ch.gros + ch.gros * troncs[k] : 1;   // un gros arbre à portée de pas
+          return Math.min(1, n * fa * ff * fp * fh * fg);
         };
         const notes = new Float32Array(g.w * g.h); let max = 0; for (let k = 0; k < notes.length; k++) { notes[k] = note(k); if (notes[k] > max) max = notes[k]; }
         memo.notes = notes; memo.max = max;
@@ -316,10 +346,12 @@ Socle.champignons = function (app, cfg) {
           avis += ` Cette semaine, la température ${lo < hi ? 'lui convient' : 'ne lui convient'} ${cfg.alt < 300 && lo <= ch.alt[0] && hi >= ch.alt[1] ? '<span class="fort">partout ici</span>' : lo < hi ? `entre <span class="fort">${lo} et ${hi} m</span>` : (zHaut <= ch.alt[0] ? 'nulle part : il fait trop froid' : 'nulle part : il fait trop chaud') + (cfg.alt < 300 ? '' : zHaut <= ch.alt[0] ? ', même en bas' : ', même en haut')}. Pluie des 14 derniers jours : <span class="fort">${Math.round(p.pluie14)} mm</span>${sec ? ', trop peu : les versants frais sont favorisés' : ', suffisant'}${p.tmin3 < -1 ? '. Il a gelé ces trois derniers jours, ' + (ch.gel ? 'ce que ce champignon supporte' : 'ce qui arrête la plupart des pousses') : ''}.`;
         } else avis += ' La météo des derniers jours ne répond pas : la note ne tient compte que de la forêt, de l\'altitude et du versant.';
         if (max < 0.5) avis += ' <span class="fort">Rien n\'atteint le niveau « meilleur »</span> dans cette zone en ce moment : la carte ne montre que du possible ou du bon.';
+        if (ch.gros && cfg.gros) avis += gros ? ' De près, un cercle vert marque chaque gros arbre.' : ' Les gros arbres n\'ont pas pu être lus : la note ne tient compte que du type de bois.';
         if (cfg.acces && !acces) avis += ' Les limites des forêts publiques n\'ont pas pu être lues : tous les bois sont notés, y compris les parcs privés.';
         c.querySelector('.etat').innerHTML = avis;
       };
       c.querySelector('.bobs').onclick = e => { obsActif = !obsActif; e.target.setAttribute('aria-pressed', obsActif); chargerObs(); };
+      const bg = c.querySelector('.bgros'); if (bg) bg.onclick = e => { grosActif = !grosActif; e.target.setAttribute('aria-pressed', grosActif); montrerGros(grosActif); if (grosActif && map.getZoom() < 14) { app.occupe(true, 'Approche-toi pour voir les arbres un par un'); setTimeout(() => app.occupe(false), 2600); } };
       c.querySelector('.bsent').onclick = e => { sentActif = !sentActif; e.target.setAttribute('aria-pressed', sentActif); chargerSentiers(); };
       c.querySelector('.bobs').setAttribute('aria-pressed', obsActif); c.querySelector('.bsent').setAttribute('aria-pressed', sentActif);
       c.querySelector('.esp').onclick = e => { const b = e.target.closest('button[data-k]'); if (!b) return; choisi = b.dataset.k; c.querySelectorAll('.esp button').forEach(x => x.setAttribute('aria-pressed', x === b)); dessiner(); };
@@ -329,10 +361,16 @@ Socle.champignons = function (app, cfg) {
     toucher(app, ll) {
       const { g, a, type, notes } = memo; const k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !notes) return;
       const t = CODES[type[k] - 1], e = a.expo[k];
-      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, ${t ? LIB[t] : 'hors forêt'}, pente de ${Math.round(a.pente[k])}° tournée vers ${['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(e / 45) % 8]}${passe ? `, environ ${Math.round(tempA(passe, g.z[k]))} °C de moyenne cette semaine` : ''}. ${t && memo.exclu && memo.exclu[k] ? `<span class="fort">Pas de note</span> : ${MOTIFS[memo.exclu[k]]}.` : `Note : <span class="fort">${Math.round(notes[k] * 100)} / 100</span> pour ${petit(CHAMPIGNONS[choisi].nom)}${memo.classes && memo.classes[k] ? `, classe « ${{ p: 'possible', b: 'bon', t: 'très bon', m: 'le meilleur' }[memo.classes[k]]} »` : ''}.`}${foretPublique(ll)}`;
+      document.querySelector('.reponse .etat').innerHTML = `Ici : <span class="fort">${Math.round(g.z[k])} m</span>, ${t ? LIB[t] : 'hors forêt'}, pente de ${Math.round(a.pente[k])}° tournée vers ${['le nord', 'le nord-est', 'l\'est', 'le sud-est', 'le sud', 'le sud-ouest', 'l\'ouest', 'le nord-ouest'][Math.round(e / 45) % 8]}${passe ? `, environ ${Math.round(tempA(passe, g.z[k]))} °C de moyenne cette semaine` : ''}. ${t && memo.exclu && memo.exclu[k] ? `<span class="fort">Pas de note</span> : ${MOTIFS[memo.exclu[k]]}.` : `Note : <span class="fort">${Math.round(notes[k] * 100)} / 100</span> pour ${petit(CHAMPIGNONS[choisi].nom)}${memo.classes && memo.classes[k] ? `, classe « ${{ p: 'possible', b: 'bon', t: 'très bon', m: 'le meilleur' }[memo.classes[k]]} »` : ''}.`}${CHAMPIGNONS[choisi].gros ? grosPres(ll) : ''}${foretPublique(ll)}`;
     },
-    fermer(app) { app.retirer('note', 'reperes', 'obs-nombre', 'obs-groupes', 'obs-mois', 'obs', 'sentiers-bons', 'sentiers', 'sentiers-bord', 'sentiers-loin', 'sentiers-loin-bord'); }
+    fermer(app) { app.retirer('note', 'reperes', 'gros', 'obs-nombre', 'obs-groupes', 'obs-mois', 'obs', 'sentiers-bons', 'sentiers', 'sentiers-bord', 'sentiers-loin', 'sentiers-loin-bord'); }
   };
+
+  // Le plus gros arbre relevé à moins de 25 m du point touché.
+  function grosPres(ll) {
+    let mieux = null; for (const a of gros || []) if (Math.abs(a.lat - ll.lat) < 3e-4 && Math.abs(a.lon - ll.lng) < 5e-4) { const d = 1000 * app.distKm([a.lon, a.lat], [ll.lng, ll.lat]); if (d <= RAYON && (!mieux || ampleur(a) >= ampleur(mieux.a))) mieux = { a, d }; }
+    return mieux ? ` Gros arbre à ${Math.max(1, Math.round(mieux.d))} m : <span class="fort">${mieux.a.h} m de haut, houppier de ${mieux.a.l} m</span>.` : '';
+  }
 
   // ---------- 2. Pluie et température ----------
   // La pluie des 14 derniers jours en nappe sur toute la vue ; sous la légende, l'écart dans la vue.

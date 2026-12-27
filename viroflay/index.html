@@ -51,7 +51,7 @@
       { nom: 'Forêt de Marly', centre: [2.0410, 48.8720], zoom: 12.8, pitch: 45, bearing: 0 },
       { nom: 'Forêt de Port-Royal', note: 'vallée de Chevreuse', centre: [2.0250, 48.7500], zoom: 13.2, pitch: 45, bearing: 0 }
     ],
-    sources: 'Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Marly à la vallée de Chevreuse, et lue à la volée plus loin. Forêts publiques, grandes routes et enceintes militaires : BD TOPO de l\'IGN. Relief : LiDAR HD de l\'IGN. Pluie et température : Open-Meteo, 14 derniers jours. Liste des espèces : celles que des promeneurs et des inventaires ont signalées dans ces bois (GBIF, relevé du 27 décembre 2026). Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : l\'amanite phalloïde, mortelle, est signalée dans ces bois. En cas de doute, faire vérifier la récolte par un pharmacien ou une société mycologique, et ne pas se fier à une application de reconnaissance. En forêt domaniale, la cueillette familiale est tolérée, 5 litres par personne et par jour, sauf avis contraire affiché sur place. L\'Anses conseille de ne pas cueillir au bord des routes : les 50 mètres écartés ici sont un choix de prudence, pas un seuil sanitaire.'
+    sources: 'Forêts : BD Forêt de l\'IGN (types de peuplement, sans détail des essences dans les mélanges), fournie avec la page de Marly à la vallée de Chevreuse, et lue à la volée plus loin. Forêts publiques, grandes routes et enceintes militaires : BD TOPO de l\'IGN. Relief et gros arbres : LiDAR HD de l\'IGN ; la hauteur et la largeur du houppier sont relevées, pas le tronc ni l\'espèce, et un arbre a pu tomber ou être coupé depuis. Pluie et température : Open-Meteo, 14 derniers jours. Liste des espèces : celles que des promeneurs et des inventaires ont signalées dans ces bois (GBIF, relevé du 27 décembre 2026). Les préférences de chaque champignon (arbres, température, délai après la pluie) sont des règles de cueilleur, simplifiées : la carte désigne des secteurs plausibles, pas des coins sûrs. Elle n\'aide pas à reconnaître un champignon : l\'amanite phalloïde, mortelle, est signalée dans ces bois. En cas de doute, faire vérifier la récolte par un pharmacien ou une société mycologique, et ne pas se fier à une application de reconnaissance. En forêt domaniale, la cueillette familiale est tolérée, 5 litres par personne et par jour, sauf avis contraire affiché sur place. L\'Anses conseille de ne pas cueillir au bord des routes : les 50 mètres écartés ici sont un choix de prudence, pas un seuil sanitaire.'
   });
   const { map } = app;
 
@@ -62,13 +62,16 @@
      bolet bai 21, pleurote 18, cèpe de Bordeaux 13, pied bleu 9, cèpe d'été 7, chanterelle en tube 6, cèpe noir 5, trompette 3, girolle 1.
      Pied-de-mouton, lactaire délicieux et morille : aucune, ils ne sont pas proposés. Les saisons suivent aussi les mois de ces observations.
      Contrôle : les 26 langues-de-bœuf situées à 100 m près et en forêt se répartissent comme les bois eux-mêmes (feuillus mêlés 54 % pour 55 % de la
-     surface, chênes 27 pour 28, châtaigniers 19 pour 13) : le type de bois ne la départage pas, d'où des poids voisins. Pour les autres espèces, trop
+     surface, chênes 27 pour 28, châtaigniers 19 pour 13) : le type de bois ne la départage pas, d'où des poids voisins.
+     Les gros arbres, un peu (LiDAR HD, 77 trouvailles, dont 55 sans précision indiquée) : un arbre dont hauteur × houppier atteint 550 m² se trouve à moins de
+     25 m de 25 % d'entre elles, contre 14 % de points au hasard en forêt publique et 13 % des autres champignons signalés. D'où « gros: 0.45 » : sans gros
+     arbre à portée, la note est à peu près divisée par 1,8. Sur les 22 trouvailles précises prises seules, l'écart va dans le même sens sans être établi. Pour les autres espèces, trop
      peu de points précis (6 au plus) pour vérifier quoi que ce soit : ce sont des règles générales, à relire par quelqu'un du pays. */
   const CHAMPIGNONS = {
     cepe: { gbif: 5954958, nom: 'Cèpe de Bordeaux', mois: [8, 9, 10, 11], alt: [0, 400], temp: [9, 18], pluie: 30, frais: 0.3,
       arbres: { chataignier: 1, hetre: 1, chene: 0.9, feuillus: 0.85, mixte_f: 0.9, mixte_c: 0.8, sapin: 0.7, coniferes: 0.6, pin: 0.6 }, mot: 'Sous châtaigniers, chênes et hêtres, en lisière et au bord des allées ; une dizaine de jours après une bonne pluie. Ici, presque toutes les trouvailles sont d\'octobre.' },
-    langue: { gbif: 2531012, nom: 'Langue-de-bœuf', mois: [8, 9, 10, 11], alt: [0, 400], temp: [8, 19], pluie: 20, frais: 0.2,
-      arbres: { chene: 1, chataignier: 1, feuillus: 0.9, mixte_f: 0.8 }, mot: 'Le comestible le plus signalé dans ces bois : une langue rouge et juteuse au pied des vieux chênes et châtaigniers, en septembre et octobre. L\'âge de l\'arbre compte plus que le type de bois, et la carte ne le connaît pas : cherche les gros troncs.' },
+    langue: { gbif: 2531012, nom: 'Langue-de-bœuf', mois: [8, 9, 10, 11], alt: [0, 400], temp: [8, 19], pluie: 20, frais: 0.2, gros: 0.45,
+      arbres: { chene: 1, chataignier: 1, feuillus: 0.9, mixte_f: 0.8 }, mot: 'Le comestible le plus signalé dans ces bois : une langue rouge et juteuse au pied des vieux chênes et châtaigniers, en septembre et octobre. L\'arbre compte plus que le type de bois : va d\'un gros tronc à l\'autre.' },
     cepeete: { gbif: 5954691, nom: 'Cèpe d\'été', mois: [6, 7, 8, 9, 10], alt: [0, 400], temp: [13, 23], pluie: 30, frais: 0.1,
       arbres: { chene: 1, chataignier: 1, hetre: 0.8, feuillus: 0.8, mixte_f: 0.6 }, mot: 'Le premier cèpe de l\'année : chênes et châtaigniers, bois clairs et bords d\'allée, après les orages de juin comme en septembre.' },
     cepenoir: { gbif: 8733688, nom: 'Cèpe noir', mois: [7, 8, 9, 10], alt: [0, 400], temp: [14, 23], pluie: 30, frais: 0,
@@ -91,7 +94,7 @@
   // À l'ouverture : le premier de la liste qui est en saison ce mois-ci.
   const mois = new Date().getMonth() + 1, choisi = Object.keys(CHAMPIGNONS).find(k => CHAMPIGNONS[k].mois.includes(mois)) || 'cepe';
   // Le calcul et les thèmes sont communs aux cartes de champignons (socle/champignons.js) ; ici, ce qui est propre au lieu.
-  const [q1, q2, q3] = Socle.champignons(app, { especes: CHAMPIGNONS, choisi, foret: { url: 'foret.json', bornes: [1.95, 48.70, 2.28, 48.92] }, acces: { url: 'acces.json', m: 50 }, alt: 120, chenes: true, chataigniers: true,
+  const [q1, q2, q3] = Socle.champignons(app, { especes: CHAMPIGNONS, choisi, foret: { url: 'foret.json', bornes: [1.95, 48.70, 2.28, 48.92] }, acces: { url: 'acces.json', m: 50 }, gros: { url: 'gros.json' }, alt: 120, chenes: true, chataigniers: true,
     ouvert: 'clairière ou coupe', types: ['chataignier', 'chene', 'hetre', 'feuillus', 'mixte_f', 'mixte_c', 'pin', 'ouvert'],
     note: 'ici, les « feuillus » sont des mélanges de chênes, de châtaigniers, de charmes et de bouleaux ; les forêts d\'un seul arbre sont à part. D\'après l\'ONF, Fausses-Reposes compte 47 % de châtaigniers et 38 % de chênes.' });
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
