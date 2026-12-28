@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e5e6e2">
+<title>La terre craque</title>
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="page">
+  <header>
+    <h1>La terre craque</h1>
+    <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="sol">Le sol</button><button type="button" data-v="maisons">Les maisons</button></div>
+  </header>
+
+  <div id="scene">
+    <canvas id="terre" role="img"></canvas><canvas id="dessus"></canvas>
+    <div id="outils"><button type="button" id="ici" aria-label="Me situer sur la carte"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button type="button" id="plus" aria-label="Agrandir">+</button><button type="button" id="moins" aria-label="Réduire">&minus;</button></div>
+    <p id="legende"></p>
+  </div>
+
+  <div id="commande">
+    <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
+    <output id="horloge"><b></b><span></span></output>
+    <div class="choix" id="carteDe" role="group" aria-label="Carte utilisée"><button type="button" data-v="0">2020</button><button type="button" data-v="1">2026</button></div>
+  </div>
+  <p id="phrase" aria-live="polite"></p>
+
+  <section id="bande">
+    <h2 id="t-bande"></h2>
+    <canvas id="frise" role="img" aria-labelledby="t-bande"></canvas>
+    <p id="lue"></p>
+  </section>
+
+  <details>
+    <summary>Ce qui est mesuré, ce qui est dessiné</summary>
+    <div class="texte">
+      <p><b>Le phénomène</b> : certaines argiles gonflent quand elles boivent et se rétractent quand elles sèchent. Le sol bouge de quelques centimètres sous les murs, pas partout pareil, et la maison peut se fissurer.</p>
+      <p><b>Les zones</b> viennent de la carte officielle d'exposition au retrait-gonflement des argiles, version 2026, en vigueur depuis le 1er juillet 2026. Elle part des cartes géologiques au 1:50 000 et des sinistres indemnisés : elle parle d'un secteur, pas d'une maison. Le zoom s'arrête donc là où elle s'arrête. Seule une étude de sol dit ce qu'il y a sous un terrain.</p>
+      <p><b>L'eau du sol</b> est calculée chaque mois par le modèle SIM de Météo-France, sur des carrés de 8 km : ce n'est pas une mesure sur place. 100 % correspond à une réserve pleine pour les plantes ; après de fortes pluies, le sol peut en contenir un peu plus. Le chiffre affiché est la moyenne des zones argileuses du département.</p>
+      <p><b>Les craquelures sont un dessin.</b> Leur largeur suit la sécheresse du mois et le niveau d'exposition. Leur tracé et leur taille n'ont rien de réel.</p>
+      <p><b>Les communes entourées</b> ont été reconnues en catastrophe naturelle pour la sécheresse, d'après la base Gaspar de Géorisques. Il faut que la mairie le demande, et les critères ont changé avec le temps : le nombre de communes ne mesure pas la gravité d'une année. Avant 1989, ce type d'arrêté n'existait pas.</p>
+      <p><b>Les maisons</b> sont les bâtiments d'habitation d'un seul logement de la BD TOPO de l'IGN, placés sur la carte d'exposition. Ce sont des ordres de grandeur. Être en exposition forte ne veut pas dire que la maison va se fissurer.</p>
+      <p class="sources">Exposition : <a href="https://www.georisques.gouv.fr/donnees/bases-de-donnees/retrait-gonflement-des-argiles" target="_blank" rel="noopener">BRGM et Géorisques</a>, tuiles de data.gouv.fr. Eau du sol : <a href="https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-mensuelle" target="_blank" rel="noopener">Météo-France</a>. Arrêtés : <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener">Gaspar</a>. Relief, communes et bâtiments : <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">IGN</a>. Licence Ouverte 2.0.</p>
+    </div>
+  </details>
+</div>
+<script type="module" src="carte.js"></script>
+</body>
+</html>
