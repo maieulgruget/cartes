@@ -14,7 +14,8 @@
 <div id="page">
   <header>
     <h1>La terre craque</h1>
-    <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="sol">Le sol</button><button type="button" data-v="maisons">Les maisons</button></div>
+    <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="etat">Zones</button><button type="button" data-v="sol">Sécheresse</button></div>
+    <p id="but">Où le sol argileux peut fissurer les maisons, commune par commune.</p>
   </header>
 
   <div id="scene">
@@ -24,10 +25,12 @@
     <p id="legende"></p>
   </div>
 
+  <p id="ici-dit" aria-live="polite"></p>
+  <section id="fiche"></section>
+
   <div id="commande">
     <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
     <output id="horloge"><b></b><span></span></output>
-    <div class="choix" id="carteDe" role="group" aria-label="Carte utilisée"><button type="button" data-v="0">2020</button><button type="button" data-v="1">2026</button></div>
   </div>
   <p id="phrase" aria-live="polite"></p>
 
@@ -38,15 +41,17 @@
   </section>
 
   <details>
-    <summary>Ce qui est mesuré, ce qui est dessiné</summary>
+    <summary>D'où viennent ces chiffres</summary>
     <div class="texte">
-      <p><b>Le phénomène</b> : certaines argiles gonflent quand elles boivent et se rétractent quand elles sèchent. Le sol bouge de quelques centimètres sous les murs, pas partout pareil, et la maison peut se fissurer.</p>
       <p><b>Les zones</b> viennent de la carte officielle d'exposition au retrait-gonflement des argiles, version 2026, en vigueur depuis le 1er juillet 2026. Elle part des cartes géologiques au 1:50 000 et des sinistres indemnisés : elle parle d'un secteur, pas d'une maison. Le zoom s'arrête donc là où elle s'arrête. Seule une étude de sol dit ce qu'il y a sous un terrain.</p>
+      <p><b>Les maisons</b> sont les bâtiments d'habitation d'un seul logement de la BD TOPO de l'IGN. Ce sont des ordres de grandeur. Être en exposition forte ne veut pas dire que la maison va se fissurer.</p>
+      <p><b>Les quartiers</b> : chaque maison compte pour le lieu-dit le plus proche dans sa commune. Ce ne sont pas des limites officielles.</p>
+      <p><b>Les bâtiments</b> : écoles, collèges, lycées, mairies, hôpitaux, maisons de retraite, accueil de personnes handicapées, pompiers, police et gendarmerie de la BD TOPO, publics ou privés, placés sur la zone où tombe leur centre. <b>Les routes et rues</b> sont celles qui sont revêtues et ouvertes au public, quel que soit leur propriétaire.</p>
       <p><b>L'eau du sol</b> est calculée chaque mois par le modèle SIM de Météo-France, sur des carrés de 8 km : ce n'est pas une mesure sur place. 100 % correspond à une réserve pleine pour les plantes ; après de fortes pluies, le sol peut en contenir un peu plus. Le chiffre affiché est la moyenne des zones argileuses du département, ou de la commune choisie. À l'échelle d'une commune, il vaut donc aussi pour les voisines.</p>
       <p><b>Les craquelures sont un dessin.</b> Leur largeur suit la sécheresse du mois et le niveau d'exposition. Leur tracé et leur taille n'ont rien de réel.</p>
       <p><b>Les communes entourées</b> ont été reconnues en catastrophe naturelle pour la sécheresse, d'après la base Gaspar de Géorisques. Il faut que la mairie le demande, et les critères ont changé avec le temps : le nombre de communes ne mesure pas la gravité d'une année. Avant 1989, ce type d'arrêté n'existait pas.</p>
-      <p><b>Les maisons</b> sont les bâtiments d'habitation d'un seul logement de la BD TOPO de l'IGN, placés sur la carte d'exposition. Ce sont des ordres de grandeur. Être en exposition forte ne veut pas dire que la maison va se fissurer.</p>
-      <p class="sources">Exposition : <a href="https://www.georisques.gouv.fr/donnees/bases-de-donnees/retrait-gonflement-des-argiles" target="_blank" rel="noopener">BRGM et Géorisques</a>, tuiles de data.gouv.fr. Eau du sol : <a href="https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-mensuelle" target="_blank" rel="noopener">Météo-France</a>. Arrêtés : <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener">Gaspar</a>. Relief, communes et bâtiments : <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">IGN</a>. Licence Ouverte 2.0.</p>
+      <p class="sources">Règles : <a href="https://www.ecologie.gouv.fr/politiques-publiques/sols-argileux-secheresse-construction" target="_blank" rel="noopener">étude de sol et attestation</a>, <a href="https://www.service-public.gouv.fr/particuliers/actualites/A18807" target="_blank" rel="noopener">carte du 1er juillet 2026</a>, <a href="https://www.economie.gouv.fr/particuliers/emprunter-et-sassurer/catastrophe-naturelle-comment-fonctionnent-les-indemnisations" target="_blank" rel="noopener">catastrophe naturelle</a>, <a href="https://www.service-public.gouv.fr/particuliers/vosdroits/F39682" target="_blank" rel="noopener">aide à la prévention</a>, <a href="https://www.maire-info.com/les-degats-causes-par-le-rga-sur-la-voirie-deviennent-un-probleme-majeur-pour-les-collectivites-article2-31073" target="_blank" rel="noopener">voirie</a>. Lues en décembre 2026 : elles peuvent changer.</p>
+      <p class="sources">Exposition : <a href="https://www.georisques.gouv.fr/donnees/bases-de-donnees/retrait-gonflement-des-argiles" target="_blank" rel="noopener">BRGM et Géorisques</a>, tuiles de data.gouv.fr. Eau du sol : <a href="https://www.data.gouv.fr/datasets/donnees-changement-climatique-sim-mensuelle" target="_blank" rel="noopener">Météo-France</a>. Arrêtés : <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener">Gaspar</a>. Relief, communes, bâtiments et routes : <a href="https://geoservices.ign.fr/" target="_blank" rel="noopener">IGN</a>. Licence Ouverte 2.0.</p>
     </div>
   </details>
 </div>

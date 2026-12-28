@@ -2,13 +2,11 @@
 
 Carte (décembre 2026) du retrait-gonflement des argiles dans les Alpes-Maritimes. Page autonome, sans fond de carte en ligne, deux vues :
 
-- **Le sol** : l'argile mois par mois, d'août 1958 à novembre 2026. Mouillée, elle est bleu-gris et lisse ; sèche, ocre et fendue. En rouge, les communes reconnues en catastrophe naturelle sécheresse.
-- **Les maisons** : 133 694 maisons individuelles, selon leur exposition sur la carte de 2020 ou de 2026.
+- **Zones** (à l'ouverture) : l'état des lieux du département ou d'une commune. Carte d'exposition de 2026 à plat, maisons, bâtiments publics. Une fiche dit ce qui est exposé, pourquoi les maisons se fissurent, et ce que la commune peut en faire : terrains à bâtir, quartiers à prévenir, bâtiments à surveiller, voirie, catastrophe naturelle.
+- **Sécheresse** : l'argile mois par mois, d'août 1958 à novembre 2026. Mouillée, elle est bleu-gris et lisse ; sèche, ocre et fendue. En rouge, les communes reconnues en catastrophe naturelle.
 
-Le bouton « Choisir une commune » cadre la carte sur une commune : ses quartiers, ses routes, ses maisons, sa part exposée sur les deux cartes, l'eau de son sol et ses sécheresses reconnues. L'adresse garde la commune : elle se partage.
-
-Toucher la carte donne l'exposition, l'eau du sol et les sécheresses reconnues de la commune.
-Adresses : `?commune=Biot`, `?t=2003-09`, `?vue=maisons`, `?ici=43.628,7.095&z=70` (latitude, longitude, zoom ; `vers` à la place de `ici` pour centrer sans épingle).
+Toucher une commune ouvre sa fiche. Toucher un endroit ou un bâtiment donne son exposition. L'adresse garde la commune : elle se partage.
+Adresses : `?commune=Biot`, `?vue=secheresse`, `?t=2003-09`, `?ici=43.628,7.095&z=70` (latitude, longitude, zoom ; `vers` à la place de `ici` pour centrer sans épingle).
 
 ## Fichiers
 
@@ -16,7 +14,7 @@ Adresses : `?commune=Biot`, `?t=2003-09`, `?vue=maisons`, `?ici=43.628,7.095&z=7
 |---|---|---|
 | `donnees/niveaux.png` | exposition 2020 + 4 × 2026 + 16 × département, le tout × 8 ; cases de 29 m | BRGM et Géorisques, par les tuiles de data.gouv.fr |
 | `donnees/eau.bin` | indice d'humidité du sol × 200, un octet, mois × 18 × 16 mailles de 8 km | Météo-France, SIM mensuelle |
-| `donnees/communes.json` | contours simplifiés ; `m` maisons, `f` et `y` en exposition forte et moyenne (2020, 2026), `s` surfaces par niveau, `e` mailles d'humidité et leur poids, `a` sécheresses reconnues | IGN Admin Express, base Gaspar |
+| `donnees/communes.json` | contours simplifiés ; `m` maisons, `f` et `y` en exposition forte et moyenne (2020, 2026), `s` surfaces par niveau, `e` mailles d'humidité et leur poids, `a` sécheresses reconnues ; `b` bâtiments publics et leur niveau, `r` km de routes par niveau, `q` quartiers (maisons, dont forte, dont moyenne) | IGN Admin Express et BD TOPO, base Gaspar |
 | `donnees/maisons.bin` | position de chaque maison, deux entiers de 16 bits | IGN BD TOPO |
 | `donnees/routes.bin`, `donnees/lieux.json` | routes d'importance 1 à 4, lieux-dits et quartiers ; chargés quand on regarde une commune | IGN BD TOPO |
 | `donnees/relief.webp` | relief ombré | IGN RGE ALTI |
@@ -44,5 +42,9 @@ Mois par an sous 40 % d'eau, zones argileuses : 1,9 de 1961 à 1990 ; 3,7 depuis
 - La carte d'exposition part de cartes géologiques au 1:50 000 et des sinistres indemnisés. Elle parle d'un secteur, pas d'une maison. Le zoom s'arrête là.
 - L'humidité est calculée par un modèle, sur 8 km, avec la végétation réelle. La commission catastrophe naturelle utilise un autre indice, le SWI « uniforme » : ne pas en déduire si une commune sera reconnue.
 - Le nombre de communes reconnues dépend des demandes des mairies et de critères qui ont changé. Il ne mesure pas la gravité d'une année.
-- À l'échelle d'une commune, l'eau du sol vient de une à quelques mailles de 8 km, partagées avec les voisines. Le classement des communes ne retient que celles d'au moins 200 maisons.
+- À l'échelle d'une commune, l'eau du sol vient de une à quelques mailles de 8 km, partagées avec les voisines.
 - Maison : bâtiment résidentiel d'un seul logement dans la BD TOPO. Ordre de grandeur.
+- Quartier : chaque maison compte pour le lieu-dit le plus proche dans sa commune. Ce n'est pas une limite officielle.
+- Bâtiments : écoles, mairies, santé et accueil, secours et police, publics ou privés, placés sur la zone de leur centre. Une école maternelle et une école élémentaire voisines comptent pour deux.
+- Routes et rues : tronçons revêtus et non privés de la BD TOPO, quel que soit leur gestionnaire.
+- Les règles citées (étude de sol, attestation, délais, aide de l'État) ont été lues en décembre 2026. Les liens sont dans la page.

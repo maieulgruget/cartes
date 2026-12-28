@@ -19,23 +19,24 @@ void main(){
   vec2 q = C + (gl_FragCoord.xy / D - V * .5) * E, u = vec2(q.x / S.x, 1. - q.y / S.y); vec3 page = vec3(.898, .902, .886); if (u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1.) { o = vec4(page, 1.); return; }
   vec2 r = texture(F, u).rg; vec4 m = texture(M, u); float aa = clamp(E / 58. * .55, .08, .5) ; vec4 z = smoothstep(.5 - aa, .5 + aa, m); float moyen = mix(z.x, z.z, vers), fort = min(mix(z.y, z.w, vers), moyen), dep = smoothstep(.4, .6, r.g), om = (r.r * 255. / 180. - .7071);
   vec3 calc = vec3(.862, .868, .852) * (1. + om * 1.05); vec3 x = mix(page, calc, dep);
-  vec2 g = vec2(dot(ax, vec3(1., q / 1e5)), dot(ay, vec3(1., q / 1e5))); float eau = mix(swi(g, m0), swi(g, m1), mel), sec = 1. - clamp(eau / .85, 0., 1.); if (mode > .5) sec = .42;
-  if (moyen * dep > .003) {
+  vec2 g = vec2(dot(ax, vec3(1., q / 1e5)), dot(ay, vec3(1., q / 1e5))); float eau = mix(swi(g, m0), swi(g, m1), mel), sec = 1. - clamp(eau / .85, 0., 1.); 
+  if (mode > .5) x = mix(x, mix(vec3(.914, .741, .486), vec3(.706, .278, .161), fort) * (1. + om * .5), moyen * dep);      // les zones, à plat
+  else if (moyen * dep > .003) {
     float l = log2(E * 21. / 40.), k = floor(l), t = l - k, c0 = 40. * exp2(k); vec4 a = plaque(q, c0), b = plaque(q + 7000., c0 * 2.), e = plaque(q + 3000., c0 * 4.);
     float px0 = c0 / E, ouv = pow(clamp((sec - .2) / .68, 0., 1.), 1.25), force = mix(.5, 1., fort), f1 = smoothstep(0., 1., t);
     // deux générations de fentes : les grandes, puis les petites entre elles ; elles se relaient quand on zoome
     float w1 = ouv * force * px0 * .15 * (1. - f1), w2 = ouv * force * px0 * mix(.33, .19, f1), w3 = ouv * force * px0 * .40 * f1; float d1 = a.r * .6 * px0, d2 = b.r * 1.2 * px0, d3 = e.r * 2.4 * px0, s = .7 / D;
     float f = max(max((1. - smoothstep(w1 * .5 - s, w1 * .5 + s, d1)) * step(.12, w1), (1. - smoothstep(w2 * .5 - s, w2 * .5 + s, d2)) * step(.12, w2)), (1. - smoothstep(w3 * .5 - s, w3 * .5 + s, d3)) * step(.12, w3)); f *= smoothstep(.12, .9, max(w2, w1));
-    vec3 mouille = mix(vec3(.545, .600, .612), vec3(.262, .345, .384), fort), seche = mix(vec3(.858, .776, .640), vec3(.792, .622, .420), fort); vec3 arg = mix(mouille, seche, smoothstep(.05, .85, sec)); if (mode > .5) arg = mix(vec3(.800, .772, .706), vec3(.735, .640, .522), fort);
+    vec3 mouille = mix(vec3(.545, .600, .612), vec3(.262, .345, .384), fort), seche = mix(vec3(.858, .776, .640), vec3(.792, .622, .420), fort); vec3 arg = mix(mouille, seche, smoothstep(.05, .85, sec));
     vec2 n1 = b.gb * 2. - 1.; float leve = exp(-max(0., d2 - w2 * .5) / (px0 * .16)) * ouv * force; arg *= 1. + om * .85 + (b.a - .5) * .07 * (.4 + ouv) + dot(n1, vec2(.7, -.7)) * leve * .24;
     arg = mix(arg, vec3(.155, .118, .092), f * .93); x = mix(x, arg, moyen * dep);
   }
   float bord = 1. - smoothstep(0., .5, abs(r.g - .5)); x = mix(x, vec3(.36, .40, .39), bord * .5 * step(.02, dep) * step(dep, .98)); o = vec4(x, 1.);
 }`;
 const PTV = `#version 300 es
-in vec2 p; in float n; uniform vec2 C, V; uniform float E, D, vers, T; flat out float k; out float ch; void main(){ float a = mod(n, 4.), b = floor(n / 4.); k = vers < .5 ? a : b; ch = (b > a && vers > .5) ? 1. : 0.; vec2 q = (p - C) / E / V * 2.; gl_Position = vec4(q, 0., 1.); gl_PointSize = T * D; }`;
+in vec2 p; uniform vec2 C, V; uniform float E, D, T; void main(){ vec2 q = (p - C) / E / V * 2.; gl_Position = vec4(q, 0., 1.); gl_PointSize = T * D; }`;
 const PTF = `#version 300 es
-precision highp float; flat in float k; in float ch; uniform float T, D; out vec4 o; void main(){ vec2 q = gl_PointCoord - .5; if (T * D > 3. && dot(q, q) > .25) discard; o = k > 2.5 ? vec4(.690, .227, .110, .85) : k > 1.5 ? vec4(.27, .25, .22, .62) : vec4(.42, .46, .45, .5); }`;
+precision highp float; uniform float T, D; out vec4 o; void main(){ vec2 q = gl_PointCoord - .5; if (T * D > 3. && dot(q, q) > .25) discard; o = vec4(.133, .161, .169, .62); }`;
 
 const image = async f => { const r = await fetch(f); if (!r.ok) throw new Error(f); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
 export async function sol(canvas, base, F, eau) {
@@ -58,12 +59,12 @@ export async function sol(canvas, base, F, eau) {
   return {
     S, niveau,
     /** xy : positions en unités de la carte, origine au sud-ouest */
-    maisons(xy) { nP = xy.length / 2; const b = new Float32Array(nP * 3); for (let i = 0; i < nP; i++) { b[3 * i] = xy[2 * i]; b[3 * i + 1] = xy[2 * i + 1]; b[3 * i + 2] = niveau(xy[2 * i], xy[2 * i + 1]) & 15; } pP = prog(PTV, PTF); pts = gl.createVertexArray(); gl.bindVertexArray(pts); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, b, gl.STATIC_DRAW); for (const [n, k, o] of [['p', 2, 0], ['n', 1, 8]]) { const a = gl.getAttribLocation(pP.p, n); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, k, gl.FLOAT, false, 12, o); } return b; },
-    /** v : { c : centre, e : unités par pixel, w, h, d : densité d'écran, t : mois (décimal), vers : 0 pour 2020, 1 pour 2026, maisons } */
+    maisons(xy) { nP = xy.length / 2; pP = prog(PTV, PTF); pts = gl.createVertexArray(); gl.bindVertexArray(pts); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, xy, gl.STATIC_DRAW); const a = gl.getAttribLocation(pP.p, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 8, 0); },
+    /** v : { c : centre, e : unités par pixel, w, h, d : densité d'écran, t : mois (décimal), vers : 0 pour 2020, 1 pour 2026, zones : à plat, sans craquelures, maisons : un point par maison } */
     dessiner(v) {
       const W = Math.round(v.w * v.d), HH = Math.round(v.h * v.d); if (canvas.width !== W || canvas.height !== HH) { canvas.width = W; canvas.height = HH; } gl.viewport(0, 0, W, HH); gl.disable(gl.BLEND); gl.useProgram(pS.p); gl.bindVertexArray(plein); [tM, tF, tB, tK].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); }); const u = pS.u; gl.uniform1i(u.M, 0); gl.uniform1i(u.F, 1); gl.uniform1i(u.B, 2); gl.uniform1i(u.K, 3);
-      const a = Math.min(F.mois - 1, Math.floor(v.t)), b = Math.min(F.mois - 1, a + 1), P = F.passage; gl.uniform2f(u.C, ...v.c); gl.uniform2f(u.V, v.w, v.h); gl.uniform2f(u.S, ...S); gl.uniform1f(u.E, v.e); gl.uniform1f(u.D, v.d); gl.uniform1f(u.vers, v.vers); gl.uniform1f(u.mel, v.t - a); gl.uniform1f(u.mode, v.maisons ? 1 : 0); gl.uniform4f(u.G, nx, ny, col * nx, lig * ny); gl.uniform3f(u.ax, ...P[0]); gl.uniform3f(u.ay, ...P[1]); gl.uniform2f(u.m0, a % col, Math.floor(a / col)); gl.uniform2f(u.m1, b % col, Math.floor(b / col)); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      if (v.maisons && pts) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pP.p); gl.bindVertexArray(pts); const q = pP.u; gl.uniform2f(q.C, ...v.c); gl.uniform2f(q.V, v.w, v.h); gl.uniform1f(q.E, v.e); gl.uniform1f(q.D, v.d); gl.uniform1f(q.vers, v.vers); gl.uniform1f(q.T, Math.max(1.1, Math.min(6.5, 58 / v.e))); gl.drawArrays(gl.POINTS, 0, nP); }
+      const a = Math.min(F.mois - 1, Math.floor(v.t)), b = Math.min(F.mois - 1, a + 1), P = F.passage; gl.uniform2f(u.C, ...v.c); gl.uniform2f(u.V, v.w, v.h); gl.uniform2f(u.S, ...S); gl.uniform1f(u.E, v.e); gl.uniform1f(u.D, v.d); gl.uniform1f(u.vers, v.vers); gl.uniform1f(u.mel, v.t - a); gl.uniform1f(u.mode, v.zones ? 1 : 0); gl.uniform4f(u.G, nx, ny, col * nx, lig * ny); gl.uniform3f(u.ax, ...P[0]); gl.uniform3f(u.ay, ...P[1]); gl.uniform2f(u.m0, a % col, Math.floor(a / col)); gl.uniform2f(u.m1, b % col, Math.floor(b / col)); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (v.maisons && pts) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(pP.p); gl.bindVertexArray(pts); const q = pP.u; gl.uniform2f(q.C, ...v.c); gl.uniform2f(q.V, v.w, v.h); gl.uniform1f(q.E, v.e); gl.uniform1f(q.D, v.d); gl.uniform1f(q.T, Math.max(1.1, Math.min(5, 46 / v.e))); gl.drawArrays(gl.POINTS, 0, nP); }
     }
   };
 }
