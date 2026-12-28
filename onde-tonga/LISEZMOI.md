@@ -1,33 +1,40 @@
 # Le souffle du Tonga
 
-Maquette (décembre 2026) : l'onde de pression de l'éruption du Hunga Tonga, le 15 janvier 2022, vue par les baromètres de France. Page autonome, sans fond
-de carte en ligne. Une seule horloge commande le globe, la carte et les tracés.
+Carte (décembre 2026) : l'onde de pression de l'éruption du Hunga Tonga, le 15 janvier 2022, sur de vrais baromètres. Page autonome, sans fond de carte en ligne.
+Une seule horloge commande le globe, la France et les tracés.
 
-**État : les relevés sont inventés** (`"fictif": true` dans `donnees/stations.json`, bandeau dans la page). Le trajet, les distances et les vitesses sont réels.
+- **Quinze baromètres continus** autour du globe, de Futuna à Tamanrasset : l'onde y passe jusqu'à six fois en quatre jours.
+- **177 stations de Météo-France**, une mesure par heure : à 21 h (heure de Paris), l'onde est en travers du pays ; à 2 h, elle revient. La lecture s'arrête sur ces deux instants.
 
-- `donnees/stations.json` : relevés, un par dix minutes, du 15 janvier à 12 h au 16 à 6 h UTC. `p` en dixièmes d'hPa, `r` en centièmes d'hPa.
-- `donnees/cotes.json` : côtes et frontières, Natural Earth (domaine public), simplifiées.
-- `lib/d3-geo.min.js` : la projection du globe (d3-geo, licence ISC). `polices/` : Barlow (OFL).
-- Ouvrir à une heure de Paris : `?h=20.15` pour 20 h 09.
+Adresse : `?t=20` (heures UTC depuis le 15 janvier à minuit).
 
-## Brancher les vrais relevés
+## Données
 
-`../relais/onde_tonga.py` lit la liste des stations publiée par Infoclimat sur data.gouv.fr et un ou plusieurs exports CSV :
+| Fichier | Contenu | Source |
+|---|---|---|
+| `donnees/monde.bin` | écart de pression, millièmes d'hPa, une valeur toutes les deux minutes de 0 à 102 h, station par station | Géoscope (doi 10.18715/GEOSCOPE.G) et Epos-France, réseau FR, CC BY 4.0 |
+| `donnees/mesures.json` | stations, heure et force de chaque passage ; écarts horaires en France | id., et Météo-France, données horaires, Licence Ouverte |
+| `donnees/cotes.json` | côtes et frontières | Natural Earth, domaine public |
 
-1. `python capteurs.py prendre --du 2022-01-15 --au 2022-01-16 --toutes`, puis `sortir` avec les mêmes dates ; ou les deux adresses que donne
-   `python3 relais/onde_tonga.py choisir LISTE.geojson` (240 stations, à 28 km au moins l'une de l'autre).
-2. `python3 relais/onde_tonga.py relever LISTE.geojson EXPORT.csv` : le bandeau disparaît, les vitesses affichées deviennent celles mesurées.
-3. Relire les phrases (`M`, en tête de `carte.js`) : elles sont écrites à la main.
-
-Le script écarte les baromètres figés, trop bruités ou troués, et dit lesquels. Contrôlé sur un fichier fabriqué à 318 et 312 m/s : il retrouve 317 et 311.
+`python3 -B ../relais/onde_tonga.py prendre DOSSIER` télécharge (2,4 Go lus au vol, quelques Mo gardés), `faire DOSSIER` écrit les fichiers.
 
 ## Méthode
 
-- **Écart** : la pression moins sa médiane glissante sur trois heures, pour effacer la météo.
-- **Distance** : grand cercle depuis -20,545 / -175,393. L'explosion principale est placée à 4 h 15 UTC.
-- **Deux passages** : l'onde se referme au point opposé (20,5 N ; 4,6 E, Sahara algérien) puis se rouvre. La France, à 2 500 à 3 400 km de là, la voit donc deux fois.
-- **Vitesses** : 318 m/s à l'aller, 312 au retour, moyennes tirées des heures publiées par Infoclimat pour Chausey, Artonne et Piedigriggio
-  ([article du 16 janvier 2022](https://www.infoclimat.fr/actualites/anecdotes/13382/l-onde-de-choc-de-l-eruption-du-volcan-hunga-tonga-capte-par-les-stations-du-reseau-static.html)).
-- **Limite** : un relevé toutes les dix minutes, soit 190 km de trajet. L'animation interpole entre deux relevés.
+- **Pression** : unités brutes converties avec la réponse publiée de chaque baromètre.
+- **Écart, mesures continues** : pression moins sa médiane glissante sur trois heures, lissée sur une heure.
+- **Écart, mesures horaires** : pression à l'heure pile moins une parabole ajustée sur les heures calmes d'avant et d'après. Une heure avant l'onde, il reste 0,14 hPa d'écart d'une station à l'autre : c'est l'ordre de grandeur de l'erreur.
+- **Distance** : grand cercle depuis -20,545 / -175,393 ; explosion principale placée à 4 h 15 UTC.
+- **Vitesse** : médiane des baromètres à plus de 3 000 km. Crête : 308 m/s au premier passage, 307 au deuxième, 311 ensuite. Creux : 300, 304, puis 311.
+- **Profil sur la France** : le tracé du Pilat (station SSB) est placé en distance, à 304 m/s. Il n'est pas ajusté aux points.
 
-Une partie des stations est en CC BY-NC : usage personnel et non commercial.
+## Ce que disent les mesures
+
+- Première hausse : 5,8 hPa à Futuna (750 km) ; 1,7 à 1,9 hPa vers 10 000 km ; 1,3 à 1,4 hPa en France ; 3,6 hPa à Tamanrasset, à 270 km du point opposé, où l'onde se rassemble.
+- En France, crête à 20 h 35 en Alsace et 20 h 55 dans le Pilat. À 21 h : +1,6 hPa à Saint-Étienne, -1,5 hPa à Colmar.
+- Au retour, le creux l'emporte sur la bosse sur la plupart des baromètres.
+- [Matoza et ses collègues](https://doi.org/10.1126/science.abo7063) (Science, 2022) ont suivi l'onde pendant six jours et sept passages.
+
+## Écartés
+
+Calern (baromètre au pas d'un hectopascal), le fond de la mer au large de Nice (pression de l'eau), et une station sans relevés utilisables. Les relevés Infoclimat, toutes les dix minutes, rempliraient les trous
+entre deux heures ; ils n'ont pas été obtenus.
