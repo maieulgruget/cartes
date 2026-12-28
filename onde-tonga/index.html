@@ -14,7 +14,7 @@
 <div id="page">
   <header><h1>Le souffle du Tonga</h1><p>Janvier 2022 : un volcan explose à 17&nbsp;000&nbsp;km. Nos baromètres le sentent passer, jusqu'à six fois.</p></header>
 
-  <div id="scene"><canvas id="carte" role="img" aria-label="L'onde de pression autour du globe, puis sur la France"></canvas><div id="echelle" aria-hidden="true"><span>pression en baisse</span><i></i><span>en hausse</span></div></div>
+  <div id="scene"><canvas id="carte" role="img" aria-label="L'onde de pression autour du globe, puis sur la France"></canvas><div id="echelle" aria-hidden="true"><span>l'air appuie moins</span><i></i><span>l'air appuie plus</span></div></div>
 
   <div id="commande">
     <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
@@ -25,19 +25,30 @@
   <p id="phrase" aria-live="polite"></p>
 
   <section id="bande">
-    <h2 id="t-bande"></h2>
-    <canvas id="traces" role="img" aria-labelledby="t-bande"></canvas>
-    <p id="lue"></p>
+    <div id="capteur">
+      <canvas id="cadran" role="img" aria-label="L'aiguille du baromètre"></canvas>
+      <div><h2 id="nom"></h2><p id="ou"></p><p id="etat" aria-live="polite"></p></div>
+    </div>
+    <h3 id="t-courbe"></h3>
+    <canvas id="courbe" role="img" aria-labelledby="t-courbe"></canvas>
+    <div id="choix"><button type="button" id="avant">Plus près du volcan</button><button type="button" id="apres">Plus loin du volcan</button></div>
   </section>
+
+  <details id="tous">
+    <summary>Les quinze baromètres ensemble</summary>
+    <p class="aide">Une ligne par baromètre, du plus près du volcan, en haut, au plus loin, en bas. Le pointillé suit l'onde : elle descend jusqu'au point opposé de la Terre, remonte, et recommence.</p>
+    <canvas id="traces" role="img" aria-label="Les tracés des quinze baromètres"></canvas>
+  </details>
 
   <details>
     <summary>Ce qui est mesuré, ce qui est calculé</summary>
     <div class="texte">
-      <p><b>Mesuré en continu</b> : la pression sur quinze baromètres du réseau Géoscope et du réseau sismique français, posés à côté des sismomètres, de Futuna au Sahara. La couleur montre l'écart à la pression du moment : la médiane des trois heures autour, pour effacer la météo.</p>
-      <p><b>Mesuré à l'heure pile</b> : la pression sur <span id="combien"></span> stations de Météo-France. Entre deux heures, il n'y a pas de mesure : les points ne s'allument donc qu'à l'heure juste. L'écart est calculé par rapport aux heures calmes, avant et après, à deux ou trois dixièmes d'hectopascal près.</p>
+      <p><b>Mesuré en continu</b> : la pression sur quinze baromètres du réseau Géoscope et du réseau sismique français, posés à côté des sismomètres, de Futuna au Sahara. La couleur montre l'écart à la pression normale du moment : violet quand l'air appuie un peu plus, orange quand il appuie un peu moins. La normale est la médiane des trois heures autour, pour effacer la météo.</p>
+      <p><b>Mesuré à l'heure pile</b> : la pression sur <span id="combien"></span> stations de Météo-France. Les points vifs ne s'allument donc qu'à l'heure juste. L'écart est calculé par rapport aux heures calmes, avant et après, à deux ou trois dixièmes d'hectopascal près.</p>
+      <p><b>Calculé entre deux heures</b> : les points pâles. Deux baromètres, en Alsace et dans le Pilat, ont lu l'onde minute par minute. La carte fait glisser leurs tracés le long du pays, à la vitesse de l'onde. À 21 h, ce calcul retombe sur les 177 mesures à un tiers d'hectopascal près ; à 2 h, il est un peu moins bon.</p>
       <p><b>Calculé</b> : le cercle de l'onde. Il suit la crête à la vitesse lue sur les quinze baromètres, 308 mètres par seconde à l'aller, 311 ensuite. Le vent l'avance ou la retarde un peu selon les endroits.</p>
       <p><b>Le chemin</b> : l'onde s'étale en cercle depuis le volcan. Ce cercle se referme au point opposé du globe, dans le Sahara algérien, puis se rouvre. Tamanrasset en est à 270 km : les deux moitiés de l'onde y arrivent presque ensemble, et la pression y bouge deux fois plus qu'à mi-chemin.</p>
-      <p><b>Les tracés</b> : leur hauteur est resserrée (racine carrée), sinon les derniers passages, dix fois plus faibles, ne se verraient pas.</p>
+      <p><b>Les quinze tracés ensemble</b> : leur hauteur est resserrée (racine carrée), sinon les derniers passages, dix fois plus faibles, ne se verraient pas. La courbe d'un seul capteur, elle, est à l'échelle.</p>
       <p class="sources">Baromètres continus : <a href="https://doi.org/10.18715/GEOSCOPE.G" target="_blank" rel="noopener">Géoscope</a> et <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, CC BY 4.0. Pression horaire : <a href="https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires" target="_blank" rel="noopener">Météo-France</a>, Licence Ouverte. Côtes et frontières : Natural Earth. Pour aller plus loin : <a href="https://doi.org/10.1126/science.abo7063" target="_blank" rel="noopener">Matoza et ses collègues, Science, 2022</a>.</p>
     </div>
   </details>
