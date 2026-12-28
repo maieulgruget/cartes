@@ -2,7 +2,7 @@
    donnees/ est fait par relais/onde_tonga.py. T est en heures UTC depuis le 15 janvier à minuit ; l'affichage ajoute une heure (Paris). */
 (async function () {
   const $ = q => document.getElementById(q), NS = '\u202f', MOINS = '\u2212', borne = (x, a, b) => Math.max(a, Math.min(b, x)), doux = u => u * u * (3 - 2 * u), mel = (a, b, u) => a + (b - a) * u, rampe = (x, a, b) => doux(borne((x - a) / (b - a), 0, 1));
-  const lit = (f, t) => fetch('donnees/' + f).then(r => { if (!r.ok) throw new Error(f); return r[t](); }), [G, D, brut] = await Promise.all([lit('cotes.json', 'json'), lit('mesures.json', 'json'), lit('monde.bin', 'arrayBuffer')]), B = new Int16Array(brut);
+  const lit = (f, t) => fetch('donnees/' + f, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(f); return r[t](); }), [G, D, brut] = await Promise.all([lit('cotes.json', 'json'), lit('mesures.json', 'json'), lit('monde.bin', 'arrayBuffer')]), B = new Int16Array(brut);
   const VOLCAN = [-175.393, -20.545], OPPOSE = [4.607, 20.545], CENTRE = [2.6, 46.45], R = 6371.0088, TOUR = 2 * Math.PI * R, DEB = 4.25, ENCRE = '#251a4d', ENCRE2 = '#5d5a78', REGLURE = '#bcd6c6', PAPIER = '#f1f5ef', HAUSSE = '#5b2bb0', BAISSE = '#c4591a';
   const S = D.monde.map((q, i) => ({ ...q, i, r: B.subarray(i * D.n, (i + 1) * D.n) })), FR = D.france, ALLER = 20, RETOUR = 25; $('combien').textContent = FR.length;
 
