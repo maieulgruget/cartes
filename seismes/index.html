@@ -31,22 +31,34 @@
   <section id="bande">
     <h2 id="t-bande"></h2>
     <canvas id="traces" role="img" aria-labelledby="t-bande"></canvas>
-    <canvas id="ruban" role="img" aria-label="Le tracé du sismomètre choisi"></canvas>
-    <p id="lue"></p>
+    <div id="appareil">
+      <h3 id="nom"></h3>
+      <p id="lue"></p>
+      <canvas id="ruban" role="img" aria-label="Ce que le sismomètre choisi écrit en ce moment"></canvas>
+      <canvas id="jauge" role="img" aria-label="La force de la secousse, de l'imperceptible aux dégâts"></canvas>
+    </div>
     <div id="recents"><h2>Derniers séismes de magnitude 1 et plus</h2><ol id="liste"></ol></div>
   </section>
+
+  <details id="tous">
+    <summary>Tous les sismomètres de ce séisme</summary>
+    <p class="aide">Un trait par sismomètre, du plus proche en haut au plus lointain en bas. Plus on descend, plus l'onde arrive tard.</p>
+    <canvas id="section" role="img" aria-label="Tous les tracés, rangés par distance"></canvas>
+  </details>
 
   <details>
     <summary>Ce qui est mesuré, ce qui est calculé</summary>
     <div class="texte">
-      <p><b>En direct</b> : la page lit elle-même 64 sismomètres du réseau public, avec une minute de retard. Les lignes montent et descendent comme le sol, très agrandi : un millième de millimètre par seconde soulève une ligne de quelques pixels. Entre deux sismomètres, distants de 80 km environ, la carte fait la moyenne des voisins. Le direct consomme à peu près un demi-mégaoctet par minute et se met en pause au bout de trois minutes sans geste.</p>
+      <p><b>En direct</b> : la page lit elle-même 64 sismomètres du réseau public, avec une minute de retard. Les lignes montent et descendent comme le sol, très agrandi : un millième de millimètre par seconde soulève une ligne de quelques pixels. Entre deux sismomètres, distants de 80 km environ, la carte fait la moyenne des voisins. Le direct consomme à peu près un demi-mégaoctet par minute et se met en pause au bout de trois minutes sans geste. Si le réseau se tait, la page cherche ses dernières minutes et les rejoue, en le disant.</p>
       <p><b>Ce que tu vois bouger</b> : surtout la houle. Les vagues martèlent le fond de la mer, et le sol de tout le pays vibre, une fois toutes les 3 à 10 secondes. Personne ne le sent. Un petit séisme vibre bien plus vite : il ne se voit pas dans le direct, mais il s'affiche en rond sur la carte dès qu'il est publié, et tu peux relire son onde.</p>
       <p><b>Ce n'est pas une alerte officielle.</b> Un séisme apparaît quand le BCSF-Rénass l'a publié, donc après la secousse. Sa position et sa magnitude peuvent encore changer.</p>
+      <p><b>Ce que l'on sent</b> : d'après l'échelle de l'USGS, une secousse faible commence vers 1 mm par seconde, et de légers dégâts vers 5 cm par seconde. C'est un ordre de grandeur : on sent mieux une secousse assis et au calme que dans la rue.</p>
+      <p><b>Les six tracés</b> sont grossis chacun à sa façon : le plus fort moment remplit la ligne. Leur hauteur ne se compare donc pas d'une ligne à l'autre.</p>
       <p><b>Un séisme</b> : les hauteurs viennent des vrais enregistrements, mouvement vertical du sol entre 1 et 9 vibrations par seconde. L'échelle est logarithmique : du plus calme au plus fort, le sol va des milliers de fois plus vite. Entre les sismomètres, la carte suit l'onde à la vitesse mesurée et prend la force des voisins.</p>
       <p>Pour La Laigne, <span id="combien"></span> sismomètres. L'onde rapide va à 6,3 km par seconde dans la croûte, puis à 8 quand elle passe par le manteau, dessous : au-delà de 140 km, ce détour arrive le premier. La secousse la plus forte va à 3,2 km par seconde, à quelques secondes près. Pour les séismes récents, les vitesses sont des valeurs moyennes : 6 et 3,5 km par seconde.</p>
       <p><b>Grenoble</b> : la ville est bâtie sur une épaisse couche de sédiments, qui amplifie les secousses. Un seul de ses sismomètres est posé sur le rocher, au Musée Dauphinois. <b>La Corse</b> : l'onde forte voyage dans la croûte du continent, et s'éteint en traversant la mer.</p>
       <p><b>Depuis 1980</b> : le catalogue du BCSF-Rénass, séismes seulement, sans les tirs de carrière. Les magnitudes sont locales : elles dépassent souvent de quelques dixièmes les magnitudes de moment des publications. Avant les années 2000, il y avait moins de sismomètres : une partie des petits séismes manque. Ne compare pas le nombre de séismes de magnitude 2 d'une époque à l'autre.</p>
-      <p class="sources">Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Contours : Natural Earth. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme de La Laigne</a>.</p>
+      <p class="sources">Échelle : <a href="https://pubs.usgs.gov/publication/70021541" target="_blank" rel="noopener">Wald et coll., 1999</a> et <a href="https://ghsc.code-pages.usgs.gov/esi/shakemap/manual4_0/ug_intensity.html" target="_blank" rel="noopener">USGS ShakeMap</a>. Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Contours : Natural Earth. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme de La Laigne</a>.</p>
     </div>
   </details>
 </div>
