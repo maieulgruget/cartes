@@ -6,6 +6,8 @@ Carte (décembre 2026) en trois vues, sur de vraies données. Page autonome, san
 - **Un séisme** : La Laigne, 16 juin 2023, 18 h 38, sur 254 sismomètres. En temps réel (cinq minutes) ou cinq fois plus vite.
 - **Depuis 1980** : 31 972 séismes de magnitude 2 et plus ; toucher la carte compte ceux qui sont à moins de 50 km.
 
+Chaque triangle est un sismomètre. En toucher un montre ce qu'il écrit, et une jauge dit si on peut le sentir. Pour un séisme, six sismomètres sont montrés l'un sous l'autre ; tous les tracés ensemble sont dans un volet.
+
 Adresses : `?t=160` (La Laigne, secondes après la rupture), `?vue=histoire&t=2003`.
 
 ## Le code
@@ -46,11 +48,16 @@ Pour un autre séisme : changer `SEISME`, `DE`, `A`, relire les vitesses, rééc
 - Services publics d'Epos-France (`ws.resif.fr`) et du BCSF-Rénass (`api.franceseisme.fr`), lisibles depuis une page web, sans clé.
 - Mouvement vertical, filtre de 0,1 à 0,9 Hz : on y voit la houle, pas les petits séismes, qui vibrent plus vite. Entre deux stations, distantes de 77 km environ, la surface est une moyenne des voisines, pas une mesure.
 - Une requête toutes les neuf secondes, seulement pour ce qui manque : un demi-mégaoctet par minute. Pause après trois minutes sans geste, ou quand la page est cachée.
+- Quand le réseau se tait (vu le 28 décembre 2026, plus de deux heures), la page interroge quatre stations sur les douze dernières heures, trouve les dernières minutes reçues et les rejoue. L'heure affichée est alors celle de l'enregistrement.
 - Relecture d'un séisme récent : filtre de 1 à 9 Hz, 34 stations au plus, dans un rayon qui dépend de la magnitude. « L'ont écrit » : maximum au moins cinq fois au-dessus du bruit. Vitesses moyennes, 6 et 3,5 km/s, non ajustées.
 - `../relais/seismes.py direct` refait `direct.json` : à relancer si trop de stations se taisent.
 - Ce n'est pas une alerte : le séisme s'affiche après sa publication, et rien ne prévient quand la page est fermée.
 
 Contrôles : 3 475 blocs miniSEED lus à l'identique d'ObsPy ; filtres égaux à ceux de SciPy à un millionième près.
+
+## Ce que l'on sent
+
+La jauge va de 0,1 µm/s à 30 cm/s, en échelle logarithmique. « On le sent » commence à 1 mm/s et « dégâts » à 5 cm/s, d'après l'échelle ShakeMap de l'USGS (secousse faible vers 0,13 cm/s, dégâts très légers vers 4,6 cm/s). Ces seuils valent pour la vitesse horizontale maximale ; ici, c'est la vitesse verticale : un ordre de grandeur.
 
 ## Deux constats, et ce qui les appuie
 
