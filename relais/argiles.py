@@ -49,6 +49,18 @@ def prendre(D):
     for j in range(0, H, n):
         for i in range(0, L, n): w, h = min(n, L - i), min(n, H - j); a[j:j + h, i:i + w] = np.frombuffer(lire('https://data.geopf.fr/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES&STYLES=&CRS=EPSG:3857&BBOX=%f,%f,%f,%f&WIDTH=%d&HEIGHT=%d&FORMAT=image/x-bil;bits=32' % (X0 + i * PAS, Y1 - (j + h) * PAS, X0 + (i + w) * PAS, Y1 - j * PAS, w, h)), '<f4').reshape(h, w)
     np.save(D + '/altitude.npy', a)
+    zone = "BBOX(geometrie,%d,%d,%d,%d,'EPSG:3857')" % (X0, Y0, X1, Y1)
+    def tout(couche, champs, filtre):
+        F, i = [], 0
+        while True:
+            d = json.loads(lire(GP + f'&TYPENAMES=BDTOPO_V3:{couche}&PROPERTYNAME={champs},geometrie&COUNT=5000&SORTBY=cleabs&STARTINDEX={i}&CQL_FILTER=' + urllib.parse.quote(filtre))); F += d['features']; i += 5000
+            if i >= d['numberMatched']: return F
+    json.dump([[f['properties']['toponyme'], f['properties']['importance'], *np.array(shape_centre(f['geometry'])).round().tolist()] for f in tout('zone_d_habitation', 'cleabs,toponyme,importance', zone + " AND toponyme IS NOT NULL")], open(D + '/lieux.json', 'w'))
+    json.dump([[int(f['properties']['importance']), [[round(p[0]), round(p[1])] for p in f['geometry']['coordinates']]] for f in tout('troncon_de_route', 'cleabs,importance', zone + " AND importance IN ('1','2','3','4')")], open(D + '/routes.json', 'w'))
+
+
+def shape_centre(g):
+    from shapely.geometry import shape; p = shape(g).representative_point(); return p.x, p.y
 
 
 def tuiles(f):
@@ -85,13 +97,26 @@ def faire(D):
     J, I = np.nonzero(~vide); jj, ii = np.nonzero(vide); pr = ((jj[:, None] - J) ** 2 + (ii[:, None] - I) ** 2).argmin(1); A[:, jj, ii] = A[:, J[pr], I[pr]]      # mer et étranger : la maille la plus proche
     open(ICI + '/eau.bin', 'wb').write(np.clip(np.rint(A * 200), 0, 255).astype('u1').tobytes()); px = np.random.default_rng(1).uniform((X0, Y0), (X1, Y1), (4000, 2)); q = np.array(t(px[:, 0], px[:, 1])).T / 8000 - (ox, oy); base = np.c_[np.ones(4000), (px - (X0, Y0)) / 1e5]; aff, *_ = np.linalg.lstsq(base, q, rcond=None); print('écart du passage en mailles :', round(float(np.abs(base @ aff - q).max() * 8), 2), 'km')
     yy, xx = np.nonzero(V['v2026'] >= 2); c = np.random.default_rng(1).choice(len(yy), 80000, replace=False); g = np.c_[np.ones(80000), (xx[c] + .5) * PAS / 1e5, (Y1 - Y0 - (yy[c] + .5) * PAS) / 1e5] @ aff; poids = np.zeros((ny, nx)); np.add.at(poids, (np.rint(g[:, 1]).astype(int), np.rint(g[:, 0]).astype(int)), 1); moy = (A * poids / poids.sum()).sum((1, 2))
+    # quartiers et routes, pour se repérer dans une commune
+    dedans = lambda x, y: X0 < x < X1 and Y0 < y < Y1 and com[int((Y1 - y) / PAS), int((x - X0) / PAS)] > 0; lieux = sorted([int(i), n[0].upper() + n[1:], round(x - X0), round(y - Y0)] for n, i, x, y in json.load(open(D + '/lieux.json')) if dedans(x, y)); json.dump(lieux, open(ICI + '/lieux.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    from shapely.geometry import LineString; from shapely.ops import linemerge; P = {}; mots = []
+    for i, l in json.load(open(D + '/routes.json')):
+        if any(dedans(*q) for q in (l[0], l[len(l) // 2], l[-1])): P.setdefault(i, []).append(LineString(l))
+    for i, S in sorted(P.items()):
+        m = linemerge(S); m = list(m.geoms) if hasattr(m, 'geoms') else [m]
+        for l in m:
+            l = l.simplify(14 if i < 4 else 20); q = np.clip(np.rint((np.array(l.coords)[:, :2] - (X0, Y0)) / (2, 2.5)), 0, 65535).astype(int)
+            if l.length > 120: mots += [i, len(q)] + q.ravel().tolist()
+    np.array(mots, '<u2').tofile(ICI + '/routes.bin'); print(len(lieux), 'lieux-dits,', len(mots) * 2 // 1024, 'Ko de routes')
     # maisons et communes
     M = np.load(D + '/maisons.npy')[:, :2]; M = M[(M[:, 0] > X0) & (M[:, 0] < X1) & (M[:, 1] > Y0) & (M[:, 1] < Y1)]; i, j = ((M[:, 0] - X0) / PAS).astype(int), ((Y1 - M[:, 1]) / PAS).astype(int); q = com[j, i] > 0; M, i, j = M[q], i[q], j[q]; o = np.lexsort((i // 60, j // 60)); M, i, j = M[o], i[o], j[o]; cc = com[j, i]; m20, m26 = V['v2020'][j, i], V['v2026'][j, i]
     np.stack([(M[:, 0] - X0) / 2, (Y1 - M[:, 1]) / 2.5], 1).round().astype('<u2').tofile(ICI + '/maisons.bin'); G = shapely.coverage_simplify([shape(f['geometry']) for f in C], 90); K = json.load(open(D + '/catnat.json')); sortie = []; jour = lambda s: '-'.join(reversed(s.split('/')))
     for n, (f, geo) in enumerate(zip(C, G)):
         p = f['properties']; w = cc == n + 1; pts = shape(f['geometry']).representative_point(); arr = sorted({(jour(a['date_debut_evt']), jour(a['date_fin_evt'])) for a in K[p['code_insee']] if a['libelle_risque_jo'] == 'Sécheresse' and (np.datetime64(jour(a['date_fin_evt'])) - np.datetime64(jour(a['date_debut_evt']))).astype(int) > 25})
         h = M[w].mean(0) if w.sum() > 30 else (pts.x, pts.y); anneaux = [[[round(x - X0), round(y - Y0)] for x, y in r] for P in (mapping(geo)['coordinates'] if geo.geom_type == 'MultiPolygon' else [mapping(geo)['coordinates']]) for r in P]
-        sortie.append(dict(n=p['nom_officiel'], pop=p['population'], c=[round(float(h[0] - X0)), round(float(h[1] - Y0))], m=int(w.sum()), f=[int((m20[w] == 3).sum()), int((m26[w] == 3).sum())], y=[int((m20[w] == 2).sum()), int((m26[w] == 2).sum())], a=[[x[:7], y[:7]] for x, y in arr], g=anneaux))
+        # surface de chaque niveau (km²), et mailles d'humidité de la commune : celles de son argile, ou toutes s'il n'y en a pas
+        masque = com == n + 1; s = [[round(float(km2[masque & (V[v] == q)].sum()), 2) for q in range(4)] for v in CARTES]; yy, xx = np.nonzero(masque & (V['v2026'] >= 2) if (masque & (V['v2026'] >= 2)).any() else masque); e = np.c_[np.ones(len(xx)), (xx + .5) * PAS / 1e5, (Y1 - Y0 - (yy + .5) * PAS) / 1e5] @ aff; u, k = np.unique(np.rint(e[:, 1]).astype(int) * nx + np.rint(e[:, 0]).astype(int), return_counts=True); eaux = [[int(a), round(float(b / k.sum()), 3)] for a, b in zip(u, k) if b / k.sum() > .02]
+        sortie.append(dict(s=s, e=eaux, n=p['nom_officiel'], pop=p['population'], c=[round(float(h[0] - X0)), round(float(h[1] - Y0))], m=int(w.sum()), f=[int((m20[w] == 3).sum()), int((m26[w] == 3).sum())], y=[int((m20[w] == 2).sum()), int((m26[w] == 2).sum())], a=[[x[:7], y[:7]] for x, y in arr], g=anneaux))
     json.dump(sortie, open(ICI + '/communes.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     F = {'cadre': [X0, Y0, X1, Y1], 'debut': mois[0], 'mois': len(mois), 'eau': [int(nx), int(ny)], 'passage': [[round(float(v), 5) for v in l] for l in aff.T], 'moyenne': [round(float(v), 3) for v in moy], 'surface': surf, 'maisons': {'v2020': [int((m20 == q).sum()) for q in range(4)], 'v2026': [int((m26 == q).sum()) for q in range(4)]}}
     json.dump(F, open(ICI + '/argiles.json', 'w'), separators=(',', ':')); print(surf, F['maisons'], 'communes reconnues au moins une fois :', sum(bool(s['a']) for s in sortie), 'mailles', nx, ny, 'mois', mois[0], mois[-1])
