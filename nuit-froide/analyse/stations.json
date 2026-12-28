@@ -1,0 +1,16 @@
+[
+{"id": "000WK", "nom": "Fossé Noyon", "ou": "Amiens", "lat": 49.883, "lon": 2.311, "alt": 42, "qui": "babarskaja", "licence": "CC BY"},
+{"id": "STATIC0184", "nom": "Cessières", "ou": "Aisne", "lat": 49.545, "lon": 3.511, "alt": 69, "qui": "babarskaja", "licence": "CC BY"},
+{"id": "000OA", "nom": "Obersteinbach", "ou": "Vosges du Nord", "lat": 49.035, "lon": 7.698, "alt": 241, "qui": "Matt67", "licence": "CC BY-NC"},
+{"id": "STATIC0331", "nom": "Grafenweiher", "ou": "Vosges du Nord", "lat": 49.025, "lon": 7.599, "alt": 229, "qui": "SYCOPARC", "licence": "CC BY-NC"},
+{"id": "STATIC0076", "nom": "Baerenthal", "ou": "Vosges du Nord", "lat": 48.982, "lon": 7.517, "alt": 211, "qui": "Matt67", "licence": "CC BY-NC"},
+{"id": "000XG", "nom": "Liézey", "ou": "Hautes Vosges", "lat": 48.082, "lon": 6.782, "alt": 585, "qui": "Météo des Vallées", "licence": "CC BY-NC"},
+{"id": "000ZE", "nom": "Les Pontets", "ou": "Haut-Jura", "lat": 46.719, "lon": 6.173, "alt": 1008, "qui": "oak25", "licence": "CC BY-NC"},
+{"id": "STATIC0015", "nom": "Reculfoz", "ou": "Haut-Jura", "lat": 46.707, "lon": 6.154, "alt": 1010, "qui": "oak25", "licence": "CC BY-NC", "cuvette": {"creux": 17, "ha": 18, "place": "dans la cuvette"}},
+{"id": "000FD", "nom": "La Chaumoz", "ou": "Chapelle-des-Bois, Haut-Jura", "lat": 46.592783, "lon": 6.090816, "alt": 1072, "qui": "Infoclimat", "licence": "CC BY", "cuvette": {"creux": 30, "ha": 256, "place": "au bord de la cuvette"}},
+{"id": "STATIC0305", "nom": "Solaison", "ou": "Bornes", "lat": 46.029, "lon": 6.424, "alt": 1479, "qui": "Ced30", "licence": "CC BY-NC", "cuvette": {"creux": 17, "ha": 6, "place": "au fond"}},
+{"id": "STATIC0213", "nom": "Darbounouse", "ou": "Vercors", "lat": 44.968, "lon": 5.477, "alt": 1282, "qui": "Richard Gastinel", "licence": "CC BY-NC", "cuvette": {"creux": 76, "ha": 390, "place": "au fond"}},
+{"id": "000UF", "nom": "L'Oscence", "ou": "Vercors", "lat": 44.972, "lon": 5.384, "alt": 975, "qui": "Ced30", "licence": "CC BY-NC", "cuvette": {"creux": 52, "ha": 254, "place": "au fond"}},
+{"id": "000VE", "nom": "Mas-Saint-Chély", "ou": "causse Méjean", "lat": 44.267, "lon": 3.396, "alt": 923, "qui": "Ced30", "licence": "CC BY-NC"},
+{"id": "000ZW", "nom": "La Lèque", "ou": "Gard", "lat": 44.189, "lon": 4.36, "alt": 255, "qui": "Ced30", "licence": "CC BY-NC"}
+]

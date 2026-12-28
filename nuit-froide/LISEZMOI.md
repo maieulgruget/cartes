@@ -8,6 +8,8 @@ vallées froides. Page autonome, sans carte en ligne : le fond est une image, le
 - `fond.webp` : relief (SRTM) et limites (IGN).
 - `../relais/nuit_froide.py` refait `lieux.json` et `fond.webp` (une minute et demie).
 
+`analyse/` est un second outil, pour étudier chaque ligne en détail (voir son `LISEZMOI.md`).
+
 Adresse d'une vue : `?h=2.1667` ouvre à 2 h 10 (de 17 à 24, puis de 0 à 17).
 
 ## Refaire avec une autre nuit
