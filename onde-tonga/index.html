@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f1f5ef">
+<title>Le souffle du Tonga</title>
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<p id="fictif" hidden>Relevés inventés, en attendant les vrais.</p>
+<div id="page">
+  <header><h1>Le souffle du Tonga</h1><p>Janvier 2022 : un volcan explose à 17&nbsp;000&nbsp;km. Nos baromètres le sentent passer. Deux fois.</p></header>
+
+  <div id="scene"><canvas id="carte" role="img" aria-label="L'onde de pression autour du globe, puis sur la France"></canvas><div id="echelle" aria-hidden="true"><span>pression en baisse</span><i></i><span>en hausse</span></div></div>
+
+  <div id="commande">
+    <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
+    <output id="horloge"><b></b><span></span></output>
+    <input type="range" id="fil" min="0" max="1000" value="0" aria-label="Avancer dans le temps">
+  </div>
+  <div id="chapitres" role="group" aria-label="Aller à"></div>
+  <p id="phrase" aria-live="polite"></p>
+
+  <section id="bande">
+    <h2 id="t-bande">Chaque trait est un baromètre, du nord au sud</h2>
+    <canvas id="traces" role="img" aria-labelledby="t-bande"></canvas>
+    <p id="lue"></p>
+  </section>
+
+  <details>
+    <summary>Ce qui est mesuré, ce qui est calculé</summary>
+    <div class="texte">
+      <p><b>Mesuré</b> : la pression, toutes les dix minutes, sur <span id="combien"></span> stations. La couleur montre l'écart à la pression habituelle du moment : la médiane des trois heures autour, pour effacer la météo.</p>
+      <p><b>Calculé</b> : la ligne de l'onde. Elle suppose une vitesse constante depuis le volcan. Entre deux relevés, la couleur est interpolée.</p>
+      <p><b>À savoir</b> : à cette vitesse, l'onde avance d'environ 190 km entre deux relevés. Une seule station donne donc l'heure de passage à quelques minutes près ; c'est l'ensemble qui la rend précise.</p>
+      <p><b>Le chemin</b> : l'onde s'étale en cercle depuis le volcan. Ce cercle se referme au point opposé du globe, dans le Sahara algérien, puis se rouvre. La France, à 3 000 km de là, le voit passer à l'aller et au retour.</p>
+      <p class="sources">Relevés : <a href="https://www.infoclimat.fr/opendata/" target="_blank" rel="noopener">Infoclimat</a>, réseau StatIC, et les propriétaires des stations ; en partie CC BY-NC, usage non commercial. Infoclimat avait publié les courbes de quelques stations <a href="https://www.infoclimat.fr/actualites/anecdotes/13382/l-onde-de-choc-de-l-eruption-du-volcan-hunga-tonga-capte-par-les-stations-du-reseau-static.html" target="_blank" rel="noopener">dès le lendemain</a>. Côtes et frontières : Natural Earth. Voir aussi la <a href="https://doi.org/10.5281/zenodo.7678770" target="_blank" rel="noopener">note des organismes de recherche français</a>.</p>
+    </div>
+  </details>
+</div>
+<script src="lib/d3-geo.min.js"></script>
+<script src="carte.js"></script>
+</body>
+</html>
