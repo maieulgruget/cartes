@@ -5,6 +5,8 @@ Une seule horloge commande le globe, la France et les tracés.
 
 - **Quinze baromètres continus** autour du globe, de Futuna à Tamanrasset : l'onde y passe jusqu'à six fois en quatre jours.
 - **177 stations de Météo-France**, une mesure par heure : à 21 h (heure de Paris), l'onde est en travers du pays ; à 2 h, elle revient. La lecture s'arrête sur ces deux instants.
+- **Un capteur à la fois** : son aiguille, ce qui lui arrive en une phrase, sa courbe. Toucher la carte en choisit un autre. Les quinze tracés ensemble sont dans un volet.
+- **Couleurs** : violet, l'air appuie plus que d'habitude ; orange, il appuie moins.
 
 Adresse : `?t=20` (heures UTC depuis le 15 janvier à minuit).
 
@@ -25,7 +27,8 @@ Adresse : `?t=20` (heures UTC depuis le 15 janvier à minuit).
 - **Écart, mesures horaires** : pression à l'heure pile moins une parabole ajustée sur les heures calmes d'avant et d'après. Une heure avant l'onde, il reste 0,14 hPa d'écart d'une station à l'autre : c'est l'ordre de grandeur de l'erreur.
 - **Distance** : grand cercle depuis -20,545 / -175,393 ; explosion principale placée à 4 h 15 UTC.
 - **Vitesse** : médiane des baromètres à plus de 3 000 km. Crête : 308 m/s au premier passage, 307 au deuxième, 311 ensuite. Creux : 300, 304, puis 311.
-- **Profil sur la France** : le tracé du Pilat (station SSB) est placé en distance, à 304 m/s. Il n'est pas ajusté aux points.
+- **Entre deux heures** (points pâles) : moyenne des tracés de l'Alsace (WLS) et du Pilat (SSB), pondérée par la proximité, retardée selon la distance au volcan, à 304 m/s. Rien n'est ajusté sur les mesures horaires.
+  Écart à ces mesures : 0,34 hPa à 21 h (corrélation 0,91), 0,43 hPa à 2 h (0,79).
 
 ## Ce que disent les mesures
 
