@@ -3,6 +3,8 @@
 
    python3 relais/seismes.py prendre DOSSIER     télécharge stations, enregistrements et catalogue (ws.resif.fr, api.franceseisme.fr)
    python3 relais/seismes.py faire DOSSIER       écrit seismes/donnees/
+   python3 relais/seismes.py villes              écrit donnees/villes.json et donnees/france.json (noms et contour fin, chargés quand on zoome ; demande shapely)
+   python3 relais/seismes.py controles DOSSIER   chiffres cités dans la vue « Zones » : mines, week-end, effet des capteurs (demande shapely)
    python3 relais/seismes.py direct              choisit les sismomètres lus en direct par la page (donnees/direct.json) ; à relancer si beaucoup se taisent
 
 Demande numpy et obspy. Sources, méthode et limites : seismes/LISEZMOI.md."""
@@ -118,8 +120,55 @@ def catalogue(D):
     open(ICI + '/catalogue.bin', 'wb').write(o.tobytes()); json.dump({'n': len(E), 'noms': noms}, open(ICI + '/catalogue.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(len(E), 'séismes de magnitude 2 et plus')
 
 
+def villes():
+    """Une ville par secteur de 9 km : la plus peuplée. Position du chef-lieu, IGN Admin Express."""
+    G = 'https://data.geopf.fr/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:4326&TYPENAMES=ADMINEXPRESS-COG-CARTO.LATEST:'
+    def tout(q, tri, n=5000):
+        F, i = [], 0
+        while True:
+            for k in range(6):      # la Géoplateforme coupe parfois en route
+                try: d = json.loads(urllib.request.urlopen(f'{G}{q}&COUNT={n}&SORTBY={tri}&STARTINDEX={i}', timeout=180).read()); break
+                except Exception:
+                    if k == 5: raise
+                    time.sleep(4 + 5 * k)
+            F += d['features']; i += n
+            if i >= d['numberMatched']: return F
+    pop = {f['properties']['code_insee']: f['properties']['population'] or 0 for f in tout('commune&PROPERTYNAME=code_insee,population', 'code_insee')}
+    V = sorted(((pop.get(f['properties']['code_insee_de_la_commune'], 0), f['properties']['nom_officiel'], *f['geometry']['coordinates'][:2]) for f in tout('chef_lieu_de_commune', 'cleabs') if f['geometry']['coordinates'][1] > 41 and f['geometry']['coordinates'][0] > -6), reverse=True); L = []
+    for q in V:
+        if all(math.hypot((q[2] - k[2]) * 111.2 * math.cos(math.radians(q[3])), (q[3] - k[3]) * 111.2) > 9 for k in L): L.append(q)
+    json.dump([[n, round(lo, 3), round(la, 3)] for _, n, lo, la in L], open(ICI + '/villes.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(len(V), 'communes,', len(L), 'noms gardés')
+    import shapely; from shapely.geometry import shape, mapping; from shapely.ops import unary_union
+    g = unary_union([shape(f['geometry']).buffer(0) for f in tout('region', 'cleabs', 3) if f['geometry'] and shape(f['geometry']).bounds[1] > 41 and shape(f['geometry']).bounds[0] > -6]); k = [shapely.Polygon(p.exterior) for p in g.geoms if p.area > 4e-4]; m = shapely.set_precision(shapely.simplify(shapely.MultiPolygon(k), .003), .001)
+    m = shapely.MultiPolygon([shapely.geometry.polygon.orient(p, -1) for p in (m.geoms if hasattr(m, 'geoms') else [m])]); m = json.loads(json.dumps(mapping(m))); m['coordinates'] = [[[[round(a, 3), round(b, 3)] for a, b in r] for r in p] for p in m['coordinates']]; json.dump(m, open(ICI + '/france.json', 'w'), separators=(',', ':')); print('contour :', sum(len(r) for p in m['coordinates'] for r in p), 'points')
+
+
+MINES = [(49.15, 6.75, 30), (43.45, 5.5, 18)]      # bassin houiller de Lorraine et de Sarre, mine de Gardanne : centre et rayon (km) ; les mêmes que dans carte.js
+
+
+def controles(D):
+    import shapely; from shapely.geometry import shape
+    b = np.fromfile(ICI + '/catalogue.bin', dtype=[('j', '<u2'), ('m', '<u2'), ('la', '<i2'), ('lo', '<i2'), ('mag', 'u1'), ('z', 'u1')]); la, lo, m, an, we = b['la'] / 1000 + 46, b['lo'] / 1000 + 2, b['mag'], 1980 + b['j'] / 365.25, (b['j'] + 1) % 7 >= 5
+    dist = lambda a, o: np.hypot((la - a) * 111.2, (lo - o) * 111.2 * math.cos(math.radians(a))); mine = np.zeros(len(b), bool)
+    for a, o, r in MINES: q = (dist(a, o) < r) & (b['z'] < 4); mine |= q; print('mines', a, o, ':', q.sum(), 'secousses, dont', round(100 * we[q].mean()), '% le week-end (attendu 29), après 2010 :', (q & (an > 2010)).sum())
+    F = shapely.contains(shape(json.load(open(ICI + '/cotes.json'))['france']).buffer(.22), shapely.points(lo, la)) & ~mine
+    for d, e in ((1980, 1990), (1990, 2000), (2000, 2005), (2005, 2010), (2010, 2015), (2015, 2020), (2020, an.max())): q = F & (an >= d) & (an < e); print(f'{d}-{e:.0f} : {(q & (m < 30)).sum() / (e - d):.0f} petits par an, {(q & (m >= 30)).sum() / (e - d):.0f} de 3 et plus, week-end {100 * we[q].mean():.0f} %')
+    S = {}
+    for l in open(D + '/canaux.txt').read().split('\n')[1:]:      # station/1/query?level=channel&format=text sur les réseaux FR, RD, G, MT
+        p = l.split('|')
+        if len(p) > 16 and p[0] in ('FR', 'RD', 'G', 'MT'): q = S.setdefault(p[0] + p[1], [float(p[4]), float(p[5]), 2100.]); q[2] = min(q[2], int(p[15][:4]))
+    S = np.array(list(S.values())); R = []
+    for a in np.arange(42.5, 50.6, .5):
+        for o in np.arange(-4.5, 8.3, .7):
+            q = F & (an >= 2015) & (dist(a, o) < 60); g = (q & (m >= 25)).sum(); n = ((np.hypot((S[:, 0] - a) * 111.2, (S[:, 1] - o) * 111.2 * math.cos(math.radians(a))) < 60) & (S[:, 2] < 2019)).sum()
+            if g >= 8: R.append((n, (q & (m < 25)).sum() / g))
+    R = np.array(R); print('petits (2 à 2,4) pour un moyen (2,5 et plus), depuis 2015 : moins de 3 sismomètres à 60 km', round(float(np.median(R[R[:, 0] < 3, 1])), 1), '; 3 et plus', round(float(np.median(R[R[:, 0] >= 3, 1])), 1), 'sur', len(R), 'secteurs'); print('Lambesc, 3 et plus à moins de 30 km hors mines :', (~mine & (m >= 30) & (dist(43.65, 5.26) < 30)).sum())
+
+
 if __name__ == '__main__':
     if sys.argv[1:] == ['direct']: direct(); sys.exit()
+    if sys.argv[1:] == ['villes']: villes(); sys.exit()
+    if len(sys.argv) == 3 and sys.argv[1] == 'controles': controles(sys.argv[2]); sys.exit()
     if len(sys.argv) != 3: sys.exit(__doc__)
     if sys.argv[1] == 'prendre': prendre(sys.argv[2])
     else: secousse(sys.argv[2]); catalogue(sys.argv[2])

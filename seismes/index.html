@@ -18,7 +18,9 @@
     <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="direct">En direct</button><button type="button" data-v="onde">Un séisme</button><button type="button" data-v="histoire">Depuis 1980</button></div>
   </header>
 
-  <div id="scene"><canvas id="carte" role="img"></canvas><button type="button" id="alerte" hidden></button><p id="legende"></p></div>
+  <div id="scene"><canvas id="carte" role="img"></canvas><div class="choix" id="forme" role="group" aria-label="Dessin" hidden><button type="button" data-v="braises">Un par un</button><button type="button" data-v="zones">Zones</button></div><button type="button" id="alerte" hidden></button><div id="outils"><button type="button" id="plus" aria-label="Agrandir">+</button><button type="button" id="moins" aria-label="Réduire">&minus;</button></div><p id="legende"></p></div>
+
+  <div id="echelle" hidden><p></p><div></div></div>
 
   <div id="commande">
     <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
@@ -37,6 +39,16 @@
       <canvas id="ruban" role="img" aria-label="Ce que le sismomètre choisi écrit en ce moment"></canvas>
       <canvas id="jauge" role="img" aria-label="La force de la secousse, de l'imperceptible aux dégâts"></canvas>
     </div>
+    <dl id="savoir" hidden>
+      <dt>Les capteurs changent le compte</dt>
+      <dd>Un petit séisme ne s'écrit que si un appareil est assez près. Depuis 2015, là où trois sismomètres au moins sont à moins de 60&nbsp;km, on note deux petits séismes pour un moyen. Ailleurs, à peine plus d'un. Dans les années 2000, le compte des petits a triplé, puis il est retombé. Celui des séismes de 3 et plus n'a pas suivi : la Terre n'avait pas changé de rythme.</dd>
+      <dt>Les mêmes zones ressortent quand même</dt>
+      <dd>Une secousse de magnitude 3 s'écrit de loin : il y a assez d'appareils partout pour la voir. Passe de «&nbsp;2 et plus&nbsp;» à «&nbsp;3 et plus&nbsp;» : les Pyrénées, les Alpes et les Vosges restent devant. Compare donc les régions entre elles, pas les époques.</dd>
+      <dt>Quarante-sept ans, c'est court</dt>
+      <dd>Les étoiles sont de grands séismes d'avant les appareils, autour de 6 ou un peu plus. Celui de Provence, en 1909, a tué 46 personnes. Pourtant, à moins de 30&nbsp;km de là, le catalogue n'a qu'un séisme de 3 et plus depuis 1980. Une zone sombre n'est pas une zone sans risque.</dd>
+      <dt>Deux taches étaient des mines</dt>
+      <dd>Près de Gardanne et dans le bassin houiller de Lorraine et de Sarre, 1&nbsp;220 secousses viennent des mines, à 3&nbsp;km sous terre au plus. À Gardanne, il n'y en a presque pas le week-end. Elles ont presque toutes cessé après la fermeture des puits. La carte les laisse de côté.</dd>
+    </dl>
     <div id="recents"><h2>Derniers séismes de magnitude 1 et plus</h2><ol id="liste"></ol></div>
   </section>
 
@@ -58,7 +70,9 @@
       <p>Pour La Laigne, <span id="combien"></span> sismomètres. L'onde rapide va à 6,3 km par seconde dans la croûte, puis à 8 quand elle passe par le manteau, dessous : au-delà de 140 km, ce détour arrive le premier. La secousse la plus forte va à 3,2 km par seconde, à quelques secondes près. Pour les séismes récents, les vitesses sont des valeurs moyennes : 6 et 3,5 km par seconde.</p>
       <p><b>Grenoble</b> : la ville est bâtie sur une épaisse couche de sédiments, qui amplifie les secousses. Un seul de ses sismomètres est posé sur le rocher, au Musée Dauphinois. <b>La Corse</b> : l'onde forte voyage dans la croûte du continent, et s'éteint en traversant la mer.</p>
       <p><b>Depuis 1980</b> : le catalogue du BCSF-Rénass, séismes seulement, sans les tirs de carrière. Les magnitudes sont locales : elles dépassent souvent de quelques dixièmes les magnitudes de moment des publications. Avant les années 2000, il y avait moins de sismomètres : une partie des petits séismes manque. Ne compare pas le nombre de séismes de magnitude 2 d'une époque à l'autre.</p>
-      <p class="sources">Échelle : <a href="https://pubs.usgs.gov/publication/70021541" target="_blank" rel="noopener">Wald et coll., 1999</a> et <a href="https://ghsc.code-pages.usgs.gov/esi/shakemap/manual4_0/ug_intensity.html" target="_blank" rel="noopener">USGS ShakeMap</a>. Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Contours : Natural Earth. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme de La Laigne</a>.</p>
+      <p><b>Zones</b> : la couleur donne le nombre de séismes par an à moins de 50 km, lissé, d'après le catalogue depuis 1980. Les répliques sont comptées. Les triangles sont les sismomètres qui émettaient en décembre 2026, pas ceux d'autrefois. Les étoiles sont posées à peu près. Pour construire, c'est le <a href="https://www.georisques.gouv.fr/" target="_blank" rel="noopener">zonage officiel</a> qui compte, en cinq niveaux : il tient compte des siècles passés.</p>
+      <p class="sources">Grands séismes anciens : <a href="https://www.senat.fr/rap/r09-653/r09-6532.html" target="_blank" rel="noopener">Sénat, 2010</a> et <a href="https://www.statistiques.developpement-durable.gouv.fr/edition-numerique/chiffres-cles-risques-naturels/25-seismes-en-metropole-et-en.php" target="_blank" rel="noopener">SDES, d'après SisFrance</a>. Mines : <a href="https://doi.org/10.3390/mining5020035" target="_blank" rel="noopener">Ineris, Gardanne</a>.</p>
+      <p class="sources">Échelle : <a href="https://pubs.usgs.gov/publication/70021541" target="_blank" rel="noopener">Wald et coll., 1999</a> et <a href="https://ghsc.code-pages.usgs.gov/esi/shakemap/manual4_0/ug_intensity.html" target="_blank" rel="noopener">USGS ShakeMap</a>. Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Contours : Natural Earth. Villes : IGN Admin Express. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme de La Laigne</a>.</p>
     </div>
   </details>
 </div>
