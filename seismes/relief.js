@@ -2,9 +2,10 @@
 const INCL = .9, VOISINS = 5; // vue légèrement couchée ; sismomètres pris en compte en chaque point
 export const TEINTES = ['#776b60', '#93877a', '#b5a898', '#d9cdbd', '#f3eadc', '#f6d79a', '#f5b75a', '#f48f49', '#f0644a'];
 
-/** cadre : { W, H, geo : terres à dessiner, etendue : points à faire tenir, stations : [{ p: [lon, lat] }] } */
-export function relief({ W, H, geo, etendue, stations, marge = [10, 50, 10, 12], plein = false }) {
+/** cadre : { W, H, geo : terres à dessiner, etendue : points à faire tenir, zoom, stations : [{ p: [lon, lat] }] } */
+export function relief({ W, H, geo, etendue, stations, marge = [10, 50, 10, 12], plein = false, zoom = { k: 1, x: .5, y: .5 } }) {
   const proj = d3.geoConicConformal().parallels([44, 49]).rotate([-3, 0]).fitExtent([[marge[0], marge[1] / INCL], [W - marge[2], (H - marge[3]) / INCL]], { type: 'MultiPoint', coordinates: etendue });
+  { const s = proj.scale(), [tx, ty] = proj.translate(), k = zoom.k; proj.scale(s * k).translate([(tx - zoom.x * W) * k + W / 2, (ty - zoom.y * H / INCL) * k + H / 2 / INCL]); } // zoom : le point (x, y) du cadre entier, de 0 à 1, vient au milieu
   const place = p => { const q = proj(p); return [q[0], q[1] * INCL]; }, inverse = (x, y) => proj.invert([x, y / INCL]), dy = Math.max(4.4, Math.min(7.6, W / 80)), dx = Math.max(2.4, Math.min(4.6, W / 150));
   const c = document.createElement('canvas'); c.width = Math.ceil(W); c.height = Math.ceil(H); const m = c.getContext('2d', { willReadFrequently: true }); m.setTransform(1, 0, 0, INCL, 0, 0); const ch = d3.geoPath(proj, m); for (const g of geo) { m.beginPath(); ch(g); m.fill(); } const px = m.getImageData(0, 0, c.width, c.height).data, terre = (x, y) => px[(Math.round(y) * c.width + Math.max(0, Math.min(c.width - 1, Math.round(x)))) * 4 + 3] > 127;
   const X = [], Y = [], S = [], bord = []; for (let y = dy; y < H - 1; y += dy) for (let x = plein ? -dx : dx / 2, a = -1; ; x += dx) { const t = x < W + dx && terre(x, y); if (t) { if (a < 0) a = X.length; X.push(x); Y.push(y); } if (!t && a >= 0) { const b = X.length; if (b - a < 3) { X.length = Y.length = a; } else { S.push([a, b]); for (let i = a; i < b; i++) bord.push(Math.min(1, (X[a] <= 0 ? 9 : i - a) / 3.5, (X[b - 1] >= W ? 9 : b - 1 - i) / 3.5)); } a = -1; } if (x >= W + dx) break; }

@@ -4,11 +4,13 @@ Carte (décembre 2026) en trois vues, sur de vraies données. Page autonome, san
 
 - **En direct** : la page lit elle-même 64 sismomètres, avec une minute de retard, et le catalogue des séismes chaque minute. Un bandeau s'affiche quand un séisme de moins de deux heures est publié. Chaque séisme récent peut être relu : ses tracés sont téléchargés à la demande.
 - **Un séisme** : La Laigne, 16 juin 2023, 18 h 38, sur 254 sismomètres. En temps réel (cinq minutes) ou cinq fois plus vite.
-- **Depuis 1980** : 31 972 séismes de magnitude 2 et plus ; toucher la carte compte ceux qui sont à moins de 50 km.
+- **Depuis 1980** : 31 972 séismes de magnitude 2 et plus, un par un, ou en **zones** (carte de chaleur). Toucher la carte compte ceux qui sont à moins de 50 km.
+
+Les trois vues se zooment : deux doigts, molette, boutons. Les villes et un contour plus fin arrivent en approchant.
 
 Chaque triangle est un sismomètre. En toucher un montre ce qu'il écrit, et une jauge dit si on peut le sentir. Pour un séisme, six sismomètres sont montrés l'un sous l'autre ; tous les tracés ensemble sont dans un volet.
 
-Adresses : `?t=160` (La Laigne, secondes après la rupture), `?vue=histoire&t=2003`.
+Adresses : `?t=160` (La Laigne, secondes après la rupture), `?vue=histoire&t=2003`, `?vue=zones`.
 
 ## Le code
 
@@ -28,6 +30,7 @@ Adresses : `?t=160` (La Laigne, secondes après la rupture), `?vue=histoire&t=20
 | `traces.bin` | minimum et maximum du tracé par quart de seconde, racine signée du rapport au maximum | id. |
 | `catalogue.bin` | dix octets par séisme : jour, minute, latitude, longitude, magnitude, profondeur | BCSF-Rénass, à citer |
 | `cotes.json` | côtes et frontières | Natural Earth, domaine public |
+| `villes.json`, `france.json` | noms (la ville la plus peuplée par secteur de 9 km) et contour, chargés quand on zoome | IGN Admin Express, Licence Ouverte 2.0 |
 | `direct.json` | 159 stations qui émettaient le 28 décembre 2026 ; `p` : les 64 du direct | Epos-France, réseaux FR, RD, G, MT |
 
 `../relais/seismes.py prendre DOSSIER` télécharge tout (`ws.resif.fr`, `api.franceseisme.fr`, sans clé, une trentaine de Mo), `faire DOSSIER` écrit les fichiers.
@@ -54,6 +57,17 @@ Pour un autre séisme : changer `SEISME`, `DE`, `A`, relire les vitesses, rééc
 - Ce n'est pas une alerte : le séisme s'affiche après sa publication, et rien ne prévient quand la page est fermée.
 
 Contrôles : 3 475 blocs miniSEED lus à l'identique d'ObsPy ; filtres égaux à ceux de SciPy à un millionième près.
+
+## Les zones
+
+- Couleur : nombre de séismes par an à moins de 50 km, noyau gaussien de 22 km ramené à cette surface. Répliques comprises. Hors de France, rien n'est coloré : le catalogue y est moins complet.
+- **Mines retirées** : profondeur de 3 km au plus, à moins de 30 km de 49,15 / 6,75 (bassin houiller de Lorraine et de Sarre, 819 secousses) ou de 18 km de 43,45 / 5,5 (Gardanne, 401). À Gardanne, 6 % tombent le week-end, contre 29 % attendus. Après 2010, il en reste six en tout.
+- **Effet des capteurs**, depuis 2015, sur 102 secteurs de 60 km de rayon : 1,1 petit séisme (2 à 2,4) pour un moyen (2,5 et plus) s'il y a moins de trois sismomètres, 2 au-delà. C'est un indice, pas une preuve : on installe aussi les appareils là où ça bouge.
+- **Effet de l'époque** : 254 petits par an dans les années 1980, 885 de 2000 à 2005, 175 depuis 2020. Ceux de 3 et plus baissent sans ce saut : 71, 42, 21. Leur baisse vient sans doute aussi du calcul des magnitudes. Comparer les régions, pas les époques.
+- **La géographie, elle, tient** : cartes des 2 et plus et des 3 et plus, corrélation de rang 0,94 ; première et seconde moitié du catalogue (3 et plus), 0,89.
+- Étoiles : six grands séismes d'avant les appareils, cités par le rapport du Sénat de 2010, posés à la ville la plus souvent nommée. Un catalogue complet des siècles passés existe : FCAT-17 (Manchuel et coll., 2018, CC BY 4.0), de 463 à 2009. Il n'est pas encore branché.
+
+`../relais/seismes.py controles DOSSIER` recalcule les mines, les époques et l'effet des capteurs.
 
 ## Ce que l'on sent
 
