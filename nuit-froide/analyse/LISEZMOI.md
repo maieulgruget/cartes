@@ -18,13 +18,20 @@ précédente et suivante, `+` et `-`. L'adresse garde la vue : `?nuit=2025-01-03
 
 ## Brancher de vrais relevés
 
-1. Sur un ordinateur, depuis la connexion où la clé Infoclimat a été créée :
-   `python infoclimat_export.py --du 2024-12-01 --au 2025-02-28` (`relais/infoclimat_export.py`, rien à installer).
+1. Sur un ordinateur, avec la base SQLite `relais/capteurs.py` (rien à installer, voir plus bas) :
+   `python capteurs.py prendre --du 2024-12-01 --au 2025-02-28`, puis `python capteurs.py sortir --du 2024-12-01 --au 2025-02-28`.
 2. Dans la page, « Ajouter des relevés », choisir le fichier obtenu.
 3. Pour que tout le monde le voie : le déposer dans `nuit-froide/donnees/` et ajouter son chemin dans `sources.json`. Compter 8 Mo par hiver.
 
 Une station inconnue de `stations.json` apparaît quand même, sans altitude et avec un coucher de soleil approché. Pour l'ajouter :
 `relais/nuit_froide.py`, puis `python3 relais/nuit_froide.py --stations`.
+
+## La base sur l'ordinateur
+
+`relais/capteurs.py` range les relevés dans un fichier `capteurs.sqlite`, une fois pour toutes, et en ressort des CSV pour les cartes. Il ne redemande
+jamais un jour déjà pris et reprend où il s'est arrêté. Compter 9 Mo par hiver pour quinze stations, 140 Mo pour deux cent quarante. Il range aussi les fichiers
+téléchargés au téléphone (`importer`). La base s'ouvre avec DB Browser for SQLite, QGIS ou Python ; la vue `releves_lisibles` donne les noms et les heures.
+Elle ne va pas dans ce dépôt, qui est public : beaucoup de stations sont en CC BY-NC.
 
 ## L'hiver fictif
 
