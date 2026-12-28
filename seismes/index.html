@@ -4,26 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#231d19">
+<meta name="theme-color" content="#1b1613">
 <title>Secousses</title>
 <link rel="icon" href="icone-180.png">
 <link rel="apple-touch-icon" href="icone-180.png">
+<link rel="preconnect" href="https://ws.resif.fr" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="page">
   <header>
     <h1>Secousses</h1>
-    <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="onde">Un séisme</button><button type="button" data-v="histoire">Depuis 1980</button></div>
+    <div class="choix" id="vue" role="group" aria-label="Vue"><button type="button" data-v="direct">En direct</button><button type="button" data-v="onde">Un séisme</button><button type="button" data-v="histoire">Depuis 1980</button></div>
   </header>
 
-  <div id="scene"><canvas id="carte" role="img"></canvas><p id="legende"></p></div>
+  <div id="scene"><canvas id="carte" role="img"></canvas><button type="button" id="alerte" hidden></button><p id="legende"></p></div>
 
   <div id="commande">
     <button type="button" id="jouer" aria-label="Lancer"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
     <output id="horloge"><b></b><span></span></output>
     <div class="choix" id="allure" role="group" aria-label="Vitesse de lecture"><button type="button" data-v="1">Temps réel</button><button type="button" data-v="5">5 fois plus vite</button></div>
-    <label id="mini">Magnitude <select id="mag"><option value="20">2 et plus</option><option value="30" selected>3 et plus</option><option value="40">4 et plus</option><option value="50">5 et plus</option></select></label>
+    <label id="mini">Magnitude <select id="mag"><option value="20" selected>2 et plus</option><option value="30">3 et plus</option><option value="40">4 et plus</option><option value="50">5 et plus</option></select></label>
   </div>
   <p id="phrase" aria-live="polite"></p>
 
@@ -32,20 +33,24 @@
     <canvas id="traces" role="img" aria-labelledby="t-bande"></canvas>
     <canvas id="ruban" role="img" aria-label="Le tracé du sismomètre choisi"></canvas>
     <p id="lue"></p>
+    <div id="recents"><h2>Derniers séismes de magnitude 1 et plus</h2><ol id="liste"></ol></div>
   </section>
 
   <details>
     <summary>Ce qui est mesuré, ce qui est calculé</summary>
     <div class="texte">
-      <p><b>Un séisme</b> : les points et les tracés sont les vrais enregistrements de <span id="combien"></span> sismomètres, le 16 juin 2023, mouvement vertical du sol entre 0,8 et 9 vibrations par seconde. La taille des points suit une échelle logarithmique : du plus petit au plus gros, le sol va dix mille fois plus vite.</p>
-      <p>Les deux cercles sont calculés à partir de ces enregistrements. L'onde rapide va à 6,3 km par seconde dans la croûte, puis à 8 quand elle passe par le manteau, dessous : au-delà de 140 km, ce détour arrive le premier. Le second cercle marque la secousse la plus forte, à 3,2 km par seconde. Il est exact à quelques secondes près.</p>
+      <p><b>En direct</b> : la page lit elle-même 64 sismomètres du réseau public, avec une minute de retard. Les lignes montent et descendent comme le sol, très agrandi : un millième de millimètre par seconde soulève une ligne de quelques pixels. Entre deux sismomètres, distants de 80 km environ, la carte fait la moyenne des voisins. Le direct consomme à peu près un demi-mégaoctet par minute et se met en pause au bout de trois minutes sans geste.</p>
+      <p><b>Ce que tu vois bouger</b> : surtout la houle. Les vagues martèlent le fond de la mer, et le sol de tout le pays vibre, une fois toutes les 3 à 10 secondes. Personne ne le sent. Un petit séisme vibre bien plus vite : il ne se voit pas dans le direct, mais il s'affiche en rond sur la carte dès qu'il est publié, et tu peux relire son onde.</p>
+      <p><b>Ce n'est pas une alerte officielle.</b> Un séisme apparaît quand le BCSF-Rénass l'a publié, donc après la secousse. Sa position et sa magnitude peuvent encore changer.</p>
+      <p><b>Un séisme</b> : les hauteurs viennent des vrais enregistrements, mouvement vertical du sol entre 1 et 9 vibrations par seconde. L'échelle est logarithmique : du plus calme au plus fort, le sol va des milliers de fois plus vite. Entre les sismomètres, la carte suit l'onde à la vitesse mesurée et prend la force des voisins.</p>
+      <p>Pour La Laigne, <span id="combien"></span> sismomètres. L'onde rapide va à 6,3 km par seconde dans la croûte, puis à 8 quand elle passe par le manteau, dessous : au-delà de 140 km, ce détour arrive le premier. La secousse la plus forte va à 3,2 km par seconde, à quelques secondes près. Pour les séismes récents, les vitesses sont des valeurs moyennes : 6 et 3,5 km par seconde.</p>
       <p><b>Grenoble</b> : la ville est bâtie sur une épaisse couche de sédiments, qui amplifie les secousses. Un seul de ses sismomètres est posé sur le rocher, au Musée Dauphinois. <b>La Corse</b> : l'onde forte voyage dans la croûte du continent, et s'éteint en traversant la mer.</p>
       <p><b>Depuis 1980</b> : le catalogue du BCSF-Rénass, séismes seulement, sans les tirs de carrière. Les magnitudes sont locales : elles dépassent souvent de quelques dixièmes les magnitudes de moment des publications. Avant les années 2000, il y avait moins de sismomètres : une partie des petits séismes manque. Ne compare pas le nombre de séismes de magnitude 2 d'une époque à l'autre.</p>
-      <p class="sources">Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Côtes et frontières : Natural Earth. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme</a>.</p>
+      <p class="sources">Enregistrements : <a href="https://seismology.epos-france.fr/" target="_blank" rel="noopener">Epos-France</a>, réseaux FR, RA, RD et G, CC BY 4.0. Catalogue : <a href="https://renass.unistra.fr/" target="_blank" rel="noopener">BCSF-Rénass</a>. Contours : Natural Earth. <a href="https://renass.unistra.fr/fr/evenements/fr2023lznjuc" target="_blank" rel="noopener">La fiche du séisme de La Laigne</a>.</p>
     </div>
   </details>
 </div>
 <script src="lib/d3-geo.min.js"></script>
-<script src="carte.js"></script>
+<script type="module" src="carte.js"></script>
 </body>
 </html>

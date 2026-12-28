@@ -1,11 +1,21 @@
 # Secousses
 
-Carte (décembre 2026) en deux vues, sur de vraies données. Page autonome, sans fond de carte en ligne.
+Carte (décembre 2026) en trois vues, sur de vraies données. Page autonome, sans fond de carte en ligne. Le pays est dessiné par des lignes que le sol soulève.
 
-- **Un séisme** : La Laigne, 16 juin 2023, 18 h 38. Ses ondes traversent la France et 254 sismomètres les écrivent. En temps réel (cinq minutes) ou cinq fois plus vite.
-- **Depuis 1980** : 31 972 séismes de magnitude 2 et plus, année après année ; toucher la carte compte ceux qui sont à moins de 50 km.
+- **En direct** : la page lit elle-même 64 sismomètres, avec une minute de retard, et le catalogue des séismes chaque minute. Un bandeau s'affiche quand un séisme de moins de deux heures est publié. Chaque séisme récent peut être relu : ses tracés sont téléchargés à la demande.
+- **Un séisme** : La Laigne, 16 juin 2023, 18 h 38, sur 254 sismomètres. En temps réel (cinq minutes) ou cinq fois plus vite.
+- **Depuis 1980** : 31 972 séismes de magnitude 2 et plus ; toucher la carte compte ceux qui sont à moins de 50 km.
 
-Adresses : `?t=160` (secondes après la rupture), `?vue=histoire&t=2003`.
+Adresses : `?t=160` (La Laigne, secondes après la rupture), `?vue=histoire&t=2003`.
+
+## Le code
+
+| Fichier | Rôle |
+|---|---|
+| `carte.js` | les trois vues, l'horloge, les textes |
+| `relief.js` | le pays en lignes : découpe des terres, poids des cinq sismomètres voisins (Franke et Little), couleurs |
+| `direct.js` | lecture en continu, filtres, séismes récents, relecture d'un séisme |
+| `mseed.js` | lecture du format miniSEED, Steim 1 et 2 |
 
 ## Données
 
@@ -16,6 +26,7 @@ Adresses : `?t=160` (secondes après la rupture), `?vue=histoire&t=2003`.
 | `traces.bin` | minimum et maximum du tracé par quart de seconde, racine signée du rapport au maximum | id. |
 | `catalogue.bin` | dix octets par séisme : jour, minute, latitude, longitude, magnitude, profondeur | BCSF-Rénass, à citer |
 | `cotes.json` | côtes et frontières | Natural Earth, domaine public |
+| `direct.json` | 159 stations qui émettaient le 28 décembre 2026 ; `p` : les 64 du direct | Epos-France, réseaux FR, RD, G, MT |
 
 `../relais/seismes.py prendre DOSSIER` télécharge tout (`ws.resif.fr`, `api.franceseisme.fr`, sans clé, une trentaine de Mo), `faire DOSSIER` écrit les fichiers.
 Pour un autre séisme : changer `SEISME`, `DE`, `A`, relire les vitesses, réécrire les phrases (`PHR`, dans `carte.js`).
@@ -27,6 +38,19 @@ Pour un autre séisme : changer `SEISME`, `DE`, `A`, relire les vitesses, rééc
   écart médian à la droite d'une demi-seconde. Les deux droites se croisent vers 140 km.
 - **Onde forte** : heure de la plus forte secousse de chaque station, 3,17 km/s, écart médian de 4 s.
 - Six capteurs écartés : cinq sont en hauteur dans des bâtiments (hôtel de ville de Grenoble, tour Ophite à Lourdes), un a un étalonnage douteux (La Bastide-des-Jourdans).
+
+- **Entre les capteurs** : chaque point suit ses cinq voisins, recalés sur l'heure où les deux ondes passent chez lui. La hauteur est logarithmique, bruit de fond retiré.
+
+## Le direct
+
+- Services publics d'Epos-France (`ws.resif.fr`) et du BCSF-Rénass (`api.franceseisme.fr`), lisibles depuis une page web, sans clé.
+- Mouvement vertical, filtre de 0,1 à 0,9 Hz : on y voit la houle, pas les petits séismes, qui vibrent plus vite. Entre deux stations, distantes de 77 km environ, la surface est une moyenne des voisines, pas une mesure.
+- Une requête toutes les neuf secondes, seulement pour ce qui manque : un demi-mégaoctet par minute. Pause après trois minutes sans geste, ou quand la page est cachée.
+- Relecture d'un séisme récent : filtre de 1 à 9 Hz, 34 stations au plus, dans un rayon qui dépend de la magnitude. « L'ont écrit » : maximum au moins cinq fois au-dessus du bruit. Vitesses moyennes, 6 et 3,5 km/s, non ajustées.
+- `../relais/seismes.py direct` refait `direct.json` : à relancer si trop de stations se taisent.
+- Ce n'est pas une alerte : le séisme s'affiche après sa publication, et rien ne prévient quand la page est fermée.
+
+Contrôles : 3 475 blocs miniSEED lus à l'identique d'ObsPy ; filtres égaux à ceux de SciPy à un millionième près.
 
 ## Deux constats, et ce qui les appuie
 
