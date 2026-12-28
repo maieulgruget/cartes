@@ -20,6 +20,7 @@
   <div id="scene">
     <canvas id="terre" role="img"></canvas><canvas id="dessus"></canvas>
     <div id="outils"><button type="button" id="ici" aria-label="Me situer sur la carte"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button><button type="button" id="plus" aria-label="Agrandir">+</button><button type="button" id="moins" aria-label="Réduire">&minus;</button></div>
+    <button type="button" id="commune" aria-haspopup="dialog"><b></b><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 9l7 7 7-7"/></svg></button>
     <p id="legende"></p>
   </div>
 
@@ -41,7 +42,7 @@
     <div class="texte">
       <p><b>Le phénomène</b> : certaines argiles gonflent quand elles boivent et se rétractent quand elles sèchent. Le sol bouge de quelques centimètres sous les murs, pas partout pareil, et la maison peut se fissurer.</p>
       <p><b>Les zones</b> viennent de la carte officielle d'exposition au retrait-gonflement des argiles, version 2026, en vigueur depuis le 1er juillet 2026. Elle part des cartes géologiques au 1:50 000 et des sinistres indemnisés : elle parle d'un secteur, pas d'une maison. Le zoom s'arrête donc là où elle s'arrête. Seule une étude de sol dit ce qu'il y a sous un terrain.</p>
-      <p><b>L'eau du sol</b> est calculée chaque mois par le modèle SIM de Météo-France, sur des carrés de 8 km : ce n'est pas une mesure sur place. 100 % correspond à une réserve pleine pour les plantes ; après de fortes pluies, le sol peut en contenir un peu plus. Le chiffre affiché est la moyenne des zones argileuses du département.</p>
+      <p><b>L'eau du sol</b> est calculée chaque mois par le modèle SIM de Météo-France, sur des carrés de 8 km : ce n'est pas une mesure sur place. 100 % correspond à une réserve pleine pour les plantes ; après de fortes pluies, le sol peut en contenir un peu plus. Le chiffre affiché est la moyenne des zones argileuses du département, ou de la commune choisie. À l'échelle d'une commune, il vaut donc aussi pour les voisines.</p>
       <p><b>Les craquelures sont un dessin.</b> Leur largeur suit la sécheresse du mois et le niveau d'exposition. Leur tracé et leur taille n'ont rien de réel.</p>
       <p><b>Les communes entourées</b> ont été reconnues en catastrophe naturelle pour la sécheresse, d'après la base Gaspar de Géorisques. Il faut que la mairie le demande, et les critères ont changé avec le temps : le nombre de communes ne mesure pas la gravité d'une année. Avant 1989, ce type d'arrêté n'existait pas.</p>
       <p><b>Les maisons</b> sont les bâtiments d'habitation d'un seul logement de la BD TOPO de l'IGN, placés sur la carte d'exposition. Ce sont des ordres de grandeur. Être en exposition forte ne veut pas dire que la maison va se fissurer.</p>
@@ -49,6 +50,10 @@
     </div>
   </details>
 </div>
+<dialog id="liste" aria-label="Choisir une commune">
+  <div id="entete"><input id="cherche" type="search" placeholder="Ta commune" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Chercher une commune"><button type="button" id="fermer">Fermer</button></div>
+  <ul id="resultats"></ul>
+</dialog>
 <script type="module" src="carte.js"></script>
 </body>
 </html>
