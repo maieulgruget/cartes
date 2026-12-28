@@ -21,6 +21,7 @@ Cartes interactives personnelles, servies par GitHub Pages.
 | Lac d'air froid (Chapelle-des-Bois, Haut-Jura) | `air-froid/` | maquette autonome à montrer à Infoclimat : l'air froid qui remplit une cuvette heure par heure, la nuit du 29 au 30 décembre 2024, puis déborde ; coupe animée, température de la station (voir son `LISEZMOI.md`) |
 | Une nuit, quatorze trous à froid | `nuit-froide/` | maquette autonome : quatorze stations d'Infoclimat, de la Picardie au Gard, la nuit du 3 au 4 janvier 2025 heure par heure, et cinq cuvettes à la même échelle ; relevés en partie CC BY-NC (voir son `LISEZMOI.md`) |
 | Nuits froides, ligne par ligne | `nuit-froide/analyse/` | banc d'analyse des mêmes stations : une ligne par station, à déplier, caler sur un événement, comparer, mesurer ; accepte les exports d'Infoclimat et un hiver fictif pour essayer (voir son `LISEZMOI.md`) |
+| Secousses | `seismes/` | le séisme de La Laigne (16 juin 2023) sur 254 sismomètres français, en temps réel ou cinq fois plus vite, et les 31 972 séismes de magnitude 2 et plus depuis 1980 (Epos-France, BCSF-Rénass ; voir son `LISEZMOI.md`) |
 
 Photo aérienne : la BD ORTHO courante de l'IGN (20 cm), sous la photo à très haute résolution de l'IGN là où elle existe
 (Marseille). Fond « Photo 2025 » : la même, avec l'ortho-express 2025 là où elle existe (Côtes-d'Armor, Haute-Savoie,
