@@ -3,6 +3,7 @@
 
    python3 relais/seismes.py prendre DOSSIER     télécharge stations, enregistrements et catalogue (ws.resif.fr, api.franceseisme.fr)
    python3 relais/seismes.py faire DOSSIER       écrit seismes/donnees/
+   python3 relais/seismes.py direct              choisit les sismomètres lus en direct par la page (donnees/direct.json) ; à relancer si beaucoup se taisent
 
 Demande numpy et obspy. Sources, méthode et limites : seismes/LISEZMOI.md."""
 import csv, datetime as dt, json, math, os, pickle, re, sys, time, urllib.request, warnings
@@ -36,6 +37,34 @@ def nom_propre(n):
     n = re.sub(r'\s+', ' ', n).strip(); m = re.match(r'(?:(.*?) - )?\d[\dAB]\d{3}, (.+?)(?: - .*)?$', n)
     if m: c = m[2]; l = re.sub(r' (?:SW|SE|NW|NE) base$', '', m[1] or '').replace(' de ' + c, ''); return c if not l or l.lower() == c.lower() else f'{c}, {l}'
     n = re.sub(r'^\d{5}, ', '', n).split(' - ')[0].split(' (')[0].removesuffix(', France'); return n[:1].upper() + n[1:]
+
+
+COURT = {'NIMR': 'Nice', 'CALF': 'Plateau de Calern', 'SAVF': 'Savonnières-en-Perthois', 'CURIE': 'Paris, bâtiment Curie', 'SRNF': 'Nançay', 'REST': 'Restinclières', 'MUSE': 'Douvres-la-Délivrande'}
+
+
+def direct(voulus=64):
+    """Les stations permanentes qui émettent en ce moment. `p` : rang dans la sélection régulière affichée en direct, absent pour les autres (elles servent à relire un séisme récent)."""
+    import io; from obspy import read; from scipy.signal import butter, sosfilt
+    n = dt.datetime.now(dt.timezone.utc); iso = lambda s: (n - dt.timedelta(seconds=s)).strftime('%Y-%m-%dT%H:%M:%S'); q = f'network=FR,RD,G,MT&format=text&starttime={iso(3600)}&minlatitude=41&maxlatitude=51.6&minlongitude=-5.6&maxlongitude=10'
+    N = {tuple(l.split('|')[:2]): l.split('|')[5] for l in lire(f'{WS}/station/1/query?{q}&level=station').decode().split('\n') if l and l[0] != '#'}; S = {}
+    for l in lire(f'{WS}/station/1/query?{q}&channel=HHZ,EHZ&level=channel').decode().split('\n'):
+        if not l or l[0] == '#': continue
+        a = l.split('|'); k = (a[0], a[1])
+        if a[2] in ('', '00') and k not in S and float(a[11] or 0) > 0 and not re.search(r'\b(top|étage|toit)\b', N[k], re.I): S[k] = a
+    K = sorted(S); bon = {}
+    for i in range(0, len(K), 40):
+        for tr in read(io.BytesIO(lire(WS + '/dataselect/1/query', '\n'.join(f'{a[0]} {a[1]} {a[2] or "--"} {a[3]} {iso(240)} {iso(0)}' for a in (S[k] for k in K[i:i + 40])).encode()))).merge(method=1):
+            if np.ma.isMaskedArray(tr.data) or tr.stats.npts < 120 * tr.stats.sampling_rate: continue
+            k = (tr.stats.network, tr.stats.station); f = tr.stats.sampling_rate; x = (tr.data - tr.data.mean()) / float(S[k][11]) * 1e6; y = sosfilt(butter(4, [.1, .9], 'band', fs=f, output='sos'), x)[int(40 * f):]
+            bon[k] = (float(np.sqrt((y ** 2).mean())), (n - tr.stats.endtime.datetime.replace(tzinfo=dt.timezone.utc)).total_seconds())
+        time.sleep(1)
+    xy = {k: (float(S[k][5]) * 77, float(S[k][4]) * 111.2) for k in bon}; dist = lambda a, b: math.hypot(xy[a][0] - xy[b][0], xy[a][1] - xy[b][1]); sain = []
+    for k in bon:      # une station bien plus agitée ou bien plus muette que ses six voisines ne représente pas sa région
+        m = np.median([bon[v][0] for v in sorted(bon, key=lambda v: dist(k, v))[1:7]]); (sain.append(k) if m / 2.2 < bon[k][0] < 2.2 * m and bon[k][1] < 60 and float(S[k][14]) <= 125 else None)      # et les voies à 200 mesures par seconde pèsent double
+    P = [('FR', 'CALF')] if ('FR', 'CALF') in sain else sain[:1]
+    while len(P) < min(voulus, len(sain)): P.append(max((k for k in sain if k not in P), key=lambda k: min(dist(k, p) for p in P)))      # la plus isolée, à chaque tour
+    L = [dict(id='.'.join(k), loc=S[k][2] or '--', voie=S[k][3], nom=COURT.get(k[1]) or nom_propre(N[k]), la=round(float(S[k][4]), 4), lo=round(float(S[k][5]), 4), g=float(S[k][11]), **({'p': P.index(k)} if k in P else {})) for k in K if k in bon]
+    json.dump(dict(fait=iso(0), stations=L), open(ICI + '/direct.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':')); print(len(K), 'voies,', len(bon), 'émettent,', len(sain), 'saines,', len(P), 'en direct ; retard médian', round(float(np.median([bon[k][1] for k in P]))), 's'); print(sorted((round(v[0], 2), k[1]) for k, v in bon.items())[::12]); print('écart entre voisines :', round(float(np.median([min(dist(a, b) for b in P if b != a) for a in P]))), 'km')
 
 
 def secousse(D):
@@ -90,6 +119,7 @@ def catalogue(D):
 
 
 if __name__ == '__main__':
+    if sys.argv[1:] == ['direct']: direct(); sys.exit()
     if len(sys.argv) != 3: sys.exit(__doc__)
     if sys.argv[1] == 'prendre': prendre(sys.argv[2])
     else: secousse(sys.argv[2]); catalogue(sys.argv[2])
