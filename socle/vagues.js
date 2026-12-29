@@ -18,7 +18,8 @@
      mer.niveau(N)                  le niveau seul, sans refaire le calcul (un curseur que l'on fait glisser)
      mer.montrer(oui)
      mer.lire(lon, lat)             ce que le calcul sait du point
-     mer.surCalcul.push(f)          appelé à chaque nouveau calcul */
+     mer.surCalcul.push(f)          appelé à chaque nouveau calcul
+   opts.gain (T, dir) => table | null   ce que le fond fait à la hauteur de la houle, calculé d'avance (voir socle/vagues-calcul.js) */
 (function () {
   'use strict';
   const S = window.Socle, RAD = Math.PI / 180, R = 20037508.342789244, DEUXPI = 2 * Math.PI, TERRE = 40075016.68557849;
@@ -88,7 +89,7 @@
       if (A.z > -.5 && d > 0.) {
         float k = nombreOnde(d), couvert = u_g.w > .5 ? texelFetch(u_C, ivec2(c), 0).r : 0.; n = floor(psi / PI2 + .5); a = psi - PI2 * n;
         float f = taille(n, B.x), r = f * A.z, tenu = couvert * smoothstep(.55, .8, r) * smoothstep(.25, .8, d);
-        float Hb = hauteur(f, A.y, r); a = mod(a - tenu * k * (.35 * Hb + 1.2) + PI, PI2) - PI; Hb *= 1. - tenu * mix(.16, .55, smoothstep(1.02, 1.3, r));   // sous un rouleau, la nappe s'efface un peu
+        float Hb = hauteur(f, A.y, r); a = mod(a - tenu * k * (.35 * Hb + 1.2) + PI, PI2) - PI; { float gr = smoothstep(3., 8., Hb); Hb *= 1. - tenu * mix(.16 + .26 * gr, .55 + .12 * gr, smoothstep(1.02, 1.3, r)); }   // sous un rouleau, la nappe s'efface un peu ; davantage sous une très grosse vague, dont elle percerait l'écume en dents
         float p = finesse(Hb, d, k), s = smoothstep(.5, 1., r), pf = p * (a < 0. ? 1. + 3. * s : 1. - .3 * s), C = pow(max(1e-4, .5 + .5 * cos(a)), pf);
         float moy = hauteur(.63, A.y, .63 * A.z), pm = finesse(moy, d, k); h = Hb * C - moy / sqrt(PI * pm); haut = C * smoothstep(.2, 1.4, Hb); trace = vec4(psi, pf, max(u_voile * .42 * smoothstep(.05, 1.4, Hb), .95 * forceDe(u_H * A.y) * smoothstep(.18, .75, f)), .62 * smoothstep(.02, .5, Hb) + .25 * smoothstep(.6, 2., Hb));
         float pente = clamp(k * Hb * pf * tan(clamp(a, -3., 3.) * .5) * C, -1.6, 1.6); nor = normalize(vec3(-pente * u, 1.));
@@ -294,7 +295,7 @@
       if (champEnCours || !voulu || !allumee || map.getZoom() < ZPLAT - .2 || ratesChamp > 2 || !basculer()) return;
       champEnCours = true; const v = { H: voulu.H, T: voulu.T, dir: voulu.dir, N: voulu.N, points: (voulu.points || []).map(p => ({ ...p })) };
       try {
-        const m = { champ: true, sc: { H: v.H, T: v.T, dir: v.dir, N: v.N }, points: v.points.map(p => { const [x, y] = S.versMerc(p.p[0], p.p[1]); return { x, y, H: p.H }; }) };
+        const m = { champ: true, sc: { H: v.H, T: v.T, dir: v.dir, N: v.N }, gain: opts.gain ? opts.gain(v.T, v.dir) : null, points: v.points.map(p => { const [x, y] = S.versMerc(p.p[0], p.p[1]); return { x, y, H: p.H }; }) };
         if (!reliefChamp) { const n = (a, b) => Math.min(1024, Math.ceil((a / 360 * 512 * (1 << ZW) + 2 * b) / 128) * 128), lat = (large[1] + large[3]) / 2; reliefChamp = await grille(ZW, (large[0] + large[2]) / 2, lat, n(large[2] - large[0], 60), n((large[3] - large[1]) / Math.cos(lat * RAD), 60)); m.W = reliefChamp; }
         const r = await demander(m); if (r.erreur) throw new Error(r.erreur);
         base = v; ratesChamp = 0; champ = r.v; calque.nouveauChamp = !!champ; cleVue = fait = null; map.triggerRepaint();

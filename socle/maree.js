@@ -18,7 +18,8 @@
   // decal : ce qu'il faut ajouter au modèle pour compter depuis le zéro IGN 69 (m), mesuré par relais/niveau_mer.py.
   const COTES = {
     'saint-brieuc': { decal: 0.92, refs: [{ nom: 'Bréhat', p: [-2.95, 48.88] }, { nom: 'Saint-Quay', p: [-2.75, 48.67] }, { nom: 'baie de Saint-Brieuc', p: [-2.62, 48.62] }, { nom: 'Erquy et Fréhel', p: [-2.40, 48.70] }] },   // marégraphe de Saint-Quay-Portrieux
-    'pays-basque': { decal: 0.80, refs: [{ nom: 'large de Biarritz', p: [-1.62, 43.52] }] }   // marégraphe de Saint-Jean-de-Luz (Socoa)
+    'pays-basque': { decal: 0.80, refs: [{ nom: 'large de Biarritz', p: [-1.62, 43.52] }] },   // marégraphe de Saint-Jean-de-Luz (Socoa)
+    'nazare': { decal: 0.57, refs: [{ nom: 'large de Nazaré', p: [-9.45, 39.65] }] }   // zéro des cartes portugaises (Cascais 1938). Pas de marégraphe : la mer moyenne du modèle (−0,37 m sur un an) est ramenée à +0,20 m, la hausse de la mer depuis 1938
   };
   const series = new Map();   // commun à toute la page : deux thèmes qui demandent la même côte ne la lisent et ne l'ajustent qu'une fois
   function ajuster(tt, hh) {
