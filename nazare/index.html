@@ -63,7 +63,14 @@
     return { cle, get centre() { return vue().centre; }, get zoom() { return vue().zoom; }, get pitch() { return vue().pitch; }, get bearing() { return vue().bearing; } };
   };
   const nommer = v => { const d = Object.getOwnPropertyDescriptors(v); return Object.defineProperties({ nom: X.vues[v.cle][0], note: X.vues[v.cle][1] }, d); };
+  /* Trois fonds de plus. « Grosse houle » : le littoral photographié à 10 cm en 2014-2015, un jour où Praia do Norte cassait ; la mer
+     calculée s'efface et le relief s'arrête à la surface, pour que la photo reste à plat autour du fort. « Fond marin » : le relief
+     du fond sous les vagues calculées. « Photo 2021 » : la même côte, trois ans après la photo d'office. */
+  const SERVICES = { p2018: ['ortos2018', 'Ortos2018-RGB'], p2021: ['ortos2021', 'Ortos2021-RGB'], gros: ['ortos2014-2015-litoral', 'LoteB\\42\\Ortos2014-B'] };
+  const adresse = (cle, boite, w, h) => `https://cartografia.dgterritorio.gov.pt/wms/${SERVICES[cle][0]}?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=${encodeURIComponent(SERVICES[cle][1])}&STYLES=&CRS=EPSG:3857&WIDTH=${w}&HEIGHT=${h}&FORMAT=image/jpeg&BBOX=${boite}`;
+  const propre = (cle, vignette) => ({ groupe: 'reperer', nom: X.fonds[cle][0], note: X.fonds[cle][1], calques: [], estompe: 0, vignette });
   const app = await Socle.creer({
+    fondsPropres: { p2021: propre('p2021', adresse('p2021', '-1011604,4808329,-1010404,4809229', 240, 180)), gros: propre('gros', adresse('gros', '-1012250,4808250,-1010650,4809450', 240, 180)), marin: propre('marin', 'vignettes/canyon.webp') },
     id: 'nazare', racine: '../', titre: 'Nazaré', sousTitre: 'Praia do Norte, Portugal', ouverture: 'complete',
     centre: [-9.0885, 39.6085], zoom: 15.6, pitch: 72, bearing: -30, pitch3d: 70, inclinaisonMax: 85, fond: 'ortho',
     limites: [[-9.76, 39.36], [-8.94, 39.84]], reliefZoom: 14, volumes: [], arbres: false, rue: false, etranger: true, geologie: false,
@@ -86,12 +93,23 @@
 
   // Le service portugais refuse une partie des demandes quand elles arrivent toutes ensemble : quatre à la fois, et trois essais.
   { let libres = 4; const file = [], suivant = () => { if (libres > 0 && file.length) { libres--; file.shift()(); } };
+    // La photo de grosse houle ne suit que la côte : hors de son contour le service rend du noir ou du blanc. On découpe, bord fondu.
+    const VIDE = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNgYGBgAAAABQABeqhXUAAAAABJRU5ErkJggg=='), c => c.charCodeAt(0)); let contour = null;
+    const dedans = (P, x, y) => { let o = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > y !== P[j][1] > y && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) o = !o; return o; };
+    const place = (P, [a, b, c, d]) => { let n = 0; for (let j = 0; j < 9; j++) for (let i = 0; i < 9; i++) if (dedans(P, a + (c - a) * i / 8, b + (d - b) * j / 8)) n++; const m = 90; return n === 81 && !P.some(p => p[0] > a - m && p[0] < c + m && p[1] > b - m && p[1] < d + m) ? 2 : n || P.some(p => p[0] > a && p[0] < c && p[1] > b && p[1] < d) ? 1 : 0; };
+    const decouper = async (data, P, [a, b, c, d]) => {
+      const t = document.createElement('canvas'); t.width = t.height = 512; const x = t.getContext('2d'); x.drawImage(await createImageBitmap(new Blob([data])), 0, 0); x.beginPath(); P.forEach((p, i) => x[i ? 'lineTo' : 'moveTo']((p[0] - a) / (c - a) * 512, (d - p[1]) / (d - b) * 512)); x.closePath();
+      x.globalCompositeOperation = 'destination-in'; x.fill(); x.globalCompositeOperation = 'destination-out'; x.lineJoin = 'round'; x.strokeStyle = 'rgba(0,0,0,.3)'; for (let k = 1; k <= 8; k++) { x.lineWidth = k * 20 / (c - a) * 512; x.stroke(); }
+      return (await new Promise(ok => t.toBlob(ok, 'image/png'))).arrayBuffer();
+    };
     maplibregl.addProtocol('dgt', async (q, abandon) => {
+      const [cle, boite] = q.url.slice(6).split('/'), B = boite.split(',').map(Number); let P = null, ou = 2;
+      if (cle === 'gros') { P = await (contour = contour || fetch('grosse-houle.json').then(r => r.json()).catch(e => { contour = null; throw e; })); ou = place(P, B); if (!ou) return { data: VIDE.slice().buffer }; }
       await new Promise(ok => { file.push(ok); suivant(); });
       try {
         for (let k = 0; ; k++) {
           if (abandon.signal.aborted) throw new DOMException('Tuile abandonnée', 'AbortError');
-          try { const r = await fetch('https://cartografia.dgterritorio.gov.pt/wms/ortos2018?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=Ortos2018-RGB&STYLES=&CRS=EPSG:3857&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg&BBOX=' + q.url.slice(6), { signal: abandon.signal }); if (!r.ok) throw new Error('Photo : ' + r.status); return { data: await r.arrayBuffer() }; }
+          try { const r = await fetch(adresse(cle, boite, 512, 512), { signal: abandon.signal }); if (!r.ok) throw new Error('Photo : ' + r.status); const data = await r.arrayBuffer(); return { data: ou === 1 ? await decouper(data, P, B) : data }; }
           catch (e) { if (k > 1 || abandon.signal.aborted) throw e; await new Promise(ok => setTimeout(ok, 500 + 900 * k)); }
         }
       } finally { libres++; suivant(); }
@@ -102,12 +120,28 @@
   const loin = document.createElement('button'); loin.className = 'rond moment loin'; document.querySelector('.outils .langue').before(loin, trois); map.getSource('relief').attribution = X.attribution;
   // La photo portugaise, sous celle de l'IGN (vide ici) ; au large elle s'arrête en noir : un ton de mer uni prend le relais dès 8 m de fond.
   map.addSource('portugal', { type: 'raster', tileSize: 512, minzoom: 13, maxzoom: 18, bounds: [-9.50, 39.30, -8.80, 39.90], attribution: X.photo,
-    tiles: ['dgt://{bbox-epsg-3857}'] });
+    tiles: ['dgt://p2018/{bbox-epsg-3857}'] });
+  map.addSource('p2021', { type: 'raster', tileSize: 512, minzoom: 13, maxzoom: 18, bounds: [-9.50, 39.30, -8.80, 39.90], attribution: X.photo.replace('2018', '2021'), tiles: ['dgt://p2021/{bbox-epsg-3857}'] });
+  map.addSource('gros', { type: 'raster', tileSize: 256, minzoom: 14, maxzoom: 19, bounds: [-9.128, 39.53, -9.035, 39.70], attribution: X.photo.replace('2018', '2014-2015'), tiles: ['dgt://gros/{bbox-epsg-3857}'] });   // le service ne la dessine qu'à partir de là
   map.addLayer({ id: 'portugal', type: 'raster', source: 'portugal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, 'ortho');
+  for (const id of ['p2021', 'gros']) map.addLayer({ id, type: 'raster', source: id, layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, 'ortho');
   map.addLayer({ id: 'vg-loin', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#b9b49c' } }, 'portugal');
   map.setLayoutProperty('ortho', 'visibility', 'none');
-  const photo = () => { for (const id of ['portugal', 'vg-loin', 'vg-fond']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', app.fond === 'ortho' ? 'visible' : 'none'); for (const id of ['ortho', 'orthothr']) map.setLayoutProperty(id, 'visibility', 'none'); };
-  app.surFond.push(photo); photo();
+  /* Ce que chaque fond montre. Un thème ouvert garde sa mer calculée, même sur la photo de grosse houle ; le canyon et la mer vidée
+     règlent eux-mêmes la leur (voirFond, voirSec) et rendent la main en se fermant. */
+  let vitrine = null, tout = false; const voir = (id, oui) => { if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); };
+  function majFond() {
+    const f = app.fond, q = app.active; voir('portugal', f !== 'plan' && f !== 'p2021'); voir('p2021', f === 'p2021'); voir('gros', f === 'gros'); voir('vg-large', f === 'gros'); voir('vg-loin', f !== 'plan'); voir('vg-fond', f === 'ortho' || f === 'p2021'); voir('ortho', false); voir('orthothr', false);
+    if (!tout || q === q3 || q === q4) return; const vraie = f === 'gros' && !q, marin = f === 'marin', T = map.getTerrain(), source = vraie ? 'relief-plat' : 'relief';
+    mer.montrer(!vraie); trois.hidden = vraie; voir('vg-eau', !vraie && !marin); voir('vg-canyon', marin); voir('vg-ombre', marin);
+    if (T && T.source !== source) map.setTerrain({ source, exaggeration: T.exaggeration }); if (vitrine) vitrine.maj();
+  }
+  app.surFond.push(majFond); majFond();
+  // Cette photo n'existe que le long de la côte, et de près : la choisir y mène, et l'encart le dit quand on s'en éloigne.
+  const surPhoto = () => { const c = map.getCenter(); return map.getZoom() >= 13.7 && c.lng > -9.125 && c.lng < -9.04 && c.lat > 39.55 && c.lat < 39.67; };
+  app.surFond.push(f => { if (f === 'gros' && tout && !surPhoto()) map.flyTo({ center: [-9.0880, 39.6050], zoom: 14.3, pitch: 50, bearing: 70, duration: 2200 });
+    else if (f === 'marin' && tout && !app.active && (map.getPitch() > 55 || map.getZoom() > 14.4)) map.flyTo({ center: [-9.0950, 39.6000], zoom: 12.9, pitch: 45, bearing: 70, duration: 2200 }); });   // au ras de l'eau, on ne voit pas le fond
+  map.on('moveend', () => { if (app.fond === 'gros' && vitrine) vitrine.maj(); });
 
   // ---------- La table : ce que le fond fait à la hauteur de la houle ----------
   const vignettes = await (async () => {
@@ -125,6 +159,13 @@
 
   const mer = await Socle.vagues.installer(app, { donnees: './', large: LARGE, gain });
   map.addSource('vg-relief', { type: 'raster-dem', tiles: ['vagues://{z}/{x}/{y}'], tileSize: 512, maxzoom: 14, encoding: 'terrarium' });
+  // Le même relief, arrêté à la surface de l'eau.
+  maplibregl.addProtocol('plat', async q => {
+    const im = await createImageBitmap(new Blob([await Socle.tuile('vagues', q.url.slice(7).split('/').map(Number))]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+    const D = x.getImageData(0, 0, c.width, c.height), d = D.data; for (let k = 0; k < d.length; k += 4) if (d[k] < 128) { d[k] = 128; d[k + 1] = d[k + 2] = 0; } x.putImageData(D, 0, 0); return { data: await (await new Promise(ok => c.toBlob(ok, 'image/png'))).arrayBuffer() };
+  });
+  map.addSource('relief-plat', { type: 'raster-dem', tiles: ['plat://{z}/{x}/{y}'], tileSize: 512, maxzoom: 14, encoding: 'terrarium' });
+  map.addLayer({ id: 'vg-large', type: 'color-relief', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -60, '#22393d', -1, '#33494a', 0, 'rgba(51,73,74,0)'] } }, 'gros');   // autour de la photo de grosse houle, sa couleur de mer
   map.addLayer({ id: 'vg-fond', type: 'color-relief', source: 'vg-relief', layout: { visibility: app.fond === 'ortho' ? 'visible' : 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -8, 'rgba(34,66,82,1)', -3, 'rgba(34,66,82,0)'], 'color-relief-opacity': 1 } }, 'analyses');
   // Le fond, mer retirée : du sable clair de la plage au bleu nuit du canyon.
   map.addLayer({ id: 'vg-canyon', type: 'color-relief', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -3000, '#050d24', -1000, '#0a1c42', -500, '#11305f', -250, '#1b4d82', -140, '#2a719f', -90, '#4597b3', -50, '#74bcc0', -25, '#abd7c7', -8, '#e2e6c8', 0, '#f0e2bd', 1.5, 'rgba(240,226,189,0)'] } }, 'analyses');
@@ -271,7 +312,7 @@
   // ---------- 3. Le canyon ----------
   map.addSource('chemins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
   map.addLayer({ id: 'chemins', type: 'line', source: 'chemins', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'arrive'] }, paint: { 'line-color': ['case', ['==', ['get', 'arrive'], 1], '#ffc53d', '#ffffff'], 'line-opacity': ['case', ['==', ['get', 'arrive'], 1], .95, .38], 'line-width': ['case', ['==', ['get', 'arrive'], 1], 1.9, 1] } }, 'analyses');
-  const voirFond = oui => { mer.montrer(!oui); trois.hidden = oui; for (const id of ['vg-canyon', 'vg-ombre', 'chemins']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); map.setLayoutProperty('vg-eau', 'visibility', oui ? 'none' : 'visible'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); };
+  const voirFond = oui => { mer.montrer(!oui); trois.hidden = oui; for (const id of ['vg-canyon', 'vg-ombre', 'chemins']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); map.setLayoutProperty('vg-eau', 'visibility', oui ? 'none' : 'visible'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); if (!oui) majFond(); };
   // Le grossissement devant la plage selon la direction de la houle, pour sa période : ce que le canyon préfère.
   function eventail(t, dir) {
     const W = 320, H = 86, bas = 66, l = []; for (let d = 240; d <= 340; d += 2) l.push([d, devant('norte', { H: 1, T: t, dir: d, N: 0.2 })]); const max = Math.max(1.6, ...l.map(p => p[1])) * 1.06, x = d => (d - 240) / 100 * W, y = v => bas - v / max * 58, m = l.reduce((a, b) => b[1] > a[1] ? b : a), dd = Math.max(240, Math.min(340, dir));
@@ -304,7 +345,7 @@
   /* Le curseur avance par paliers de plus en plus grands : 6 m au premier dixième, 130 m à mi-course, 2 100 m au bout. Le plateau
      se découvre donc lentement, et le canyon reste un bras de mer qui touche presque le fort. */
   const VIDE = -3200, baisse = u => -8.18 * (Math.pow(15.67, 2 * u) - 1), montee = N => Math.min(1, Math.log(1 - N / 8.18) / Math.log(15.67) / 2), rond2 = N => { const p = N > -20 ? 1 : N > -200 ? 5 : N > -1000 ? 20 : 100; return Math.round(N / p) * p; };
-  const voirSec = oui => { mer.montrer(!oui); trois.hidden = oui; for (const id of ['vg-sec', 'vg-ombre']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); };
+  const voirSec = oui => { mer.montrer(!oui); trois.hidden = oui; for (const id of ['vg-sec', 'vg-ombre']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); if (!oui) majFond(); };
   // Où trouver l'eau quand elle est au niveau N : à vol d'oiseau du fort, et en marchant droit vers l'ouest depuis la côte, à 39,66° N, sur le plateau.
   function rivages(N) {
     const v = mer.champ; if (!v) return null; const { w, h, x0, y1, pasM, pas } = v.G, eau = c => v.d[c] - v.sc.N > -N && v.d[c] > 0, ici = (lo, la) => { const [x, y] = Socle.versMerc(lo, la); return [(x - x0) / pasM - .5, (y1 - y) / pasM - .5]; };
@@ -340,11 +381,10 @@
   };
 
   // ---------- L'accueil : la hauteur du moment, et les quatre thèmes en images ----------
-  let vitrine = null;
   const accueillir = () => {
     const plusGros = () => prevision && prevision.l.filter(p => p.t > Date.now() - 36e5).reduce((a, b) => b.P > a.P ? b : a);
     vitrine = Socle.vitrine(app, {
-      ouvre: q1, tete: () => { if (!prevision) return null; const t = heure || Date.now(), h = devant('norte', aTelleHeure(prevision, t)), V = X.vitrine; return { valeur: fr(h) + '\u00a0m', texte: heure ? V.a(`${jourDe(t)}, ${hm(t)}`) : V.maintenant, dessin: Socle.vitrine.vague(h), dit: V.dit(fr(h)) }; },
+      ouvre: q1, tete: () => { if (app.fond === 'gros' && !app.active) { const t = surPhoto() ? X.fonds.tete : X.fonds.approche; return { valeur: X.fonds.gros[0], texte: t, dit: X.fonds.gros[0] + ', ' + t }; } if (!prevision) return null; const t = heure || Date.now(), h = devant('norte', aTelleHeure(prevision, t)), V = X.vitrine; return { valeur: fr(h) + '\u00a0m', texte: heure ? V.a(`${jourDe(t)}, ${hm(t)}`) : V.maintenant, dessin: Socle.vitrine.vague(h), dit: V.dit(fr(h)) }; },
       themes: [{ q: q1, image: 'vignettes/vagues.webp', mot: () => { const p = plusGros(); return p ? X.vitrine.pic(fr(p.P), jourDe(p.t)) : ''; } }, { q: q2, image: 'vignettes/et-si.webp', mot: () => X.vitrine.etsi }, { q: q4, image: 'vignettes/vider.webp', mot: () => X.vitrine.vider },
         { q: q3, image: 'vignettes/canyon.webp', mot: () => prevision ? X.vitrine.canyon(fr(devant('norte', { ...aTelleHeure(prevision, heure || Date.now()), H: 1, N: .2 }))) : '' }]
     });
@@ -355,7 +395,7 @@
   async function revenir() { const P = await lirePrevision(); app.sousTitre(P ? null : X.exemple); if (vitrine) vitrine.maj(); if (!P && reprises++ < 5) setTimeout(revenir, 15000 * reprises); if (app.active === q2 || app.active === q3 || app.active === q4) return; poserMer(P ? aTelleHeure(P, heure || Date.now()) : { H: 2.4, T: 14, dir: 315, N: 0.2 }); }
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   famille(X.famille, q1); famille(X.famille, q2); famille(X.famille, q4); famille(X.famille, q3);
-  accueillir();
+  accueillir(); tout = true; app.auChoix(majFond); majFond();
   await revenir();
   if (!partagee) { const v = vue('fort'); map.jumpTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }); }
   setInterval(() => { if (!document.hidden && heure == null && !(app.active === q2 || app.active === q3 || app.active === q4)) { if (prevision && Date.now() > prevision.t0 + 30 * 36e5) prevision = null; revenir(); } }, 6e5);
