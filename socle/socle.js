@@ -942,6 +942,9 @@
       etatmajor: { nom: 'État-major', note: 'carte de l\'état-major, 1820-1866', calques: ['etatmajor'], estompe: 0.12, ancien: true },
       cassini: { nom: 'Cassini', note: 'carte de Cassini, XVIIIe siècle', calques: ['cassini'], estompe: 0, ancien: true }
     };
+    /* Les fonds d'un lieu, que la carte pose elle-même (cfg.fondsPropres = { cle: { groupe, nom, note, calques: [], estompe: 0,
+       vignette: adresse d'une image } }) : ils entrent dans la liste, et app.surFond la prévient quand on en choisit un. */
+    Object.assign(FONDS, cfg.fondsPropres || {});
     /* Une seule photo dans le choix des fonds : la meilleure (« Photo »). L'ortho-express (« Photo 2025 ») reste dans le code,
        qu'une carte peut rallumer (cfg.photoRecente = true) là où elle apporterait vraiment quelque chose. */
     // Hors de France, les cartes des pays voisins sous le Plan HD et la carte au 1/25 000 (cfg.etranger, carte « Mes balades »).
@@ -998,6 +1001,7 @@
     /* Une vignette par fond : la vraie tuile du lieu affiché. On choisit à l'œil, comme on feuillette des cartes, plutôt
        qu'en lisant une liste ; les tuiles (une par fond, une dizaine de Ko) ne sont demandées qu'à l'ouverture. */
     function vignette(f) {
+      if (FONDS[f].vignette) return FONDS[f].vignette;
       const id = FONDS[f].calques[0]; if (!id) return '';   // le gris est dessiné dans la page : une pastille unie
       const src = style.sources[id === 'geol1m' ? 'geologie' : id], c = map.getCenter(), z = Math.max(src.minzoom || 0, Math.min(src.maxzoom || 18, 14, Math.round(map.getZoom()) + 1)), n = 1 << z;
       const x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(c.lat * RAD)) / Math.PI) / 2 * n);
