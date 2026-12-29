@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 """Relief terre-mer de Nazaré (Portugal), canyon sous-marin compris, pour la carte « Vagues – Nazaré » (nazare/).
 
-  python3 relais/nazare_fonds.py <dossier de travail> [etape …]      # étapes : fonds, terre, trait, assembler, tuiles
+  python3 relais/nazare_fonds.py <dossier de travail> [etape …]      # étapes : fonds, canyon, terre, trait, assembler, tuiles
 
 Sources :
   - la mer : EMODnet Bathymetry, modèle européen à 1/16 de minute (115 m environ), lu par son service WCS. Ses hauteurs sont
     comptées depuis les plus basses mers ; le zéro hydrographique portugais est à 2,00 m sous le zéro des cartes terrestres
     (Cascais 1938, Institut hydrographique) : d'où ZH.
+  - la tête du canyon, de 6 km au large jusqu'au pied du fort et au port : « Modelo Batimétrico – Canhão da Nazaré », Instituto
+    Hidrográfico, 2011, mailles de 25 m, CC BY 4.0, lu par son service WCS. Même zéro qu'EMODnet (écart médian nul au fond).
+    Il tombe sur la photo sans décalage (97 % de ses petits fonds sont dans l'eau) ; EMODnet, lui, y est posé 80 m trop au nord,
+    à l'ouest comme au milieu du relevé (écart type 21 m, 7 m une fois recalé). On le recale donc partout de RECUL ; hors du
+    relevé portugais, ce recalage est une supposition, sans effet sur un plateau plat.
   - la terre : relief mondial (AWS Terrain Tiles), une maille de 30 m environ.
   - le trait de côte : tracé sur la photo aérienne 2018 de la Direção-Geral do Território (25 cm, relue à 2 m) : le sable y est
     ocre, l'eau et l'écume ne le sont pas. Il est supposé pris à mi-marée.
-Entre le trait de côte et la première profondeur sûre d'EMODnet (à plus de 130 m du rivage), personne n'a de relevé ouvert :
-une pente régulière de l'un à l'autre. La plage sous l'eau est donc dessinée, pas mesurée.
+Devant Praia do Norte, au nord du fort, il n'y a pas de relevé ouvert entre le trait de côte et la première profondeur sûre
+d'EMODnet (à plus de 130 m du rivage) : une pente régulière de l'un à l'autre. La plage sous l'eau y est donc dessinée, pas mesurée.
 
 Écrit nazare/relief/{z}/{x}/{y}.webp et nazare/relief/index.json, au format de la carte basque (relais/vagues_fonds.py). """
 import io, json, math, os, shutil, sys, time
@@ -27,6 +32,7 @@ f_ = lambda nom: os.path.join(TRAVAIL, nom)
 LARGE = (-9.72, 39.38, -8.98, 39.82)      # toute la carte : le canyon jusqu'à 2 000 m de fond
 PRES = (-9.150, 39.555, -9.045, 39.665)   # Praia do Norte, le fort et la baie, à maille fine
 ZH = -2.00
+RECUL = 80                                 # mètres vers le sud (voir plus haut)
 RIVE = 0.4                                 # altitude donnée au trait de côte de la photo
 GL, GP = V.Grille(LARGE, 11, 9), V.Grille(PRES, 14, 12)
 # Le promontoire du fort et ses rochers : 30 m de large, invisibles dans un relief à 30 m. Contours relevés sur la photo (points d'une
@@ -35,6 +41,7 @@ PHARE = (-9.0862, 39.6060)
 FALAISE = [(212, 742), (225, 690), (255, 622), (330, 600), (400, 548), (440, 445), (520, 402), (610, 312), (690, 192), (745, 152), (830, 20), (900, -120), (1500, -120), (1500, 700), (1330, 690), (1200, 625), (1100, 578), (1000, 562), (960, 592), (860, 607), (700, 642), (540, 702), (450, 737), (270, 777)]
 ROCHERS = [([(5, 770), (75, 755), (130, 790), (125, 815), (70, 830), (45, 865), (15, 830)], 6), ([(85, 640), (125, 610), (215, 592), (222, 640), (195, 665), (208, 720), (125, 718), (120, 690), (150, 660), (95, 678)], 5)]
 URL_WCS = 'https://ows.emodnet-bathymetry.eu/wcs?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=emodnet__mean&FORMAT=image/tiff&SUBSET=Long({0},{2})&SUBSET=Lat({1},{3})'
+URL_CANYON = 'https://webgeo1.hidrografico.pt/geoserver/mbat25m/wcs?service=WCS&version=2.0.1&request=GetCoverage&coverageId=mbat25m__CanhaoNazare&format=image/tiff'
 URL_PHOTO = 'https://cartografia.dgterritorio.gov.pt/wms/ortos2018?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=Ortos2018-RGB&STYLES=&CRS=EPSG:3857&BBOX={0},{1},{2},{3}&WIDTH={4}&HEIGHT={5}&FORMAT=image/png'
 
 
@@ -49,8 +56,25 @@ def emodnet(g):
     """EMODnet relu en courbe sur la grille g, en mètres au-dessus du zéro des cartes terrestres."""
     import rasterio
     with rasterio.open(f_('emodnet.tif')) as src: a = src.read(1).astype(np.float32); t = src.transform
-    a = np.where(np.isfinite(a), a, 0); mx = ((g.lon - t.c) / t.a - .5).astype(np.float32); my = ((g.lat - t.f) / t.e - .5).astype(np.float32)
-    return cv2.remap(a, *np.meshgrid(mx, my), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE) + ZH
+    a = np.where(np.isfinite(a), a, 0); mx = ((g.lon - t.c) / t.a - .5).astype(np.float32); my = ((g.lat + RECUL / 111030 - t.f) / t.e - .5).astype(np.float32)
+    z = cv2.remap(a, *np.meshgrid(mx, my), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); c, p = releve(g); return (z * (1 - p) + c * p).astype(np.float32) + ZH, p
+
+
+def canyon(): open(f_('canyon.tif'), 'wb').write(V.lire(URL_CANYON))
+
+
+def releve(g):
+    """Le relevé portugais relu sur la grille g, et son poids : 1 à plus de 150 m de son bord, 0 dehors."""
+    import rasterio
+    from rasterio.warp import transform
+    with rasterio.open(f_('canyon.tif')) as src: a = src.read(1).astype(np.float64); t = src.transform; crs = src.crs
+    bon = np.abs(a) < 1e4; d, (j, i) = distance_transform_edt(~bon, return_indices=True); a = np.where(bon, a, a[j, i]).astype(np.float32)
+    p = np.clip(distance_transform_edt(np.pad(bon, 1))[1:-1, 1:-1] * t.a / 150, 0, 1).astype(np.float32)
+    # La projection, exacte aux nœuds d'un quadrillage de 64 mailles, droite entre eux.
+    n = 64; ii, jj = np.arange(0, g.w + n, n), np.arange(0, g.h + n, n); lon = np.interp(ii, np.arange(g.w), g.lon) + np.maximum(ii - g.w + 1, 0) * (g.lon[1] - g.lon[0]); lat = np.interp(jj, np.arange(g.h), g.lat) + np.maximum(jj - g.h + 1, 0) * (g.lat[-1] - g.lat[-2])
+    lo, la = np.meshgrid(lon, lat); X, Y = transform('EPSG:4326', crs, lo.ravel(), la.ravel()); X = ((np.array(X).reshape(lo.shape) - t.c) / t.a - .5).astype(np.float32); Y = ((np.array(Y).reshape(lo.shape) - t.f) / t.e - .5).astype(np.float32)
+    u, v = np.meshgrid(np.arange(g.w, dtype=np.float32) / n, np.arange(g.h, dtype=np.float32) / n); mx, my = cv2.remap(X, u, v, cv2.INTER_LINEAR), cv2.remap(Y, u, v, cv2.INTER_LINEAR)
+    return cv2.remap(a, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), cv2.remap(p, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
 
 
 def terre():
@@ -86,9 +110,10 @@ def promontoire(z, te):
 
 
 def assembler():
-    # Au près : à terre le relief ; en mer EMODnet, et entre le rivage et sa première profondeur sûre, une pente régulière.
-    mer = np.load(f_('mer.npy')); te = np.load(f_('terre_pres.npy')); em = emodnet(GP); m = GP.pas * math.cos(math.radians(39.6)); ds = distance_transform_edt(mer) * m; dt = distance_transform_edt(~mer) * m
-    sur = mer & (ds > 130) & (em < -4); dm, (j, i) = distance_transform_edt(~sur, return_indices=True); dm *= m; fond = em[j, i]; fond = cv2.GaussianBlur(fond, (0, 0), 12)
+    # Au près : à terre le relief ; en mer les relevés, et entre le rivage et leur première profondeur sûre, une pente régulière.
+    mer = np.load(f_('mer.npy')); te = np.load(f_('terre_pres.npy')); em, p = emodnet(GP); m = GP.pas * math.cos(math.radians(39.6)); ds = distance_transform_edt(mer) * m; dt = distance_transform_edt(~mer) * m
+    sur = mer & (((ds > 130) & (em < -4)) | ((p > .6) & (em < -3)));   # le relevé portugais, plus fin, est sûr bien plus près du bord
+    dm, (j, i) = distance_transform_edt(~sur, return_indices=True); dm *= m; fond = em[j, i]; fond = cv2.GaussianBlur(fond, (0, 0), 12)
     t = ds / np.maximum(ds + dm, 1e-3); z = np.where(sur, em, RIVE + (fond - RIVE) * np.power(t, .85))
     k = np.clip(ds / 260, 0, 1)[..., None][..., 0]; z = np.where(mer, z * k + cv2.GaussianBlur(z.astype(np.float32), (0, 0), 6) * (1 - k), z)
     # Le relief mondial met une marche au bord de l'eau : sur le sable, il monte depuis le trait de côte.
@@ -96,7 +121,7 @@ def assembler():
     raide = (~mer) & (te > 12); z = np.where(raide, np.maximum(z, te * np.clip(dt / 18, 0, 1)), z)
     z = np.where(mer, np.minimum(z, RIVE), z).astype(np.float32); z = promontoire(z, te); z = np.where((np.abs(ds - dt) < 14) & (z < 6), cv2.GaussianBlur(z, (0, 0), 1.5), z); np.save(f_('pres.npy'), z); print('près', z.min(), z.max())
     # Au loin : EMODnet en mer, le relief à terre.
-    te = np.load(f_('terre_large.npy')); em = emodnet(GL); z = np.where(te > 1.5, np.maximum(te, 1), np.minimum(em, -.5)).astype(np.float32); np.save(f_('loin.npy'), z); print('loin', z.min(), z.max())
+    te = np.load(f_('terre_large.npy')); em = emodnet(GL)[0]; z = np.where(te > 1.5, np.maximum(te, 1), np.minimum(em, -.5)).astype(np.float32); np.save(f_('loin.npy'), z); print('loin', z.min(), z.max())
 
 
 def tuiles():
@@ -121,4 +146,4 @@ def tuiles():
 
 if __name__ == '__main__':
     os.makedirs(TRAVAIL, exist_ok=True)
-    for e in (sys.argv[2:] or ['fonds', 'terre', 'trait', 'assembler', 'tuiles']): t = time.time(); globals()[e](); print('—', e, f'{time.time() - t:.0f} s', flush=True)
+    for e in (sys.argv[2:] or ['fonds', 'canyon', 'terre', 'trait', 'assembler', 'tuiles']): t = time.time(); globals()[e](); print('—', e, f'{time.time() - t:.0f} s', flush=True)
