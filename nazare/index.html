@@ -26,6 +26,7 @@
 <script src="../socle/maree.js"></script>
 <script src="../socle/mer.js"></script>
 <script src="../socle/vagues.js"></script>
+<script src="../socle/vagues-chemins.js"></script>
 </head>
 <body>
 <style>
@@ -243,26 +244,8 @@
   };
 
   // ---------- 3. Le canyon ----------
-  /* Les chemins de la houle, tracés à l'aller depuis le large sur le fond du champ (mer.champ, 118 m) : une houle longue va plus vite
-     en eau profonde ; en longeant le canyon elle tourne, et repart vers Praia do Norte. */
-  function chemins(t, dir) {
-    const v = mer.champ; if (!v) return null; const W = v.G, n = W.w * W.h, c0 = G * t / (2 * Math.PI), C = new Float32Array(n); for (let k = 0; k < n; k++) { const d = Math.max(.8, v.d[k]), L0 = G * t * t / (2 * Math.PI); C[k] = Math.pow(Math.tanh(Math.pow(2 * Math.PI * d / L0, .75)), 2 / 3); }
-    for (let q = 0; q < 2; q++) { const o = C.slice(); for (let j = 1; j < W.h - 1; j++) for (let i = 1; i < W.w - 1; i++) { const k = j * W.w + i; C[k] = (o[k] * 4 + (o[k - 1] + o[k + 1] + o[k - W.w] + o[k + W.w]) * 2 + o[k - W.w - 1] + o[k - W.w + 1] + o[k + W.w - 1] + o[k + W.w + 1]) / 16; } }
-    const lire = (A, x, y) => { const i = x | 0, j = y | 0, u = x - i, w = y - j, k = j * W.w + i; return (A[k] * (1 - u) + A[k + 1] * u) * (1 - w) + (A[k + W.w] * (1 - u) + A[k + W.w + 1] * u) * w; };
-    const a = (dir + 180) * RAD, ex = Math.sin(a), ey = -Math.cos(a), [X, Y] = Socle.versMerc(-9.096, 39.614), cx = (X - W.x0) / W.pasM, cy = (W.y1 - Y) / W.pasM, L = [];
-    for (let s = -62; s <= 90; s++) {   // un rayon tous les 118 m, le long d'une crête à 14 km du rivage
-      let x = cx - ex * 118 + ey * s, y = cy - ey * 118 - ex * s, th = Math.atan2(ey, ex); const p = [[x, y]]; let vire = 0;
-      for (let q = 0; q < 900; q++) {
-        if (x < 3 || y < 3 || x > W.w - 4 || y > W.h - 4) break; if (lire(v.d, x, y) < 1.5) break; const c = lire(C, x, y), gx = lire(C, x + 1, y) - lire(C, x - 1, y), gy = lire(C, x, y + 1) - lire(C, x, y - 1), pas = .35;
-        th += pas / c * (Math.sin(th) * gx - Math.cos(th) * gy) / 2; x += pas * Math.cos(th); y += pas * Math.sin(th); vire = Math.max(vire, Math.abs(((th - Math.atan2(ey, ex) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)); if (q % 3 === 2) p.push([x, y]);
-      }
-      const g = p.map(([i, j]) => Socle.versGeo(W.x0 + (i + .5) * W.pasM, W.y1 - (j + .5) * W.pasM)), f = g[g.length - 1];
-      L.push({ type: 'Feature', properties: { norte: f[1] > 39.604 && f[1] < 39.628 && f[0] > -9.095 ? 1 : 0, vire }, geometry: { type: 'LineString', coordinates: g } });
-    }
-    return { type: 'FeatureCollection', features: L };
-  }
   map.addSource('chemins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-  map.addLayer({ id: 'chemins', type: 'line', source: 'chemins', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'norte'] }, paint: { 'line-color': ['case', ['==', ['get', 'norte'], 1], '#ffc53d', '#ffffff'], 'line-opacity': ['case', ['==', ['get', 'norte'], 1], .95, .38], 'line-width': ['case', ['==', ['get', 'norte'], 1], 1.9, 1] } }, 'analyses');
+  map.addLayer({ id: 'chemins', type: 'line', source: 'chemins', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'arrive'] }, paint: { 'line-color': ['case', ['==', ['get', 'arrive'], 1], '#ffc53d', '#ffffff'], 'line-opacity': ['case', ['==', ['get', 'arrive'], 1], .95, .38], 'line-width': ['case', ['==', ['get', 'arrive'], 1], 1.9, 1] } }, 'analyses');
   const voirFond = oui => { mer.montrer(!oui); for (const id of ['vg-canyon', 'vg-ombre', 'chemins']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); map.setLayoutProperty('vg-eau', 'visibility', oui ? 'none' : 'visible'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); };
   // Le grossissement devant la plage selon la direction de la houle, pour sa période : ce que le canyon préfère.
   function eventail(t, dir) {
@@ -283,7 +266,7 @@
       const dessiner = () => {
         if (app.active !== q3) return; const v = eventail(e.T, e.dir), k = devant('norte', { ...e, H: 1, N: 0.2 }); d.value = Math.round(e.dir / 5) * 5; c.querySelector('.val').textContent = `${Math.round(e.dir)}°`;
         c.querySelector('.etat').innerHTML = `Venue ${vient(e.dir)}, toutes les ${Math.round(e.T)} s, la houle arrive <span class="fort">${fr(k)} fois</span> ${k < 1.05 ? 'sa hauteur du large' : 'plus haute qu\'au large'} devant Praia do Norte. Le mieux serait <span class="fort">${Math.round(v.m[0])}°</span> : ${fr(v.m[1])} fois.`;
-        c.querySelector('.eventail').innerHTML = v.svg; clearTimeout(attente); attente = setTimeout(() => { const g = chemins(e.T, e.dir); if (g && app.active === q3) map.getSource('chemins').setData(g); }, 120);
+        c.querySelector('.eventail').innerHTML = v.svg; clearTimeout(attente); attente = setTimeout(() => { const g = Socle.vagues.chemins(mer.champ, { T: e.T, dir: e.dir, cible: [-9.096, 39.614], recul: 14, de: -7.3, a: 10.6, arrive: f => f[1] > 39.604 && f[1] < 39.628 && f[0] > -9.095 }); if (g && app.active === q3) map.getSource('chemins').setData(g); }, 120);
       };
       d.oninput = () => { e.dir = +d.value; dessiner(); };
       c.querySelector('[data-c="0"]').onclick = () => { e = { ...mienne }; dessiner(); }; c.querySelector('[data-c="1"]').onclick = () => { e = { ...e, dir: eventail(e.T, e.dir).m[0] }; dessiner(); };
