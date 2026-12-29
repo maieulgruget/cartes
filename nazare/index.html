@@ -29,6 +29,7 @@
 <script src="../socle/mer.js"></script>
 <script src="../socle/vagues.js"></script>
 <script src="../socle/vagues-chemins.js"></script>
+<script src="../socle/vitrine.js"></script>
 </head>
 <body>
 <style>
@@ -39,6 +40,8 @@
   html:not([lang="fr"]) .menu .autres { display: none; }
   .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 2px 0 8px; }
   .deux div { font-size: 14px; line-height: 1.25; } .deux b { display: block; font: 600 27px/1.1 "Source Serif 4", Georgia, serif; }
+  /* Sur téléphone, la carte reste en relief : le bouton 3D laisse sa place à la vue générale. */
+  body:not(.bureau) .outils button.b3d { display: none !important; }
   /* « Calque » cache ce qu'un thème pose sur la carte ; ici tout est la carte, photo et eau comprises : il la noircissait.
      Hors de France : pas de recherche de lieux de l'IGN, ni d'arbres et de bâtiments de ses relevés. */
   button.loupe, .rechbureau, .p-oeil, .reponse .oeil, .menu button.go, button[title="Arbres"], button[title="Bâtiments en volume"], button[title="Couvert en volume"] { display: none !important; }
@@ -61,7 +64,7 @@
   };
   const nommer = v => { const d = Object.getOwnPropertyDescriptors(v); return Object.defineProperties({ nom: X.vues[v.cle][0], note: X.vues[v.cle][1] }, d); };
   const app = await Socle.creer({
-    id: 'nazare', racine: '../', titre: 'Nazaré', sousTitre: 'Praia do Norte, Portugal',
+    id: 'nazare', racine: '../', titre: 'Nazaré', sousTitre: 'Praia do Norte, Portugal', ouverture: 'complete',
     centre: [-9.0885, 39.6085], zoom: 15.6, pitch: 72, bearing: -30, pitch3d: 70, inclinaisonMax: 85, fond: 'ortho',
     limites: [[-9.76, 39.36], [-8.94, 39.84]], reliefZoom: 14, volumes: [], arbres: false, rue: false, etranger: true, geologie: false,
     fondsExclus: ['gris', 'scan25', 'pentes', 'ombrage', 'etatmajor', 'cassini', 'carte1950'],
@@ -71,6 +74,7 @@
       oeil('eau', -9.0962, 39.6092, 34, 118, 520),
       { cle: 'norte', centre: [-9.0893, 39.6110], zoom: 15.0, pitch: 66, bearing: 118 },
       { cle: 'baie', centre: [-9.0790, 39.5985], zoom: 14.9, pitch: 66, bearing: 62 },
+      { cle: 'generale', centre: [-9.0870, 39.6035], zoom: 13.2, pitch: 56, bearing: 70 },
       { cle: 'deux', centre: [-9.0860, 39.6050], zoom: 14.2, pitch: 62, bearing: 90 },
       { cle: 'canyon', centre: [-9.1500, 39.5980], zoom: 12.1, pitch: 60, bearing: 82 },
       { cle: 'tout', centre: [-9.3000, 39.6000], zoom: 10.3, pitch: 0, bearing: 0 }
@@ -92,7 +96,10 @@
         }
       } finally { libres++; suivant(); }
     }); }
-  Langues.bouton(app); const trois = document.createElement('button'); trois.className = 'rond moment trois'; trois.textContent = '×3'; trois.setAttribute('aria-pressed', 'false'); document.querySelector('.outils .langue').before(trois); map.getSource('relief').attribution = X.attribution;
+  Langues.bouton(app); const trois = document.createElement('button'); trois.className = 'rond moment trois'; trois.textContent = '×3'; trois.setAttribute('aria-pressed', 'false');
+  for (const b of document.querySelectorAll('.outils button')) if (b.textContent.trim() === '3D') b.classList.add('b3d');
+  // Vue générale : les deux plages, la ville et la mer devant ; de là, le même bouton ramène au fort.
+  const loin = document.createElement('button'); loin.className = 'rond moment loin'; document.querySelector('.outils .langue').before(loin, trois); map.getSource('relief').attribution = X.attribution;
   // La photo portugaise, sous celle de l'IGN (vide ici) ; au large elle s'arrête en noir : un ton de mer uni prend le relais dès 8 m de fond.
   map.addSource('portugal', { type: 'raster', tileSize: 512, minzoom: 13, maxzoom: 18, bounds: [-9.50, 39.30, -8.80, 39.90], attribution: X.photo,
     tiles: ['dgt://{bbox-epsg-3857}'] });
@@ -198,6 +205,11 @@
   const puces = avant => `<div class="puces vues">${avant || ''}${VUES.map(([n, t]) => `<button data-vue="${n}">${t}</button>`).join('')}</div>`;
   const voler = v => { if (!app.relief3d) app.mettre3d(true); map.flyTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing, duration: 2200 }); };
   const vue = n => app.cfg.signets.find(s => s.cle === n), brancherVues = c => c.querySelectorAll('[data-vue]').forEach(b => { b.onclick = () => voler(vue(b.dataset.vue)); });
+  {
+    const trait = d => `<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`, dessins = [trait('<path d="M3 9V4.500h4.500M21 9V4.500h-4.500M3 15v4.500h4.500M21 15v4.500h-4.500"/><path d="M7 14.500c1.700 0 1.700-1.300 3.300-1.300s1.700 1.300 3.400 1.300 1.700-1.300 3.300-1.300M9.500 10.300 12 8l2.500 2.300"/>'), trait('<path d="M9.700 9.500h4.600L15.800 21H8.200z"/><path d="M9.500 9.500v-3L12 4.500l2.500 2v3z"/><path d="M8.300 9.500h7.400M9 15h6M6.500 6.500 3 5.200M6.500 8.300 3 9.600M17.500 6.500 21 5.200M17.500 8.300 21 9.600"/>')];
+    let ici = null; const dire = () => { const n = map.getZoom() < 13.9 ? 1 : 0; if (n === ici) return; ici = n; loin.innerHTML = dessins[n]; loin.title = X.loinDit[n]; loin.setAttribute('aria-label', loin.title); };
+    loin.onclick = () => voler(vue(ici ? 'fort' : app.active === q3 || app.active === q4 ? 'canyon' : 'generale')); map.on('moveend', dire); dire();
+  }
   const chiffres = e => { const p = devant('norte', e); return `<div class="deux"><div><b>${fr(p)} m</b>${X.devant(fr(grosses(p), p > 6 ? 0 : 1))}</div><div><b>${fr(e.H)} m</b>${X.large(Math.round(e.T), vient(e.dir))}</div></div>`; };
   const q1 = {
     plein: () => ({ bloc: '.frise', lecture: '.quand', tenu: true }),
@@ -215,7 +227,7 @@
         c.querySelector('.quand').textContent = X1.ici(`${jourDe(t)}, ${hm(t)}`, new Date(t).getHours() !== heureDe(t)); c.querySelector('.etat').innerHTML = chiffres(e);
         if (e.sansMaree) c.querySelector('.mare').textContent = X1.sansMaree;
         else { const n = maree.extremes(P.s, t, t + 13 * 36e5)[0]; c.querySelector('.mare').textContent = X1.maree(signe(e.N), n && { pm: n.pm, h: hm(n.t) }); }
-        c.querySelector('.frise').innerHTML = frise(P, t); clearTimeout(attente); attente = setTimeout(() => { if (app.active === q1) poserMer(e); }, tout ? 0 : 180);
+        c.querySelector('.frise').innerHTML = frise(P, t); clearTimeout(attente); attente = setTimeout(() => { if (app.active === q1) poserMer(e); }, tout ? 0 : 180); if (vitrine) vitrine.maj();
       };
       h.reperes = () => heuresRondes(P);
       h.oninput = () => { heure = P.t0 + h.value * 36e5; if (Math.abs(heure - Date.now()) < 18e5) heure = null; dessiner(); };
@@ -327,10 +339,23 @@
     fermer() { if (marche) cancelAnimationFrame(marche); marche = null; voirSec(false); map.setPaintProperty('vg-eau', 'color-relief-color', Socle.mer.regle(courant.N)); revenir(); }
   };
 
+  // ---------- L'accueil : la hauteur du moment, et les quatre thèmes en images ----------
+  let vitrine = null;
+  const accueillir = () => {
+    const plusGros = () => prevision && prevision.l.filter(p => p.t > Date.now() - 36e5).reduce((a, b) => b.P > a.P ? b : a);
+    vitrine = Socle.vitrine(app, {
+      ouvre: q1, tete: () => { if (!prevision) return null; const t = heure || Date.now(), h = devant('norte', aTelleHeure(prevision, t)), V = X.vitrine; return { valeur: fr(h) + '\u00a0m', texte: heure ? V.a(`${jourDe(t)}, ${hm(t)}`) : V.maintenant, dessin: Socle.vitrine.vague(h), dit: V.dit(fr(h)) }; },
+      themes: [{ q: q1, image: 'vignettes/vagues.webp', mot: () => { const p = plusGros(); return p ? X.vitrine.pic(fr(p.P), jourDe(p.t)) : ''; } }, { q: q2, image: 'vignettes/et-si.webp', mot: () => X.vitrine.etsi }, { q: q4, image: 'vignettes/vider.webp', mot: () => X.vitrine.vider },
+        { q: q3, image: 'vignettes/canyon.webp', mot: () => prevision ? X.vitrine.canyon(fr(devant('norte', { ...aTelleHeure(prevision, heure || Date.now()), H: 1, N: .2 }))) : '' }]
+    });
+  };
+
   // La mer du moment, dès l'ouverture et quand un thème se referme.
-  async function revenir() { const P = await lirePrevision(); app.sousTitre(P ? X.moment(fr(devant('norte', aTelleHeure(P, Date.now())))) : X.exemple); if (app.active === q2 || app.active === q3 || app.active === q4) return; poserMer(P ? aTelleHeure(P, heure || Date.now()) : { H: 2.4, T: 14, dir: 315, N: 0.2 }); }
+  let reprises = 0;   // prévision muette : on redemande au bout de 15 s, puis de plus en plus tard
+  async function revenir() { const P = await lirePrevision(); app.sousTitre(P ? null : X.exemple); if (vitrine) vitrine.maj(); if (!P && reprises++ < 5) setTimeout(revenir, 15000 * reprises); if (app.active === q2 || app.active === q3 || app.active === q4) return; poserMer(P ? aTelleHeure(P, heure || Date.now()) : { H: 2.4, T: 14, dir: 315, N: 0.2 }); }
   const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
   famille(X.famille, q1); famille(X.famille, q2); famille(X.famille, q4); famille(X.famille, q3);
+  accueillir();
   await revenir();
   if (!partagee) { const v = vue('fort'); map.jumpTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }); }
   setInterval(() => { if (!document.hidden && heure == null && !(app.active === q2 || app.active === q3 || app.active === q4)) { if (prevision && Date.now() > prevision.t0 + 30 * 36e5) prevision = null; revenir(); } }, 6e5);

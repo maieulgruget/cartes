@@ -12,11 +12,12 @@
       vues: {
         fort: ['Derrière le fort', 'le phare devant, la vague derrière'], plage: ['Au-dessus de la plage', 'du promontoire, face à Praia do Norte'], eau: ['Depuis l\'eau', 'la vague arrive sur la plage, le fort à droite'],
         norte: ['Praia do Norte', 'la plage des vagues géantes'], baie: ['Baie de Nazaré', 'la plage de la ville, à l\'abri du promontoire'], deux: ['Les deux plages', 'la géante et la calme, de part et d\'autre du fort'],
-        canyon: ['Le canyon', 'du large jusqu\'au pied du fort'], tout: ['Toute la carte', '']
+        canyon: ['Le canyon', 'du large jusqu\'au pied du fort'], tout: ['Toute la carte', ''], generale: ['Vue générale', 'les deux plages, la ville et la mer devant']
       },
-      baieCourt: 'La baie', fortEtPhare: 'Fort et phare', port: 'Port', trois: ['Dessiner les vagues trois fois plus hautes', 'Vagues dessinées trois fois plus hautes : toucher pour revenir à leur vraie taille'], exemple: 'Prévision indisponible : mer d\'exemple', famille: 'Mer', carte: 'Carte', plan: 'carte topographique OpenTopoMap, tirée d\'OpenStreetMap', attente: 'Lecture de la houle…',
+      baieCourt: 'La baie', fortEtPhare: 'Fort et phare', port: 'Port', loinDit: ['Vue générale', 'Revenir au fort'],
+      vitrine: { maintenant: 'devant Praia do Norte, maintenant', a: q => `devant Praia do Norte, ${q}`, dit: v => `Vagues de ${v} m devant Praia do Norte, dessinées à côté d'une personne de 1,75 m. Ouvrir la prévision.`, pic: (v, j) => `${v} m ${j}`, etsi: 'règle la mer', vider: 'le fond à sec', canyon: v => `houle × ${v}` },
+      trois: ['Dessiner les vagues trois fois plus hautes', 'Vagues dessinées trois fois plus hautes : toucher pour revenir à leur vraie taille'], exemple: 'Prévision indisponible : mer d\'exemple', famille: 'Mer', carte: 'Carte', plan: 'carte topographique OpenTopoMap, tirée d\'OpenStreetMap', attente: 'Lecture de la houle…',
       attribution: 'Fonds marins : EMODnet Bathymetry · Relief : Mapzen / AWS · Houle : Open-Meteo', photo: 'Photo : Direção-Geral do Território, 2018',
-      moment: v => `Praia do Norte : ${v} m maintenant`,
       devant: v => `devant Praia do Norte, les plus grosses vers ${v} m`, large: (s, d) => `au large, toutes les ${s} s, ${d}`,
       panne: 'La prévision de houle ne répond pas pour l\'instant. La mer dessinée est une houle ordinaire ; « Et si ? » permet de la régler.',
       loin: 'Rapproche-toi : les vagues sont calculées autour de la vue, de près.', jet: ['Là où l\'eau monte', 'entre deux vagues, le sable est à nu'], terre: ['À terre', v => `${v} m au-dessus de la mer`],
@@ -58,11 +59,12 @@
       vues: {
         fort: ['Behind the fort', 'the lighthouse in front, the wave behind'], plage: ['Above the beach', 'from the headland, facing Praia do Norte'], eau: ['From the water', 'the wave running in to the beach, the fort on the right'],
         norte: ['Praia do Norte', 'the beach of the giant waves'], baie: ['Nazaré bay', 'the town beach, sheltered by the headland'], deux: ['The two beaches', 'the giant one and the calm one, either side of the fort'],
-        canyon: ['The canyon', 'from the open sea to the foot of the fort'], tout: ['The whole map', '']
+        canyon: ['The canyon', 'from the open sea to the foot of the fort'], tout: ['The whole map', ''], generale: ['Overview', 'both beaches, the town and the sea in front']
       },
-      baieCourt: 'The bay', fortEtPhare: 'Fort and lighthouse', port: 'Harbour', trois: ['Draw the waves three times higher', 'Waves drawn three times higher: touch to go back to their real size'], exemple: 'Forecast unavailable: example sea', famille: 'Sea', carte: 'Map', plan: 'topographic map from OpenTopoMap, based on OpenStreetMap', attente: 'Reading the swell…',
+      baieCourt: 'The bay', fortEtPhare: 'Fort and lighthouse', port: 'Harbour', loinDit: ['Overview', 'Back to the fort'],
+      vitrine: { maintenant: 'off Praia do Norte, now', a: q => `off Praia do Norte, ${q}`, dit: v => `Waves of ${v} m off Praia do Norte, drawn next to a person 1.75 m tall. Open the forecast.`, pic: (v, j) => `${v} m ${j}`, etsi: 'set the sea', vider: 'the dry seabed', canyon: v => `swell × ${v}` },
+      trois: ['Draw the waves three times higher', 'Waves drawn three times higher: touch to go back to their real size'], exemple: 'Forecast unavailable: example sea', famille: 'Sea', carte: 'Map', plan: 'topographic map from OpenTopoMap, based on OpenStreetMap', attente: 'Reading the swell…',
       attribution: 'Seabed: EMODnet Bathymetry · Land relief: Mapzen / AWS · Swell: Open-Meteo', photo: 'Photo: Direção-Geral do Território, 2018',
-      moment: v => `Praia do Norte: ${v} m now`,
       devant: v => `off Praia do Norte, the biggest around ${v} m`, large: (s, d) => `offshore, every ${s} s, ${d}`,
       panne: 'The swell forecast is not responding right now. The sea shown is an ordinary swell; you can set your own under “What if?”.',
       loin: 'Zoom in: the waves are computed around the view, close up.', jet: ['Where the water runs up', 'between two waves, the sand is bare'], terre: ['On land', v => `${v} m above the sea`],
@@ -104,11 +106,12 @@
       vues: {
         fort: ['Atrás do forte', 'o farol à frente, a onda atrás'], plage: ['Por cima da praia', 'do promontório, virado para a Praia do Norte'], eau: ['A partir da água', 'a onda chega à praia, o forte à direita'],
         norte: ['Praia do Norte', 'a praia das ondas gigantes'], baie: ['Baía da Nazaré', 'a praia da vila, abrigada pelo promontório'], deux: ['As duas praias', 'a gigante e a calma, de um lado e do outro do forte'],
-        canyon: ['O canhão', 'do largo até à base do forte'], tout: ['O mapa todo', '']
+        canyon: ['O canhão', 'do largo até à base do forte'], tout: ['O mapa todo', ''], generale: ['Vista geral', 'as duas praias, a vila e o mar em frente']
       },
-      baieCourt: 'A baía', fortEtPhare: 'Forte e farol', port: 'Porto', trois: ['Desenhar as ondas três vezes mais altas', 'Ondas desenhadas três vezes mais altas: toque para voltar ao tamanho real'], exemple: 'Previsão indisponível: mar de exemplo', famille: 'Mar', carte: 'Mapa', plan: 'carta topográfica do OpenTopoMap, a partir do OpenStreetMap', attente: 'A ler a ondulação…',
+      baieCourt: 'A baía', fortEtPhare: 'Forte e farol', port: 'Porto', loinDit: ['Vista geral', 'Voltar ao forte'],
+      vitrine: { maintenant: 'em frente à Praia do Norte, agora', a: q => `em frente à Praia do Norte, ${q}`, dit: v => `Ondas de ${v} m em frente à Praia do Norte, desenhadas ao lado de uma pessoa de 1,75 m. Abrir a previsão.`, pic: (v, j) => `${v} m ${j}`, etsi: 'ajuste o mar', vider: 'o fundo a seco', canyon: v => `ondulação × ${v}` },
+      trois: ['Desenhar as ondas três vezes mais altas', 'Ondas desenhadas três vezes mais altas: toque para voltar ao tamanho real'], exemple: 'Previsão indisponível: mar de exemplo', famille: 'Mar', carte: 'Mapa', plan: 'carta topográfica do OpenTopoMap, a partir do OpenStreetMap', attente: 'A ler a ondulação…',
       attribution: 'Fundo do mar: EMODnet Bathymetry · Relevo: Mapzen / AWS · Ondulação: Open-Meteo', photo: 'Fotografia: Direção-Geral do Território, 2018',
-      moment: v => `Praia do Norte: ${v} m agora`,
       devant: v => `em frente à Praia do Norte, as maiores com cerca de ${v} m`, large: (s, d) => `ao largo, a cada ${s} s, ${d}`,
       panne: 'A previsão da ondulação não responde de momento. O mar desenhado é uma ondulação normal; em «E se?» pode ajustá-lo.',
       loin: 'Aproxime-se: as ondas são calculadas em torno da vista, de perto.', jet: ['Onde a água sobe', 'entre duas ondas, a areia fica a descoberto'], terre: ['Em terra', v => `${v} m acima do mar`],
