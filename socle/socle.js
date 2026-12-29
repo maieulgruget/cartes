@@ -628,6 +628,16 @@
     };
   })();
 
+  /* La teinte d'un relief (l'eau, les profondeurs) : MapLibre 5.24 laisse la carte graphique mélanger quatre altitudes encore
+     codées en rouge, vert, bleu. Celle d'un iPhone arrondit ce mélange ; or le rouge change d'un cran juste à l'altitude zéro, et
+     le bord de l'eau, vu de très près, se couvrait de hachures (un demi-mètre d'erreur). On décode donc chaque altitude avant de
+     les mélanger. Si le texte du programme change avec une version, la phrase n'est pas trouvée et rien n'est touché. */
+  if (window.WebGL2RenderingContext) {
+    const P = WebGL2RenderingContext.prototype, poser = P.shaderSource, avant = 'vec4 data=texture(u_image,coord)*255.0;data.a=-1.0;return dot(data,u_unpack);';
+    const apres = 'ivec2 T=textureSize(u_image,0)-1;vec2 p=coord*vec2(T+1)-.5,f=fract(p);ivec2 i=ivec2(floor(p));vec4 e;for(int k=0;k<4;k++){vec4 d=floor(texelFetch(u_image,clamp(i+ivec2(k&1,k>>1),ivec2(0),T),0)*255.0+.5);d.a=-1.0;e[k]=dot(d,u_unpack);}return mix(mix(e.x,e.y,f.x),mix(e.z,e.w,f.x),f.y);';
+    if (!P._altitudes) { P._altitudes = true; P.shaderSource = function (o, t) { return poser.call(this, o, t.includes('u_elevation_stops') ? t.replace(avant, apres) : t); }; }
+  }
+
   const brancher = genre => maplibregl.addProtocol(genre, async (params, arret) => {
     const args = params.url.slice(genre.length + 3).split('/'), signal = arret && arret.signal;
     const r = await (atelier && atelier.ouvert ? atelier.demander(genre, args, signal) : travailler(genre, args, signal));
@@ -1161,6 +1171,7 @@
            ruban, date  réglages faits main ({ min, max, pas, echelle, lire, ecrire, texte, graduations, plages } ; { lire, ecrire }) ;
            consigne  phrase quand le panneau n'en a pas encore.
            fermerBloc  ce que fait la croix du bloc avant de le ranger : désélectionner (renvoyer vrai si quelque chose a été retiré) ;
+           tenu      le bloc est une courbe du thème, pas une fiche : fermé, il le reste, et il se range seul s'il manque de place ;
            rangees   sélecteurs des seules rangées de boutons à reprendre (sinon : les trois premières) ;
          q.plein = false : le thème n'en veut pas. Un thème peut aussi poser son propre bloc au bas de l'écran et ne laisser au socle que
          l'en-tête (itinéraire, drone) : plein() { … ; return { curseur: false, boutons: [] }; }
@@ -1216,7 +1227,7 @@
         racine.innerHTML = `<div class="p-tete"><div class="p-entete"></div><p class="p-etat"></p><div class="p-legende legende"></div></div>
           <div class="p-bas"><button class="p-ferme" hidden aria-label="Fermer ce bloc pour rendre la place à la carte" title="Fermer">×</button><div class="p-bloc"></div>${o.ruban ? '<div class="p-lecture"></div><div class="p-ruban"><div class="p-bande"></div><i></i></div>' : ''}<div class="p-lignes"><div class="p-rangs"></div><div class="p-rang p-fixe">${o.date ? '<input type="date" class="p-date" aria-label="Jour">' : ''}${(bts || []).map((x, i) => `<button data-b="${i}"></button>`).join('')}</div></div></div>`;
         document.body.append(racine); document.body.classList.add('pleintheme'); libre(true);
-        let blocFerme = null; const fermeEl = racine.querySelector('.p-ferme');
+        let blocFerme = null, rouvert = false; const fermeEl = racine.querySelector('.p-ferme');
         const etatEl = racine.querySelector('.p-etat'), legEl = racine.querySelector('.p-legende'), blocEl = racine.querySelector('.p-bloc'), rangsEl = racine.querySelector('.p-rangs');
         const r = o.ruban, k = r ? (r.echelle || 1) : 1, bande = racine.querySelector('.p-bande'), lecture = racine.querySelector('.p-lecture'), ruban = racine.querySelector('.p-ruban');
         const poser = (e, html) => { if (e.innerHTML !== html) e.innerHTML = html; e.hidden = !html.trim(); };
@@ -1234,11 +1245,13 @@
           poser(etatEl, e ? courte(e) : (o.consigne || ''));
           const l = [...c.querySelectorAll('.legende')].find(horsAide); poser(legEl, l ? l.innerHTML : ''); legEl.classList.toggle('active', !!l && l.classList.contains('active'));
           /* Le bloc (une fiche, un profil, une liste) se ferme d'une croix, pour rendre la place à la carte : il reste fermé
-             tant que le panneau n'y met rien de nouveau (une autre fiche, un autre point touché le rouvrent). */
+             tant que le panneau n'y met rien de nouveau (une autre fiche, un autre point touché le rouvrent). Une courbe du
+             thème (o.tenu), redessinée à chaque geste, reste fermée jusqu'à ce qu'on la rouvre. */
           const bs = blocs.map(un).filter(x => x && x.innerHTML.trim()), htmlBloc = bs.map(x => x.outerHTML).join('');
-          if (blocFerme !== null && htmlBloc !== blocFerme) blocFerme = null;
+          if (blocFerme !== null && htmlBloc !== blocFerme && !o.tenu) blocFerme = null;
           poser(blocEl, blocFerme !== null ? '' : htmlBloc);
           // Bloc rangé à la croix : la croix devient une flèche, qui le rouvre.
+          if (o.tenu && blocFerme !== null) legEl.hidden = true;   // la légende ne dit que les traits de la courbe
           const range = blocFerme !== null; fermeEl.hidden = blocEl.hidden && !range; fermeEl.classList.toggle('rouvre', range); fermeEl.textContent = range ? '▴' : '×'; fermeEl.title = range ? 'Rouvrir' : 'Fermer'; fermeEl.setAttribute('aria-label', range ? 'Rouvrir le bloc' : 'Fermer ce bloc pour rendre la place à la carte');
           if (!bts) {
             // Les boutons du panneau, rangée par rangée : chaque conteneur de boutons donne une rangée, vidée de ce qui n'est pas bouton.
@@ -1285,11 +1298,15 @@
         /* La croix du bloc : le thème peut d'abord désélectionner ce qui est montré (o.fermerBloc, qui renvoie vrai s'il a
            retiré quelque chose : la fiche part, la sélection sur la carte aussi) ; sinon le bloc est simplement rangé. */
         fermeEl.onclick = () => {
-          if (blocFerme !== null) { blocFerme = null; api.maj(); return; }
+          if (blocFerme !== null) { blocFerme = null; rouvert = true; api.maj(); return; }
           let fait = false; try { fait = !!(o.fermerBloc && o.fermerBloc()); } catch (e) { console.error(e); }
           if (!fait) { const bs = blocs.map(un).filter(x => x && x.innerHTML.trim()); blocFerme = bs.map(x => x.outerHTML).join(''); }
           app.sansBulle(); api.maj();
         };
+        /* Téléphone couché : la courbe d'un thème (o.tenu) montait sur les chiffres du haut. Quand les deux blocs se touchent, elle
+           se range d'elle-même ; la flèche la rouvre, et elle reste alors ouverte. */
+        const degager = () => { if (!o.tenu || rouvert || blocFerme !== null || blocEl.hidden || !racine.isConnected) return; const a = racine.querySelector('.p-tete').getBoundingClientRect(), b = racine.querySelector('.p-bas').getBoundingClientRect(); if (a.bottom > b.top && a.right > b.left && b.right > a.left) { blocFerme = ' '; api.maj(); } };
+        if (o.tenu) { const veille = new ResizeObserver(() => { if (racine.isConnected) degager(); else veille.disconnect(); }); for (const x of racine.querySelectorAll('.p-tete, .p-bas')) veille.observe(x); }
         const date = racine.querySelector('.p-date'); if (date) date.onchange = () => { if (date.value) { o.date.ecrire(date.value); api.maj(); } };
         racine.querySelectorAll('[data-b]').forEach(b => { b.onclick = () => { const d = bts[+b.dataset.b]; if (typeof d === 'string') { const sb = un(d); if (sb) sb.click(); } else d.action(); api.maj(); }; });
         const touche = e => { if (e.key === 'Escape') { e.stopPropagation(); api.fermer(); } };
@@ -1413,7 +1430,7 @@
          thème consulté de la famille, et une rangée de sous-thèmes permet de passer de l'un à l'autre. */
       question(q) {
         app.questions.push(q); if (q.lieux) app.lieuxPropres.push(() => q.lieux(app));   // les endroits d'un thème se trouvent par la recherche
-        if (themeVoulu && ((q.theme || q.libelle) === themeVoulu || ANCIENS[themeVoulu] === q.theme)) { themeVoulu = null; setTimeout(() => { if (!app.active) { if (!document.body.classList.contains('ecran')) libre(false); app.choisir(q); } }, 900); }
+        if (themeVoulu && (q.cle === themeVoulu || (q.theme || q.libelle) === themeVoulu || ANCIENS[themeVoulu] === q.theme)) { themeVoulu = null; setTimeout(() => { if (!app.active) { if (!document.body.classList.contains('ecran')) libre(false); app.choisir(q); } }, 900); }
         if (!q.famille) {
           const b = el('button', { 'aria-pressed': 'false', title: q.libelle }, propre(q.theme || q.libelle));   // la puce porte le thème, la réponse porte la question
           q.bouton = b; ranger(b, q.theme); b.onclick = () => app.choisir(app.active === q ? null : q); return;
@@ -1651,7 +1668,7 @@
     });
     /* D'un appareil à l'autre : l'adresse d'une vue porte le cadrage (centre, zoom, inclinaison, cap), le fond et le thème
        ouvert. Sur ordinateur, un code à scanner l'envoie au téléphone ; sur téléphone, la feuille de partage l'envoie où l'on veut. */
-    const lienVue = () => { const u = new URL(location.href); u.search = ''; if (entree && entree.active) u.searchParams.set('activite', entree.active.id); if (app.active) u.searchParams.set('theme', app.active.theme || app.active.libelle); u.searchParams.set('fond', fond); return u.toString(); };
+    const lienVue = () => { const u = new URL(location.href); u.search = ''; if (entree && entree.active) u.searchParams.set('activite', entree.active.id); if (app.active) u.searchParams.set('theme', app.active.cle || app.active.theme || app.active.libelle); u.searchParams.set('fond', fond); return u.toString(); };
     // adresse, titre, quoi : un thème peut envoyer la sienne (un itinéraire : socle/trace.js) ; sans elle, la vue en cours.
     async function partager(adresse, titre, quoi) {
       const autre = typeof adresse === 'string', url = autre ? adresse : lienVue();

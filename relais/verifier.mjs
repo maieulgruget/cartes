@@ -35,6 +35,12 @@ for (const f of fichiers) {
     const c = join(dirname(f), decodeURIComponent(m[1])); if (!existsSync(c)) dire(f, `fichier absent : ${m[1]}`);
   }
 }
+// Une carte en plusieurs langues (…/textes.js, window.TEXTES) a les mêmes clés dans chacune.
+for (const f of fichiers.filter(f => f.endsWith('/textes.js'))) {
+  const boite = { window: {} }; try { new Script(lire(f)).runInNewContext(boite); } catch (e) { dire(f, e.message); continue; }
+  const cles = (o, p = '') => Object.entries(o).flatMap(([k, v]) => v && typeof v === 'object' && !Array.isArray(v) ? cles(v, p + k + '.') : [p + k + (Array.isArray(v) ? `[${v.length}]` : '')]), T = boite.window.TEXTES || {}, ref = cles(T.fr || {});
+  for (const l of Object.keys(T)) { const c = cles(T[l]); for (const k of ref) if (!c.includes(k)) dire(f, `« ${k} » manque en ${l}`); for (const k of c) if (!ref.includes(k)) dire(f, `« ${k} » n'existe qu'en ${l}`); }
+}
 const accueil = lire('index.html'), liens = [...accueil.matchAll(/<a class="carte" href="([^"\/]+)\/"><img src="([^"]+)"/g)].map(m => m[1]);
 // Une page qui ne fait que renvoyer vers une autre carte (montgirod/ vers tarentaise/) n'a pas à figurer sur l'accueil.
 const cartes = readdirSync('.').filter(d => existsSync(join(d, 'index.html')) && statSync(d).isDirectory() && !lire(join(d, 'index.html')).includes('<script>location.replace('));
