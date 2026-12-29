@@ -18,6 +18,10 @@
      à terre, près de l'eau : S de l'arrivée au bord, R jet de rive (m) dépassé par 2 % des vagues (Stockdon 2006), B = -1
    Et des rayons remontés depuis le rivage, sur lesquels la page tend les rouleaux ; et les rochers que la mer frappe.
 
+   opts.gain (facultatif) : { w, h, x0, y1, pasM, A } une table de √Q, la part du rapport des hauteurs due au seul chemin des vagues
+   (réfraction, réflexion, abri), calculée d'avance là où la première crête arrivée ne suffit pas : au bord du canyon de Nazaré,
+   la houle rebondit et se croise (relais/nazare_houle.py). Elle remplace l'énergie de ce calcul ; les crêtes restent les siennes.
+
    Limites : pas de réflexion sur les murs et les falaises, ni courant, ni vent local, ni mers croisées. */
 (function (racine) {
   'use strict';
@@ -71,6 +75,11 @@
     return (A, x, y) => { const X = (x - x0) / pasM - .5, Y = (y1 - y) / pasM - .5, i = Math.floor(X), j = Math.floor(Y); if (i < 0 || j < 0 || i > w - 2 || j > h - 2) return NaN; const u = X - i, v = Y - j, c = j * w + i; let s = 0, p = 0; for (const [e, q] of [[c, (1 - u) * (1 - v)], [c + 1, u * (1 - v)], [c + w, (1 - u) * v], [c + w + 1, u * v]]) if (bon[e]) { s += A[e] * q; p += q; } return p > .3 ? s / p : NaN; };
   }
 
+  // La table opts.gain au point (x, y) de Mercator ; à moins d'un kilomètre de son bord, et au-delà, elle rejoint 0,95 : le plateau du large.
+  function lecteurGain(t) {
+    return (x, y) => { const X = (x - t.x0) / t.pasM - .5, Y = (t.y1 - y) / t.pasM - .5, i = Math.floor(X), j = Math.floor(Y); if (i < 0 || j < 0 || i > t.w - 2 || j > t.h - 2) return .95; const u = X - i, v = Y - j, c = j * t.w + i, q = (t.A[c] * (1 - u) + t.A[c + 1] * u) * (1 - v) + (t.A[c + t.w] * (1 - u) + t.A[c + t.w + 1] * u) * v, b = Math.min(1, Math.min(i, j, t.w - 2 - i, t.h - 2 - j) / 14); return .95 + (q - .95) * b; };
+  }
+
   // parent : le calcul large (rendu avec opts.large), dont la houle entre par les bords. opts.large : pas de rivage ni de rayons.
   function calculer(G, sc, parent, opts) {
     const large = !!(opts && opts.large), lireP = parent && lecteur(parent);
@@ -80,8 +89,11 @@
     const eau = new Uint8Array(n); for (let c = 0; c < n; c++) { d[c] = N - z[c]; if (d[c] > 0.03) eau[c] = 1; else d[c] = Math.min(d[c], 0); }
     /* Une vague ne sent pas les bosses bien plus courtes qu'elle : sa vitesse se calcule sur un fond adouci. Pour les crêtes à plat
        (opts.doux), l'adoucissement va jusqu'à la moitié d'une longueur d'onde : un chenal étroit y pliait les crêtes en épingle. */
-    const tours = opts && opts.doux ? Math.max(4, Math.min(40, Math.round(Math.pow(1.2 * g * T * T / DEUXPI / pas, 2)))) : large ? 4 : 24;
+    const gain = opts && opts.gain, tours = opts && (opts.doux || gain && large) ? Math.max(4, Math.min(40, Math.round(Math.pow(1.2 * g * T * T / DEUXPI / pas, 2)))) : large ? 4 : 24;
     const ds = lisser(Float32Array.from(d), eau, w, h, tours);
+    /* Au bord d'un canyon, le fond tombe de 100 m en quelques mailles : une houle de 400 m de long ne le suit pas à la lettre. Le
+       calcul fin prend alors, dès 6 m d'eau, un fond adouci sur un huitième de sa longueur, et garde le relevé tel quel sur la plage. */
+    if (gain && !large) { const a = etaler(Float32Array.from(d, v => Math.min(v, 150)), eau, w, h, Math.min(70, 0.13 * g * T * T / DEUXPI) / pas); for (let c = 0; c < n; c++) if (eau[c]) { const b = Math.max(0, Math.min(1, (d[c] - 6) / 10)); ds[c] += (a[c] - ds[c]) * b; } }
     for (let c = 0; c < n; c++) if (eau[c]) { const i = Math.min(NT - 1, Math.round(ds[c] * 40)); pk[c] = tk[i] * pas; cg[c] = tc[i]; }
     const E = new Float32Array(n), Q = new Float32Array(n), S = new Float32Array(n), ux = new Float32Array(n), uy = new Float32Array(n), L = new Float32Array(n), bon = new Uint8Array(n), entree = new Float32Array(n), dirs = []; let ordre = null, m = 0, bord = null;
     // Une houle longue, venue de loin, arrive bien groupée en direction ; une mer courte, levée ici, s'étale deux fois plus.
@@ -159,7 +171,9 @@
     if (!ordre) return null;
     /* Les rayons seuls feraient des pinceaux de houle trop nets : une vague de 17 s étale son énergie sur plusieurs dizaines de
        mètres (diffraction). Le flux est donc adouci sur une fraction de la longueur d'onde du large, avant la levée par le fond. */
-    etaler(Q, bon, w, h, Math.min(90, 0.15 * g * T * T / DEUXPI) / pas); for (let c = 0; c < n; c++) if (bon[c]) E[c] = Q[c] * cg0 / cg[c];
+    if (gain) { const lireG = lecteurGain(gain); for (let c = 0; c < n; c++) if (bon[c]) { const i = c % w, q = lireG(G.x0 + (i + .5) * G.pasM, G.y1 - ((c - i) / w + .5) * G.pasM); Q[c] = q * q; } }
+    else etaler(Q, bon, w, h, Math.min(90, 0.15 * g * T * T / DEUXPI) / pas);
+    for (let c = 0; c < n; c++) if (bon[c]) E[c] = Q[c] * cg0 / cg[c];
     const K = new Float32Array(n), B = new Float32Array(n), R = new Float32Array(n);
     for (let c = 0; c < n; c++) if (bon[c]) K[c] = Math.min(2.6, Math.sqrt(E[c]));
     // Le déferlement, cumulé le long du chemin : passée une barre de sable, une vague cassée le reste.
@@ -260,8 +274,8 @@
      le calcul, lui, part d'une houle uniforme au large. On corrige donc sa hauteur pour qu'elle passe par ces points, sinon l'abri
      compterait deux fois : la prévision du milieu de la baie en tient déjà compte. Si la houle n'atteint presque pas les points où
      la prévision en annonce, c'est qu'elle est née sur place : elle est posée partout. */
-  function champ(G, sc, points) {
-    let W = calculer(G, sc, null, { large: true, doux: true }); if (!points || !points.length) return W;
+  function champ(G, sc, points, gain) {
+    let W = calculer(G, sc, null, { large: true, doux: true, gain }); if (!points || !points.length) return W;
     const autour = (R, q) => { if (!R) return 0; const i0 = Math.floor((q.x - G.x0) / G.pasM), j0 = Math.floor((G.y1 - q.y) / G.pasM); let s = 0, k = 0; for (let j = j0 - 3; j <= j0 + 3; j++) for (let i = i0 - 3; i <= i0 + 3; i++) if (i >= 0 && j >= 0 && i < G.w && j < G.h && R.bon[j * G.w + i]) { s += R.K[j * G.w + i]; k++; } return k > 5 ? s / k : 0; };
     let k = points.map(q => autour(W, q)); const mil = k.slice().sort((a, b) => a - b)[k.length >> 1];
     if (mil < 0.3) { const V = calculer(G, sc, null, { large: true, partout: true, doux: true }); if (V) { W = V; W.partout = true; k = points.map(q => autour(W, q)); } } if (!W) return null;
@@ -288,21 +302,21 @@
   if (typeof WorkerGlobalScope !== 'undefined' && racine instanceof WorkerGlobalScope) {
     /* La page envoie les deux reliefs quand la vue change, puis des états de mer. Le calcul large ne sert qu'ici ; la page n'en
        reçoit que ce qu'elle dessine au loin. */
-    let F = null, C = null, GW = null, W = null;
+    let F = null, C = null, GW = null, W = null, gain = null;
     racine.onmessage = e => {
       const m = e.data, t0 = performance.now();
       if (m.champ) {   // le champ de toute la côte, dont les autres calculs héritent
-        if (m.W) GW = m.W; let v = null, erreur = null; W = null;
-        try { W = champ(GW, m.sc, m.points); if (W) v = { G: W.G, sc: W.sc, S: W.S, K: W.K, B: W.B, L: W.L, d: W.d, bon: W.bon, partout: W.partout }; } catch (x) { erreur = String(x && x.stack || x); }
+        if (m.W) GW = m.W; gain = m.gain || null; let v = null, erreur = null; W = null;
+        try { W = champ(GW, m.sc, m.points, gain); if (W) v = { G: W.G, sc: W.sc, S: W.S, K: W.K, B: W.B, L: W.L, d: W.d, bon: W.bon, partout: W.partout }; } catch (x) { erreur = String(x && x.stack || x); }
         racine.postMessage({ id: m.id, v, erreur, ms: performance.now() - t0 }); return;
       }
-      const o = { large: true, partout: !!(W && W.partout) };
+      const o = { large: true, partout: !!(W && W.partout), gain };
       if (m.V) {   // la vue entière, à grosse maille : les crêtes à plat, sans rivage
         let v = null, erreur = null; try { const p = calculer(m.V, m.sc, W, { ...o, doux: true }); if (p) v = { G: p.G, sc: p.sc, S: p.S, K: p.K, B: p.B, L: p.L, d: p.d, bon: p.bon }; } catch (x) { erreur = String(x && x.stack || x); }
         racine.postMessage({ id: m.id, v, erreur, ms: performance.now() - t0 }, v ? [v.S, v.K, v.B, v.L, v.d, v.bon].map(a => a.buffer) : []); return;
       }
       if (m.F) F = m.F; if (m.C) C = m.C; let r = null, l = null, erreur = null;
-      try { const p = calculer(C, m.sc, W, o); if (p) { r = calculer(F, m.sc, p, { partout: o.partout }); l = { G: p.G, S: p.S, K: p.K, B: p.B, L: p.L, ux: p.ux, uy: p.uy, d: p.d, bon: p.bon }; } } catch (x) { erreur = String(x && x.stack || x); }
+      try { const p = calculer(C, m.sc, W, o); if (p) { r = calculer(F, m.sc, p, { partout: o.partout, gain }); l = { G: p.G, S: p.S, K: p.K, B: p.B, L: p.L, ux: p.ux, uy: p.uy, d: p.d, bon: p.bon }; } } catch (x) { erreur = String(x && x.stack || x); }
       const T = r ? [r.S, r.K, r.B, r.L, r.R, r.ux, r.uy, r.d, r.bon, r.couvert, r.rayons.A, r.rayons.D, r.rayons.suite, r.chocs, l.S, l.K, l.B, l.L, l.ux, l.uy, l.d, l.bon] : [];
       racine.postMessage({ id: m.id, r, l, erreur, ms: performance.now() - t0 }, T.map(a => a.buffer));
     };

@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nazaré">
+<meta name="theme-color" content="#0e1622">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone-180.png">
+<title>Vagues — Nazaré, Praia do Norte</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://unpkg.com">
+<link rel="preconnect" href="https://data.geopf.fr" crossorigin>
+<link rel="preload" href="../socle/style-gris.json" as="fetch" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.css">
+<link rel="stylesheet" href="../socle/socle.css">
+<script src="https://unpkg.com/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
+<script src="../socle/socle.js"></script>
+<script src="../socle/maree.js"></script>
+<script src="../socle/mer.js"></script>
+<script src="../socle/vagues.js"></script>
+</head>
+<body>
+<style>
+  .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 2px 0 8px; }
+  .deux div { font-size: 14px; line-height: 1.25; } .deux b { display: block; font: 600 27px/1.1 "Source Serif 4", Georgia, serif; }
+  /* Hors de France : pas de recherche de lieux de l'IGN, ni d'arbres et de bâtiments de ses relevés. */
+  button.loupe, .rechbureau, button[title="Arbres"], button[title="Bâtiments en volume"], button[title="Couvert en volume"] { display: none !important; }
+</style>
+<script>
+(async function () {
+  /* Nazaré : la houle prévue au large et la marée de l'heure, propagées sur le vrai fond, canyon compris, jusqu'à Praia do Norte.
+     Le calcul et le dessin sont ceux de la carte basque (socle/vagues.js). Ce que le canyon fait à la hauteur vient d'une table
+     préparée par relais/nazare_houle.py : la houle longue rebondit sur son bord nord et se croise, ce que le moteur seul ne sait
+     pas suivre. Cette page porte les lieux, la prévision, la table et les questions. */
+  const F = 'Europe/Lisbon', RAD = Math.PI / 180, R = 20037508.342789244, G = 9.81, LARGE = [-9.72, 39.38, -8.98, 39.82];
+  const partagee = location.hash.length > 3;
+  const T = await (await fetch('houle.json')).json();
+  let carte = null, courant = { H: 2.4, T: 14, dir: 315, N: 0.2 };
+  /* Une vue définie par l'œil : du point (lon, lat), à « alt » mètres, tourné vers « cap », vers un point de la mer à « dist » mètres. */
+  const oeil = (nom, note, lon, lat, alt, cap, dist) => {
+    const vue = () => { const o = carte.calculateCameraOptionsFromTo(new maplibregl.LngLat(lon, lat), alt, new maplibregl.LngLat(lon + dist * Math.sin(cap * RAD) / (111320 * Math.cos(lat * RAD)), lat + dist * Math.cos(cap * RAD) / 111320), courant.N + 0.4); return { ...o, centre: [o.center.lng, o.center.lat] }; };
+    return { nom, note, get centre() { return vue().centre; }, get zoom() { return vue().zoom; }, get pitch() { return vue().pitch; }, get bearing() { return vue().bearing; } };
+  };
+  const app = await Socle.creer({
+    id: 'nazare', racine: '../', titre: 'Nazaré', sousTitre: 'Praia do Norte, Portugal',
+    centre: [-9.0885, 39.6085], zoom: 15.6, pitch: 72, bearing: -30, pitch3d: 70, inclinaisonMax: 85, fond: 'ortho',
+    limites: [[-9.76, 39.36], [-8.94, 39.84]], reliefZoom: 14, volumes: [], arbres: false, rue: false, etranger: true, geologie: false,
+    fondsExclus: ['gris', 'scan25', 'pentes', 'ombrage', 'etatmajor', 'cassini', 'carte1950'],
+    signets: [
+      oeil('Derrière le fort', 'le phare devant, la vague derrière', -9.0822, 39.6030, 98, -53, 640),
+      oeil('Au-dessus de la plage', 'du promontoire, face à Praia do Norte', -9.0838, 39.6034, 105, -24, 640),
+      oeil('Depuis l\'eau', 'la vague arrive sur la plage, le fort à droite', -9.0962, 39.6092, 34, 118, 520),
+      { nom: 'Praia do Norte', note: 'la plage des vagues géantes', centre: [-9.0893, 39.6110], zoom: 15.0, pitch: 66, bearing: 118 },
+      { nom: 'Baie de Nazaré', note: 'la plage de la ville, à l\'abri du promontoire', centre: [-9.0790, 39.5985], zoom: 14.9, pitch: 66, bearing: 62 },
+      { nom: 'Les deux plages', note: 'la géante et la calme, de part et d\'autre du fort', centre: [-9.0860, 39.6050], zoom: 14.2, pitch: 62, bearing: 90 },
+      { nom: 'Le canyon', note: 'du large jusqu\'au pied du fort', centre: [-9.1500, 39.5980], zoom: 12.1, pitch: 60, bearing: 82 },
+      { nom: 'Toute la carte', centre: [-9.3000, 39.6000], zoom: 10.3, pitch: 0, bearing: 0 }
+    ],
+    sources: 'Fonds marins : EMODnet Bathymetry (modèle européen, maille de 115 m environ, CC BY 4.0). Trait de côte : dessiné d\'après la photo aérienne. Entre la plage et 130 m du bord, aucun relevé ouvert : la pente y est supposée régulière. Relief à terre : Mapzen / AWS Terrain Tiles (30 m) ; le promontoire du fort est redessiné d\'après la photo, ses hauteurs sont estimées. Photo aérienne : ortofotos 2018, Direção-Geral do Território (CC BY 4.0). Houle et niveau de la mer : prévisions d\'Open-Meteo. Effet du canyon : calcul de rayons fait pour cette carte, d\'après le mécanisme décrit par Hope et al. (2026, prépublication EGUsphere 2026-2778). La mer dessinée est un calcul, pas une image du moment : les vagues ont la taille, la cadence et la direction prévues, à quelques dixièmes près, mais ce ne sont pas celles que l\'on filmerait à cet instant. Ni vent local, ni courant. Carte de curiosité : elle ne dit pas si la plage, le promontoire ou la mer sont sûrs. Praia do Norte est dangereuse, même par petite houle.'
+  });
+  const { map } = app; carte = map;
+  map.setSky({ 'sky-color': '#7fb2dc', 'horizon-color': '#dbe8f0', 'fog-color': '#dbe8f0', 'fog-ground-blend': 0.75, 'horizon-fog-blend': 0.6, 'sky-horizon-blend': 0.7 });
+
+  // Le service portugais refuse une partie des demandes quand elles arrivent toutes ensemble : quatre à la fois, et trois essais.
+  { let libres = 4; const file = [], suivant = () => { if (libres > 0 && file.length) { libres--; file.shift()(); } };
+    maplibregl.addProtocol('dgt', async (q, abandon) => {
+      await new Promise(ok => { file.push(ok); suivant(); });
+      try {
+        for (let k = 0; ; k++) {
+          if (abandon.signal.aborted) throw new DOMException('Tuile abandonnée', 'AbortError');
+          try { const r = await fetch('https://cartografia.dgterritorio.gov.pt/wms/ortos2018?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0&LAYERS=Ortos2018-RGB&STYLES=&CRS=EPSG:3857&WIDTH=512&HEIGHT=512&FORMAT=image/jpeg&BBOX=' + q.url.slice(6), { signal: abandon.signal }); if (!r.ok) throw new Error('Photo : ' + r.status); return { data: await r.arrayBuffer() }; }
+          catch (e) { if (k > 1 || abandon.signal.aborted) throw e; await new Promise(ok => setTimeout(ok, 500 + 900 * k)); }
+        }
+      } finally { libres++; suivant(); }
+    }); }
+  // La photo portugaise, sous celle de l'IGN (vide ici) ; au large elle s'arrête en noir : un ton de mer uni prend le relais dès 8 m de fond.
+  map.addSource('portugal', { type: 'raster', tileSize: 512, minzoom: 13, maxzoom: 18, bounds: [-9.50, 39.30, -8.80, 39.90], attribution: 'Photo : Direção-Geral do Território, 2018',
+    tiles: ['dgt://{bbox-epsg-3857}'] });
+  map.addLayer({ id: 'portugal', type: 'raster', source: 'portugal', layout: { visibility: 'none' }, paint: { 'raster-fade-duration': 0 } }, 'ortho');
+  map.addLayer({ id: 'vg-loin', type: 'background', layout: { visibility: 'none' }, paint: { 'background-color': '#b9b49c' } }, 'portugal');
+  map.setLayoutProperty('ortho', 'visibility', 'none');
+  const photo = () => { for (const id of ['portugal', 'vg-loin', 'vg-fond']) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', app.fond === 'ortho' ? 'visible' : 'none'); for (const id of ['ortho', 'orthothr']) map.setLayoutProperty(id, 'visibility', 'none'); };
+  app.surFond.push(photo); photo();
+
+  // ---------- La table : ce que le fond fait à la hauteur de la houle ----------
+  const vignettes = await (async () => {
+    const im = await createImageBitmap(await (await fetch('houle.webp')).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0); return T.periodes.map((_, b) => T.directions.map((_, a) => { const d = x.getImageData(a * T.w, b * T.h, T.w, T.h).data, o = new Uint8Array(T.w * T.h); for (let k = 0; k < o.length; k++) o[k] = d[4 * k]; return o; }));
+  })();
+  const entre = (l, v) => { const w = Math.max(l[0], Math.min(l[l.length - 1], v)); let i = 0; while (i < l.length - 2 && l[i + 1] < w) i++; return [i, (w - l[i]) / (l[i + 1] - l[i])]; };
+  const melange = (t, d) => { const [b, u] = entre(T.periodes, t), [a, v] = entre(T.directions, d < 60 ? d + 360 : d); return [[vignettes[b][a], (1 - u) * (1 - v)], [vignettes[b][a + 1], (1 - u) * v], [vignettes[b + 1][a], u * (1 - v)], [vignettes[b + 1][a + 1], u * v]]; };
+  const gain = (t, d) => { const m = melange(t, d), A = new Float32Array(T.w * T.h); for (const [V, p] of m) if (p) for (let k = 0; k < A.length; k++) A[k] += V[k] * p / 100; return { w: T.w, h: T.h, x0: T.x0, y1: T.y1, pasM: T.pasM, A }; };
+  // Vitesse à laquelle la houle porte son énergie : son rapport au large donne la levée par le fond.
+  const cg = (t, d) => { const L0 = G * t * t / (2 * Math.PI), k = 2 * Math.PI / (L0 * Math.pow(Math.tanh(Math.pow(2 * Math.PI * d / L0, 0.75)), 2 / 3)), kh = Math.min(20, k * d); return Math.PI / t / k * (1 + 2 * kh / Math.sinh(2 * kh)); };
+  /* La hauteur devant une plage : celle que dépasse un dixième de la zone où les vagues se dressent (T.zones : rang dans la table et
+     fond sous le zéro des cartes). Une mer entière ne tient pas plus haute que 0,6 fois la profondeur. */
+  function devant(zone, e) { const m = melange(e.T, e.dir), c0 = G * e.T / (4 * Math.PI), l = T.zones[zone].map(([k, d0]) => { let q = 0; for (const [V, p] of m) q += V[k] * p; const d = d0 + e.N; return Math.min(e.H * q / 100 * Math.sqrt(c0 / cg(e.T, d)), .6 * d); }).sort((a, b) => a - b); return l[Math.floor(l.length * .9)]; }
+
+  const mer = await Socle.vagues.installer(app, { donnees: './', large: LARGE, gain });
+  map.addSource('vg-relief', { type: 'raster-dem', tiles: ['vagues://{z}/{x}/{y}'], tileSize: 512, maxzoom: 14, encoding: 'terrarium' });
+  map.addLayer({ id: 'vg-fond', type: 'color-relief', source: 'vg-relief', layout: { visibility: app.fond === 'ortho' ? 'visible' : 'none' }, paint: { 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -8, 'rgba(34,66,82,1)', -3, 'rgba(34,66,82,0)'], 'color-relief-opacity': 1 } }, 'analyses');
+  map.addLayer({ id: 'vg-eau', type: 'color-relief', source: 'vg-relief', paint: { 'color-relief-color': Socle.mer.regle(0.2), 'color-relief-opacity': 1 } }, 'analyses');
+  // Le fond, mer retirée : du sable clair de la plage au bleu nuit du canyon.
+  map.addLayer({ id: 'vg-canyon', type: 'color-relief', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -3000, '#050d24', -1000, '#0a1c42', -500, '#11305f', -250, '#1b4d82', -140, '#2a719f', -90, '#4597b3', -50, '#74bcc0', -25, '#abd7c7', -8, '#e2e6c8', 0, '#f0e2bd', 1.5, 'rgba(240,226,189,0)'] } }, 'analyses');
+  map.addLayer({ id: 'vg-ombre', type: 'hillshade', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.55, 'hillshade-shadow-color': '#04122b', 'hillshade-highlight-color': 'rgba(255,255,255,.28)', 'hillshade-accent-color': '#0a2347' } }, 'analyses');
+
+  // Les noms : la carte de l'IGN n'en a pas ici.
+  const lieu = (nom, lon, lat, rang, grand) => ({ type: 'Feature', properties: { nom, rang, grand: !!grand }, geometry: { type: 'Point', coordinates: [lon, lat] } });
+  map.addSource('noms-nz', { type: 'geojson', data: { type: 'FeatureCollection', features: [lieu('Praia do Norte', -9.0847, 39.6135, 1, true), lieu('Sítio', -9.0762, 39.6062, 2), lieu('Nazaré', -9.0700, 39.6005, 1, true), lieu('Praia da Nazaré', -9.0745, 39.5975, 2), lieu('Port', -9.0720, 39.5860, 2)] } });
+  map.addLayer({ id: 'noms-nz', type: 'symbol', source: 'noms-nz', minzoom: 11, layout: { 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Semibold'], 'text-size': ['case', ['get', 'grand'], 16, 13], 'symbol-sort-key': ['get', 'rang'], 'text-padding': 6 }, paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(10,22,38,.85)', 'text-halo-width': 1.6 } });
+
+  map.addSource('nom-fort', { type: 'geojson', data: lieu('Fort et phare', -9.0850, 39.6044, 1) });
+  map.addLayer({ id: 'nom-fort', type: 'symbol', source: 'nom-fort', minzoom: 12.5, maxzoom: 15.4, layout: { 'text-field': ['get', 'nom'], 'text-font': ['Source Sans Pro Semibold'], 'text-size': 13, 'text-anchor': 'bottom', 'text-offset': [0, -.8] }, paint: { 'text-color': '#fff', 'text-halo-color': 'rgba(10,22,38,.85)', 'text-halo-width': 1.6 } });   // de près, le fort se reconnaît
+  /* Le fort et sa lanterne rouge, en volume : l'échelle de la scène. Contours relevés sur la photo (points d'une image dont le coin
+     nord-ouest est à −9,0862, 39,6060) ; feu à 50 m au-dessus de la mer, hauteurs des murs estimées. */
+  const bloc = (l, h, base, teinte) => ({ type: 'Feature', properties: { h, base, teinte }, geometry: { type: 'Polygon', coordinates: [[...l, l[0]].map(([x, y]) => [-9.0862 + x * 3e-6, 39.6060 - y * 2.312e-6])] } }), rond = (x, y, r) => Array.from({ length: 12 }, (_, k) => [x + r * Math.cos(k * Math.PI / 6), y + r * Math.sin(k * Math.PI / 6)]);
+  map.addSource('fort', { type: 'geojson', data: { type: 'FeatureCollection', features: [
+    bloc([[270, 655], [286, 640], [335, 622], [420, 578], [426, 632], [462, 668], [408, 692], [306, 722], [270, 705]], 6.5, 0, '#cfc3ab'), bloc([[286, 640], [335, 622], [420, 578], [424, 630], [388, 645], [304, 680]], 8, 6.5, '#d8cdb6'),
+    bloc([[390, 640], [418, 632], [456, 668], [410, 686]], 9.5, 6.5, '#8f8577'), bloc(rond(305, 665, 8), 11, 8, '#e9e3d6'), bloc(rond(305, 665, 7), 14, 11, '#c8231c')] } });
+  map.addLayer({ id: 'fort', type: 'fill-extrusion', source: 'fort', minzoom: 13.5, paint: { 'fill-extrusion-color': ['get', 'teinte'], 'fill-extrusion-height': ['get', 'h'], 'fill-extrusion-base': ['get', 'base'], 'fill-extrusion-vertical-gradient': true } }, 'noms-nz');
+
+  // ---------- Prévision ----------
+  const maree = Socle.maree.creer(app, { cote: 'nazare' });
+  const fr = (v, n) => v.toFixed(n == null ? 1 : n).replace('.', ','), signe = v => (v < 0 ? '−' : '+') + fr(Math.abs(v)) + ' m';
+  const hm = t => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: F }).replace(':', ' h ').replace(' h 00', ' h'), jourDe = t => new Date(t).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', timeZone: F });
+  const ROSE = ['du nord', 'du nord-nord-est', 'du nord-est', 'de l\'est-nord-est', 'de l\'est', 'de l\'est-sud-est', 'du sud-est', 'du sud-sud-est', 'du sud', 'du sud-sud-ouest', 'du sud-ouest', 'de l\'ouest-sud-ouest', 'de l\'ouest', 'de l\'ouest-nord-ouest', 'du nord-ouest', 'du nord-nord-ouest'];
+  const vient = d => ROSE[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
+  let prevision = null;
+  /* La période utile est celle du pic : c'est elle qui sent le fond. Le modèle ne la donne que quatre jours environ ; au-delà, la
+     période moyenne, allongée de l'écart habituel (1,19 en médiane sur l'année 2026). */
+  async function lirePrevision() {
+    if (prevision) return prevision;
+    const [j, s] = await Promise.all([app.meteo('https://marine-api.open-meteo.com/v1/marine?latitude=39.65&longitude=-9.45&hourly=wave_height,wave_direction,wave_period,swell_wave_peak_period&timezone=GMT&past_days=1&forecast_days=6'), maree.lire().catch(() => null)]);
+    const h = j && j.hourly; if (!h || !h.wave_height) return null; const pic = h.swell_wave_peak_period || [];
+    const l = h.time.map((t, k) => ({ t: Date.parse(t + ':00Z'), H: h.wave_height[k], dir: h.wave_direction[k], T: pic[k] != null ? pic[k] : h.wave_period[k] != null ? h.wave_period[k] * 1.19 : null })).filter(p => p.H != null && p.T != null && p.dir != null);
+    if (l.length < 13) return null; const P = prevision = { l, s, t0: l[0].t, t1: l[l.length - 1].t }; for (const p of l) { p.N = niveauA(P, p.t); p.P = devant('norte', p); } return P;
+  }
+  const niveauA = (P, t) => { const n = P.s ? maree.niveau(P.s, t) : NaN; return n === n ? n : 0.2; };
+  function aTelleHeure(P, t) {
+    const x = Math.max(0, Math.min(P.l.length - 1.001, (t - P.t0) / 36e5)), k = Math.floor(x), f = x - k, a = P.l[k], b = P.l[k + 1], d = ((b.dir - a.dir + 540) % 360) - 180, n = P.s ? maree.niveau(P.s, t) : NaN;
+    return { t, H: a.H + (b.H - a.H) * f, T: a.T + (b.T - a.T) * f, dir: (a.dir + d * f + 360) % 360, N: n === n ? n : 0.2, sansMaree: !(n === n) };
+  }
+  function poserMer(e) { courant = e; mer.etat(e); map.setPaintProperty('vg-eau', 'color-relief-color', Socle.mer.regle(e.N)); }
+  const grosses = H => H * 1.55;   // la plus haute d'une centaine de vagues, comme sur la carte basque
+
+  function dire(ll) {
+    if (!mer.montree) { return; }
+    const p = mer.lire(ll.lng, ll.lat); if (!p) { app.bulle(ll, 'Rapproche-toi : les vagues sont calculées autour de la vue, de près.'); return; }
+    if (p.terre) { app.bulle(ll, p.R > 0.05 && p.z < courant.N + p.R * 2.2 ? '<span class="fort">Là où l\'eau monte</span><small>entre deux vagues, le sable est à nu</small>' : `À terre<small>${fr(Math.max(0, p.z - courant.N), 0)} m au-dessus de la mer</small>`); return; }
+    if (!p.atteint || p.H < .12) { app.bulle(ll, `<span class="fort">À l'abri</span><small>${fr(p.d, 0)} m d'eau ; la houle n'y entre presque pas</small>`); return; }
+    const part = Math.exp(-2 / (p.B * p.B)), casse = p.B <= 0.45 ? 'aucune n\'y casse' : part < 0.02 ? 'seules les plus grosses y cassent' : part < 0.5 ? `environ une sur ${['', '', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix'][Math.max(2, Math.round(1 / part))] || Math.round(1 / part)} y a déjà cassé` : 'presque toutes y ont cassé';
+    app.bulle(ll, `<span class="fort">Vagues de ${fr(p.H)} m</span>${p.Hmax > p.H + 0.2 ? `, jusqu'à ${fr(p.Hmax)} m` : ''}<small>sur ${fr(p.d, 0)} m d'eau</small><small>${casse}</small>`);
+  }
+
+  // ---------- 1. Les vagues, à cette heure et dans les jours qui viennent ----------
+  const heuresRondes = P => { const l = []; for (let k = 0; k < P.l.length; k++) { const h = +new Date(P.l[k].t).toLocaleString('fr-FR', { hour: '2-digit', hour12: false, timeZone: F }).slice(0, 2) % 24; if (h % 12 === 0) l.push({ v: k, texte: h ? h + ' h' : jourDe(P.l[k].t) }); } return l; };
+  // La frise : la hauteur devant Praia do Norte (aplat), au large (trait clair), la marée (trait doré) et l'heure choisie.
+  function frise(P, t) {
+    const W = 320, H = 92, bas = 74, x = u => (u - P.t0) / (P.t1 - P.t0) * W, max = Math.max(3, Math.ceil(Math.max(...P.l.map(p => Math.max(p.H, p.P))))), y = v => bas - v / max * 60;
+    const jours = P.l.filter(p => new Date(p.t).toLocaleString('fr-FR', { hour: '2-digit', hour12: false, timeZone: F }).startsWith('00'));
+    let m = ''; if (P.s) for (let u = P.t0; u <= P.t1; u += 18e5) { const n = maree.niveau(P.s, u); if (n === n) m += (m ? 'L' : 'M') + x(u).toFixed(1) + ' ' + (bas - 14 - n * 6).toFixed(1); }
+    const pic = P.l.reduce((a, b) => b.P > a.P ? b : a), xp = Math.max(24, Math.min(W - 24, x(pic.t)));
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Hauteur des vagues devant Praia do Norte et au large, et marée, sur six jours" style="display:block;margin:6px 0 2px">
+      ${jours.map(p => `<line x1="${x(p.t).toFixed(1)}" x2="${x(p.t).toFixed(1)}" y1="6" y2="${bas}" stroke="currentColor" opacity="0.18"/>${x(p.t) < W - 40 ? `<text x="${(x(p.t) + 4).toFixed(1)}" y="${H - 5}" font-size="10" fill="currentColor" opacity="0.75">${jourDe(p.t)}</text>` : ''}`).join('')}
+      <path d="M0 ${bas}${P.l.map(p => `L${x(p.t).toFixed(1)} ${y(p.P).toFixed(1)}`).join('')}L${W} ${bas}Z" fill="#3f9fb8" opacity="0.8"/>
+      <path d="${P.l.map((p, k) => `${k ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p.H).toFixed(1)}`).join('')}" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="3 2.5" opacity="0.85"/>
+      <path d="${m}" fill="none" stroke="#e3c477" stroke-width="1.2"/>
+      <text x="${xp.toFixed(1)}" y="${Math.max(9, y(pic.P) - 3).toFixed(1)}" font-size="10.5" font-weight="600" fill="currentColor" text-anchor="middle">${fr(pic.P)} m</text>
+      <line x1="${x(t).toFixed(1)}" x2="${x(t).toFixed(1)}" y1="2" y2="${bas}" stroke="currentColor" stroke-width="1.6"/></svg>`;
+  }
+  let heure = null;
+  const VUES = [['Derrière le fort', 'Derrière le fort'], ['Au-dessus de la plage', 'Au-dessus de la plage'], ['Depuis l\'eau', 'Depuis l\'eau'], ['Praia do Norte', 'Praia do Norte'], ['Baie de Nazaré', 'La baie'], ['Les deux plages', 'Les deux plages']];
+  const puces = avant => `<div class="puces vues">${avant || ''}${VUES.map(([n, t]) => `<button data-vue="${n}">${t}</button>`).join('')}</div>`;
+  const voler = v => { if (!app.relief3d) app.mettre3d(true); map.flyTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing, duration: 2200 }); };
+  const vue = n => app.cfg.signets.find(s => s.nom === n), brancherVues = c => c.querySelectorAll('[data-vue]').forEach(b => { b.onclick = () => voler(vue(b.dataset.vue)); });
+  const chiffres = e => { const p = devant('norte', e); return `<div class="deux"><div><b>${fr(p)} m</b>devant Praia do Norte, les plus grosses vers ${fr(grosses(p), p > 6 ? 0 : 1)} m</div><div><b>${fr(e.H)} m</b>au large, toutes les ${Math.round(e.T)} s, ${vient(e.dir)}</div></div>`; };
+  const panne = 'La prévision de houle ne répond pas pour l\'instant. La mer dessinée est une houle ordinaire ; « Et si ? » permet de la régler.';
+  const q1 = {
+    plein: () => ({ bloc: '.frise', lecture: '.quand' }),
+    theme: 'Vagues', libelle: 'Quelles vagues, et quand ?',
+    aide: 'La houle prévue au large (Open-Meteo) est conduite jusqu\'à la plage sur le vrai fond. La hauteur annoncée est la moyenne du tiers le plus haut, comme dans les bulletins ; une vague sur cent la dépasse de moitié. « Devant Praia do Norte » est la hauteur juste avant que les vagues cassent, là où elles se dressent le plus. L\'effet du canyon est calculé en remontant le chemin des vagues depuis chaque point : c\'est un ordre de grandeur, bon à quelques dixièmes. Les surfeurs mesurent autrement, du creux au sommet sur la face de la vague : leurs chiffres sont plus grands. La plus haute vague homologuée y a été surfée le 29 octobre 2020 : 26,21 m (Guinness). Les heures sont celles du Portugal. Pas de vent local ni de courant.',
+    async ouvrir(app) {
+      app.occupe(true, 'Lecture de la houle…'); const P = await lirePrevision(); app.occupe(false); if (app.active !== q1) return;
+      if (!P) { const c = app.repondre(q1.libelle, `<p class="etat">${panne}</p>${puces()}`); brancherVues(c); return; }
+      const k0 = Math.round(((heure || Date.now()) - P.t0) / 36e5), pic = P.l.filter(p => p.t > Date.now() - 36e5).reduce((a, b) => b.P > a.P ? b : a);
+      const c = app.repondre(q1.libelle, `<div class="etat"></div><div class="ligne"><span class="quand fort"></span><input type="range" class="h" min="0" max="${P.l.length - 1}" step="1" value="${Math.max(0, Math.min(P.l.length - 1, k0))}" style="flex:1;min-width:130px" aria-label="Heure"><button class="nowm">Maintenant</button></div>
+        <div class="frise"></div><div class="legende"><span><i style="background:#3f9fb8"></i>Praia do Norte</span><span><i style="background:currentColor;height:2px"></i>au large</span><span><i style="background:#e3c477;height:2px"></i>marée</span></div>
+        ${puces(`<button class="allerpic">Au plus gros : ${jourDe(pic.t)}, ${hm(pic.t)}</button>`)}<p class="mare petit"></p><p class="petit">Heure du Portugal. Touche la mer pour lire la hauteur des vagues à cet endroit. Tout est prévu, rien n'est mesuré ici : <a href="https://monican.hidrografico.pt/previsao" target="_blank" rel="noopener">voir les deux bouées du canyon</a> (Institut hydrographique portugais).</p>`);
+      const h = c.querySelector('.h'); let attente = 0;
+      const dessiner = tout => {
+        if (app.active !== q1) return; const t = heure || Date.now(), e = aTelleHeure(P, t);
+        c.querySelector('.quand').textContent = `${jourDe(t)}, ${hm(t)}`; c.querySelector('.etat').innerHTML = chiffres(e);
+        if (e.sansMaree) c.querySelector('.mare').textContent = 'Marée indisponible : la mer est dessinée à mi-hauteur.';
+        else { const n = maree.extremes(P.s, t, t + 13 * 36e5)[0]; c.querySelector('.mare').textContent = `Marée : mer à ${signe(e.N)}${n ? `, ${n.pm ? 'pleine' : 'basse'} mer vers ${hm(n.t)}` : ''}.`; }
+        c.querySelector('.frise').innerHTML = frise(P, t); clearTimeout(attente); attente = setTimeout(() => { if (app.active === q1) poserMer(e); }, tout ? 0 : 180);
+      };
+      h.reperes = () => heuresRondes(P);
+      h.oninput = () => { heure = P.t0 + h.value * 36e5; if (Math.abs(heure - Date.now()) < 18e5) heure = null; dessiner(); };
+      c.querySelector('.nowm').onclick = () => { heure = null; h.value = Math.round((Date.now() - P.t0) / 36e5); dessiner(true); };
+      c.querySelector('.allerpic').onclick = () => { heure = pic.t; h.value = Math.round((pic.t - P.t0) / 36e5); dessiner(true); };
+      brancherVues(c); dessiner(true);
+    },
+    toucher(app, ll) { dire(ll); }
+  };
+
+  // ---------- 2. Une mer que l'on règle ----------
+  const REGLAGES = {
+    H: { nom: 'Hauteur', min: 0.5, max: 12, pas: 0.1, dit: v => fr(v) + ' m' }, T: { nom: 'Période', min: 8, max: 20, pas: 0.5, dit: v => fr(v, v % 1 ? 1 : 0) + ' s' },
+    dir: { nom: 'Direction', min: 240, max: 340, pas: 5, dit: v => Math.round(v) + '°' }, N: { nom: 'Marée', min: -1.8, max: 2, pas: 0.1, dit: v => signe(v) }
+  };
+  const MERS = [['Été', { H: 1.2, T: 9, dir: 320, N: 0.2 }], ['Belle houle', { H: 3, T: 14, dir: 305, N: 0.2 }], ['Jour de géantes', { H: 6.5, T: 18, dir: 300, N: 0.2 }], ['20 décembre 2026', { H: 9.7, T: 18, dir: 316, N: 0.2 }]];
+  let libre = null, quoi = 'H';
+  const q2 = {
+    plein: () => ({ curseur: '.h', lecture: '.val', rangees: ['.quoi', '.mers'] }),
+    theme: 'Et si ?', libelle: 'Et si la houle était de… ?',
+    aide: 'Une mer réglée à la main. La hauteur est celle du large (moyenne du tiers le plus haut) ; la période est le temps entre deux vagues : plus elle est longue, plus la vague sent le canyon et se dresse en arrivant. La direction est celle d\'où vient la houle : 270° pour l\'ouest, 315° pour le nord-ouest. « 20 décembre 2026 » reprend la plus grosse houle de l\'année au large de Nazaré d\'après le modèle d\'Open-Meteo : 9,7 m, 18 s, 316°.',
+    ouvrir(app) {
+      if (!libre) libre = { H: +courant.H.toFixed(1), T: Math.max(8, Math.min(20, Math.round(courant.T * 2) / 2)), dir: Math.max(240, Math.min(340, Math.round(courant.dir / 5) * 5)), N: +courant.N.toFixed(1) };
+      let attente = 0;
+      const afficher = () => {
+        const Q = REGLAGES[quoi], c = app.repondre(q2.libelle, `<div class="etat"></div><div class="puces quoi">${Object.keys(REGLAGES).map(k => `<button data-r="${k}" aria-pressed="${k === quoi}">${REGLAGES[k].nom}</button>`).join('')}</div>
+          <div class="ligne"><span class="val fort"></span><input type="range" class="h" min="${Q.min}" max="${Q.max}" step="${Q.pas}" value="${libre[quoi]}" style="flex:1;min-width:130px" aria-label="${Q.nom}"></div>
+          <div class="puces mers">${MERS.map(([n], k) => `<button data-m="${k}">${n}</button>`).join('')}</div>${puces()}`);
+        const h = c.querySelector('.h'); h.graduer = v => Q.dit(v);
+        const dessiner = tout => { if (app.active !== q2) return; c.querySelector('.val').textContent = Q.dit(libre[quoi]); c.querySelector('.etat').innerHTML = chiffres(libre); clearTimeout(attente); attente = setTimeout(() => { if (app.active === q2) poserMer({ ...libre }); }, tout ? 0 : 180); };
+        h.oninput = () => { libre[quoi] = +h.value; dessiner(); };
+        c.querySelectorAll('[data-r]').forEach(b => { b.onclick = () => { quoi = b.dataset.r; afficher(); }; });
+        c.querySelectorAll('[data-m]').forEach(b => { b.onclick = () => { libre = { ...MERS[+b.dataset.m][1] }; afficher(); }; });
+        brancherVues(c); dessiner(true);
+      };
+      afficher();
+    },
+    toucher(app, ll) { dire(ll); },
+    fermer() { revenir(); }
+  };
+
+  // ---------- 3. Le canyon ----------
+  /* Les chemins de la houle, tracés à l'aller depuis le large sur le fond du champ (mer.champ, 118 m) : une houle longue va plus vite
+     en eau profonde ; en longeant le canyon elle tourne, et repart vers Praia do Norte. */
+  function chemins(t, dir) {
+    const v = mer.champ; if (!v) return null; const W = v.G, n = W.w * W.h, c0 = G * t / (2 * Math.PI), C = new Float32Array(n); for (let k = 0; k < n; k++) { const d = Math.max(.8, v.d[k]), L0 = G * t * t / (2 * Math.PI); C[k] = Math.pow(Math.tanh(Math.pow(2 * Math.PI * d / L0, .75)), 2 / 3); }
+    for (let q = 0; q < 2; q++) { const o = C.slice(); for (let j = 1; j < W.h - 1; j++) for (let i = 1; i < W.w - 1; i++) { const k = j * W.w + i; C[k] = (o[k] * 4 + (o[k - 1] + o[k + 1] + o[k - W.w] + o[k + W.w]) * 2 + o[k - W.w - 1] + o[k - W.w + 1] + o[k + W.w - 1] + o[k + W.w + 1]) / 16; } }
+    const lire = (A, x, y) => { const i = x | 0, j = y | 0, u = x - i, w = y - j, k = j * W.w + i; return (A[k] * (1 - u) + A[k + 1] * u) * (1 - w) + (A[k + W.w] * (1 - u) + A[k + W.w + 1] * u) * w; };
+    const a = (dir + 180) * RAD, ex = Math.sin(a), ey = -Math.cos(a), [X, Y] = Socle.versMerc(-9.096, 39.614), cx = (X - W.x0) / W.pasM, cy = (W.y1 - Y) / W.pasM, L = [];
+    for (let s = -62; s <= 90; s++) {   // un rayon tous les 118 m, le long d'une crête à 14 km du rivage
+      let x = cx - ex * 118 + ey * s, y = cy - ey * 118 - ex * s, th = Math.atan2(ey, ex); const p = [[x, y]]; let vire = 0;
+      for (let q = 0; q < 900; q++) {
+        if (x < 3 || y < 3 || x > W.w - 4 || y > W.h - 4) break; if (lire(v.d, x, y) < 1.5) break; const c = lire(C, x, y), gx = lire(C, x + 1, y) - lire(C, x - 1, y), gy = lire(C, x, y + 1) - lire(C, x, y - 1), pas = .35;
+        th += pas / c * (Math.sin(th) * gx - Math.cos(th) * gy) / 2; x += pas * Math.cos(th); y += pas * Math.sin(th); vire = Math.max(vire, Math.abs(((th - Math.atan2(ey, ex) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)); if (q % 3 === 2) p.push([x, y]);
+      }
+      const g = p.map(([i, j]) => Socle.versGeo(W.x0 + (i + .5) * W.pasM, W.y1 - (j + .5) * W.pasM)), f = g[g.length - 1];
+      L.push({ type: 'Feature', properties: { norte: f[1] > 39.604 && f[1] < 39.628 && f[0] > -9.095 ? 1 : 0, vire }, geometry: { type: 'LineString', coordinates: g } });
+    }
+    return { type: 'FeatureCollection', features: L };
+  }
+  map.addSource('chemins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'chemins', type: 'line', source: 'chemins', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'norte'] }, paint: { 'line-color': ['case', ['==', ['get', 'norte'], 1], '#ffc53d', '#ffffff'], 'line-opacity': ['case', ['==', ['get', 'norte'], 1], .95, .38], 'line-width': ['case', ['==', ['get', 'norte'], 1], 1.9, 1] } }, 'analyses');
+  const voirFond = oui => { mer.montrer(!oui); for (const id of ['vg-canyon', 'vg-ombre', 'chemins']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none'); map.setLayoutProperty('vg-eau', 'visibility', oui ? 'none' : 'visible'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 2 : 1 }); };
+  // Le grossissement devant la plage selon la direction de la houle, pour sa période : ce que le canyon préfère.
+  function eventail(t, dir) {
+    const W = 320, H = 86, bas = 66, l = []; for (let d = 240; d <= 340; d += 2) l.push([d, devant('norte', { H: 1, T: t, dir: d, N: 0.2 })]); const max = Math.max(1.6, ...l.map(p => p[1])) * 1.06, x = d => (d - 240) / 100 * W, y = v => bas - v / max * 58, m = l.reduce((a, b) => b[1] > a[1] ? b : a), dd = Math.max(240, Math.min(340, dir));
+    return { m, svg: `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Grossissement de la houle devant Praia do Norte selon sa direction" style="display:block;margin:6px 0 2px">
+      <path d="M0 ${bas}${l.map(p => `L${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`).join('')}L${W} ${bas}Z" fill="#ffc53d" opacity="0.75"/><line x1="0" x2="${W}" y1="${y(1).toFixed(1)}" y2="${y(1).toFixed(1)}" stroke="currentColor" stroke-dasharray="3 3" opacity="0.6"/><text x="2" y="${(y(1) - 4).toFixed(1)}" font-size="10" fill="currentColor">comme au large</text>
+      ${[[247, 'OSO'], [270, 'O'], [292, 'ONO'], [315, 'NO'], [336, 'NNO']].map(([d, n]) => `<text x="${x(d).toFixed(1)}" y="${H - 5}" font-size="10" fill="currentColor" opacity="0.8" text-anchor="middle">${n}</text>`).join('')}<line x1="${x(dd).toFixed(1)}" x2="${x(dd).toFixed(1)}" y1="2" y2="${bas}" stroke="currentColor" stroke-width="1.6"/></svg>` };
+  }
+  const q3 = {
+    plein: () => ({ bloc: '.eventail' }),
+    theme: 'Le canyon', libelle: 'Pourquoi si grosses ici ?',
+    aide: 'La mer est retirée et le relief du fond est exagéré deux fois. Un canyon sous-marin long de plus de 200 km vient finir au pied du fort. On lit souvent que la houle remonte ce canyon jusqu\'à la plage. Des mesures faites sur place, avec des bouées et des caméras, montrent autre chose (Hope et al. 2026, prépublication) : la houle longue va plus vite au-dessus du creux, ne peut pas y entrer de biais, et se fait renvoyer par son bord nord. Elle se concentre alors devant Praia do Norte, où elle croise celle du plateau. En jaune, les chemins de la houle qui arrivent sur Praia do Norte ; en blanc, les autres. Les chemins sont ceux d\'une houle d\'une seule période et d\'une seule direction : la vraie mer en mélange plusieurs, et la courbe en tient compte.',
+    async ouvrir(app) {
+      app.occupe(true, 'Lecture de la houle…'); const P = await lirePrevision(); app.occupe(false); if (app.active !== q3) return;
+      const mienne = P ? aTelleHeure(P, heure || Date.now()) : { H: 2.4, T: 14, dir: 315, N: 0.2 }; let e = { ...mienne };
+      const c = app.repondre(q3.libelle, `<p class="etat"></p><div class="puces"><button data-c="0">La houle prévue</button><button data-c="1">La meilleure direction</button></div><div class="ligne"><span class="val fort"></span><input type="range" class="d" min="240" max="340" step="5" style="flex:1;min-width:130px" aria-label="Direction de la houle"></div><div class="eventail"></div><p class="petit">En jaune, les chemins de la houle qui finissent sur Praia do Norte. La courbe dit combien elle y grossit, selon d'où elle vient.</p>`);
+      const d = c.querySelector('.d'); d.reperes = () => [240, 260, 280, 300, 320, 340].map(v => ({ v, texte: v + '°' })); let attente = 0;
+      const dessiner = () => {
+        if (app.active !== q3) return; const v = eventail(e.T, e.dir), k = devant('norte', { ...e, H: 1, N: 0.2 }); d.value = Math.round(e.dir / 5) * 5; c.querySelector('.val').textContent = `${Math.round(e.dir)}°`;
+        c.querySelector('.etat').innerHTML = `Venue ${vient(e.dir)}, toutes les ${Math.round(e.T)} s, la houle arrive <span class="fort">${fr(k)} fois</span> ${k < 1.05 ? 'sa hauteur du large' : 'plus haute qu\'au large'} devant Praia do Norte. Le mieux serait <span class="fort">${Math.round(v.m[0])}°</span> : ${fr(v.m[1])} fois.`;
+        c.querySelector('.eventail').innerHTML = v.svg; clearTimeout(attente); attente = setTimeout(() => { const g = chemins(e.T, e.dir); if (g && app.active === q3) map.getSource('chemins').setData(g); }, 120);
+      };
+      d.oninput = () => { e.dir = +d.value; dessiner(); };
+      c.querySelector('[data-c="0"]').onclick = () => { e = { ...mienne }; dessiner(); }; c.querySelector('[data-c="1"]').onclick = () => { e = { ...e, dir: eventail(e.T, e.dir).m[0] }; dessiner(); };
+      voirFond(true); voler(vue('Le canyon')); dessiner(); if (!mer.champ) { const f = () => { if (mer.champ) dessiner(); else setTimeout(f, 400); }; f(); }
+    },
+    toucher(app, ll) { const v = mer.champ; if (!v) return; const [X, Y] = Socle.versMerc(ll.lng, ll.lat), i = Math.floor((X - v.G.x0) / v.G.pasM), j = Math.floor((v.G.y1 - Y) / v.G.pasM), d = v.d[j * v.G.w + i]; if (d > 0) app.bulle(ll, `<span class="fort">${Math.round(d)} m de fond</span>`); },
+    fermer() { voirFond(false); revenir(); }
+  };
+
+  // La mer du moment, dès l'ouverture et quand un thème se referme.
+  async function revenir() { const P = await lirePrevision(); if (app.active === q2 || app.active === q3) return; poserMer(P ? aTelleHeure(P, heure || Date.now()) : { H: 2.4, T: 14, dir: 315, N: 0.2 }); }
+  const famille = (nom, q) => app.question(Object.assign(q, { famille: nom }));
+  famille('Mer', q1); famille('Mer', q2); famille('Mer', q3);
+  await revenir();
+  if (!partagee) { const v = vue('Derrière le fort'); map.jumpTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }); }
+  app.sousTitre(prevision ? `Praia do Norte : ${fr(devant('norte', courant))} m maintenant` : null);
+  setInterval(() => { if (!document.hidden && heure == null && app.active !== q2 && app.active !== q3) { if (prevision && Date.now() > prevision.t0 + 30 * 36e5) prevision = null; revenir(); } }, 6e5);
+  if (/[?&]essai/.test(location.search)) window.nazare = { app, mer, map, devant, aTelleHeure, lirePrevision };   // pour les essais dans un navigateur automatique
+})();
+</script>
+</body>
+</html>
