@@ -59,8 +59,10 @@
 
   window.Langues = {
     get lang() { return lang; },
-    choisir(langues) {
-      connues = langues; const demande = new URLSearchParams(location.search).get('lang'), du = [demande, gardee(), ...(navigator.languages || [navigator.language || ''])].map(x => String(x || '').slice(0, 2).toLowerCase());
+    /* Dans l'ordre : ce que demande le lien (?lang=), ce que le visiteur a déjà choisi, puis la langue de la carte si elle en a une
+       (defaut), sinon celle du navigateur, sinon l'anglais. */
+    choisir(langues, defaut) {
+      connues = langues; const demande = new URLSearchParams(location.search).get('lang'), du = [demande, gardee(), defaut, ...(navigator.languages || [navigator.language || ''])].map(x => String(x || '').slice(0, 2).toLowerCase());
       lang = du.find(x => langues.includes(x)) || (langues.includes('en') ? 'en' : langues[0]); rang = ['en', 'pt'].indexOf(lang); document.documentElement.lang = lang === 'pt' ? 'pt-PT' : lang;
       if (rang >= 0) for (const k in COMMUN) dico.set(k, COMMUN[k][rang]);
       surveiller(); return { lang };

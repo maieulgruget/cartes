@@ -1,12 +1,12 @@
 {
- "name": "Vagues – Nazaré",
+ "name": "Ondas – Nazaré",
  "short_name": "Nazaré",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "background_color": "#0e1622",
  "theme_color": "#0e1622",
- "lang": "fr",
+ "lang": "pt-PT",
  "icons": [
   {
    "src": "icone-180.png",

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="pt-PT">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icone-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-180.png">
-<title>Vagues — Nazaré, Praia do Norte</title>
+<title>Ondas — Nazaré, Praia do Norte</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://unpkg.com">
@@ -52,7 +52,7 @@
      Le calcul et le dessin sont ceux de la carte basque (socle/vagues.js). Ce que le canyon fait à la hauteur vient d'une table
      préparée par relais/nazare_houle.py : la houle longue rebondit sur son bord nord et se croise, ce que le moteur seul ne sait
      pas suivre. Cette page porte les lieux, la prévision, la table et les questions ; ses textes, en trois langues, sont dans textes.js. */
-  const X = TEXTES[Langues.choisir(['fr', 'en', 'pt']).lang], { q1: X1, q2: X2, q3: X3, q4: X4 } = X; document.title = X.page; Langues.ajouter({ 'Plan IGN HD, drapé sur le relief, avec ses arbres et ses bâtiments': X.plan, 'Plan HD': X.carte });
+  const X = TEXTES[Langues.choisir(['fr', 'en', 'pt'], 'pt').lang], { q1: X1, q2: X2, q3: X3, q4: X4 } = X; document.title = X.page; Langues.ajouter({ 'Plan IGN HD, drapé sur le relief, avec ses arbres et ses bâtiments': X.plan, 'Plan HD': X.carte });
   const F = 'Europe/Lisbon', RAD = Math.PI / 180, R = 20037508.342789244, G = 9.81, LARGE = [-9.72, 39.38, -8.98, 39.82];
   const partagee = location.hash.length > 3;
   const T = await (await fetch('houle.json')).json();
