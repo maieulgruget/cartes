@@ -901,10 +901,16 @@
     const bureau = () => mqBureau.matches;
     const mqCouche = window.matchMedia('(min-width: 560px) and (max-height: 559px)');   // téléphone tenu couché : large et bas
     const COLONNE = 410;
+    let aCaler = false;
     function caler(anime) {
       const cl = document.body.classList; cl.toggle('bureau', bureau()); cl.toggle('couche', !bureau() && mqCouche.matches);
       const panneau = !cl.contains('libre') && !cl.contains('ecran'), g = bureau() && panneau ? COLONNE : cl.contains('couche') && app.active && (panneau || cl.contains('pleintheme')) ? Math.round(Math.min(400, innerWidth * 0.47)) : 0;
-      if (((map.getPadding() || {}).left || 0) !== g) map.easeTo({ padding: { left: g, top: 0, right: 0, bottom: 0 }, duration: anime ? 350 : 0 });
+      if (((map.getPadding() || {}).left || 0) === g) return;
+      /* Un thème qui s'ouvre s'envole souvent vers sa vue ; décaler la carte à ce moment coupait le vol au départ. On attend donc
+         la fin du mouvement en cours, et l'on vérifie que le décalage lui-même n'a pas été coupé. */
+      if (map.isMoving() && anime) { if (!aCaler) { aCaler = true; map.once('moveend', () => setTimeout(() => { aCaler = false; caler(true); }, 0)); } return; }
+      map.easeTo({ padding: { left: g, top: 0, right: 0, bottom: 0 }, duration: anime ? 350 : 0 });
+      if (anime && !aCaler) { aCaler = true; map.once('moveend', () => setTimeout(() => { aCaler = false; caler(true); }, 0)); }
     }
     mqBureau.addEventListener('change', () => caler(true)); mqCouche.addEventListener('change', () => caler(true));
     // Le bas du titre change (vigilance, état du moment, deux lignes) : ce qui se range dessous le suit.
@@ -1182,7 +1188,7 @@
       enTete(cont, surPanneau) {
         const q = app.active, f = q && q.famille && familles.get(q.famille), voisins = (entree && entree.voisins(q) || (f ? f.membres : [])).filter(m => m !== q),   // dans une activité : ses autres thèmes, quelle que soit leur famille
           act = entree ? entree.active : null, oeil = reponse.querySelector('h2 .oeil'), info = reponse.querySelector('h2 .info');
-        cont.innerHTML = `${entree ? `<button class="p-activite" aria-label="${act ? propre(act.nom) + ' : ' : ''}choisir une autre activité" title="Choisir une activité"><span aria-hidden="true">‹</span>${entree.picto()}</button>` : ''}<button class="p-theme" aria-label="Ouvrir le panneau du thème"><span>☰</span> ${propre(q ? q.theme || q.libelle : 'Thème')}</button>${info && !info.hidden ? '<button class="p-info" aria-label="Comprendre ce thème">?</button>' : ''}${voisins.map((m, i) => `<button class="p-voisin" data-v="${i}" title="${propre(m.libelle || '')}">${propre(m.theme || m.libelle)} ›</button>`).join('')}`;
+        cont.innerHTML = `${entree ? `<button class="p-activite" aria-label="${act ? propre(act.nom) + ' : ' : ''}choisir une autre activité" title="Choisir une activité"><span aria-hidden="true">‹</span>${entree.picto()}</button>` : ''}<button class="p-theme" aria-label="Ouvrir le panneau du thème"><span>☰</span> ${propre(q ? q.theme || q.libelle : 'Thème')}</button>${info && !info.hidden ? '<button class="p-info" aria-label="Comprendre ce thème">?</button>' : ''}${voisins.map((m, i) => `<button class="p-voisin" data-v="${i}" title="${propre(m.libelle || '')}">${m.image ? `<i class="p-img" style="background-image:url('${propre(m.image)}')"></i>` : ''}${propre(m.theme || m.libelle)} ›</button>`).join('')}`;
         cont.querySelector('.p-theme').onclick = surPanneau; if (entree) cont.querySelector('.p-activite').onclick = () => entree.ouvrir();
         const bi = cont.querySelector('.p-info'); if (bi) bi.onclick = () => info.click();   // la fenêtre « Comprendre », sans repasser par le panneau
         cont.querySelectorAll('.p-voisin').forEach(b => { b.onclick = () => app.choisir(voisins[+b.dataset.v]); });
