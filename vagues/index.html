@@ -148,7 +148,7 @@
   const brancherVues = c => c.querySelectorAll('[data-vue]').forEach(b => { b.onclick = () => voler(app.cfg.signets.find(s => s.nom === b.dataset.vue)); });
   const panne = 'La prévision de houle ne répond pas pour l\'instant. La mer dessinée est une houle ordinaire de 2 m ; « Et si ? » permet de la régler.';
   const q1 = {
-    plein: () => ({ bloc: '.frise', lecture: '.quand' }),
+    plein: () => ({ bloc: '.frise', lecture: '.quand', tenu: true }),
     theme: 'Vagues', libelle: 'Quelles vagues, et quand ?',
     aide: 'La houle prévue au large (Open-Meteo) est conduite jusqu\'au rivage sur le vrai fond : elle ralentit et tourne quand l\'eau devient mince, se dresse, et casse quand sa hauteur dépasse 0,78 fois la profondeur. L\'endroit et la hauteur viennent de ce calcul ; la forme du rouleau, l\'écume et les gerbes sont dessinées. Les vagues n\'ont pas toutes la même taille : comme en mer, elles vont par séries. La hauteur annoncée est la moyenne du tiers le plus haut, comme dans les bulletins ; une vague sur cent la dépasse de moitié. Pas de vent local, de courant, ni de vagues renvoyées par les murs et les falaises.',
     async ouvrir(app) {
@@ -239,7 +239,7 @@
   }
   const auPic = e => ({ ...e, T: e.Tp || e.T });
   const q3 = {
-    plein: () => ({ bloc: '.meilleur' }),
+    plein: () => ({ bloc: '.meilleur', tenu: true }),
     theme: 'Belharra', libelle: 'Belharra peut-elle casser ?',
     aide: 'Belharra est un haut-fond à deux kilomètres au large de Socoa. L\'eau y est trop profonde pour les vagues ordinaires : il faut une houle énorme et longue pour qu\'elle y casse, quelques jours par hiver au plus. Son sommet est à 17 m sous le zéro des cartes terrestres, soit 15 m d\'eau aux plus basses mers. La houle s\'y concentre d\'autant plus qu\'elle est longue : elle y grossit à peine à 10 s, et double presque à 20 s. La carte calcule combien de vagues dépasseraient la limite (0,78 fois la profondeur) en une heure, pour la houle et la marée prévues, avec la forme du haut-fond relevée par le Shom et l\'IGN. Pour comparer, le bouton « Comme le 7 janvier 2014 » pose la houle d\'un grand jour de surf à Belharra : 8 m et 20 s d\'après Futura, à mi-marée. C\'est un ordre de grandeur : une houle un peu plus haute ou plus longue que prévu change beaucoup le compte. « Le haut-fond » retire la mer : le relief du fond est exagéré cinq fois, et les traits sont les chemins de la houle, en jaune ceux qui passent sur Belharra. Ils s\'y resserrent parce qu\'une houle longue ralentit dès que l\'eau devient mince ; là où ils se serrent, la vague grossit. Ce n\'est ni un avis pour surfer, ni une consigne de sécurité : par une telle houle, la corniche, les digues et les rochers sont balayés.',
     async ouvrir(app) {

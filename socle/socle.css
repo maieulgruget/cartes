@@ -438,7 +438,7 @@ body.pleintheme .bas, body.pleintheme .repere { display: none !important; }
 .plein .p-bas.vide { display: none; }
 .plein .p-bloc { width: auto; max-width: none; align-self: stretch; margin: 0 10px; background: none; border: 0; border-radius: 8px; padding: 0; max-height: 26vh; }
 .plein .p-ferme { position: absolute; right: -4px; top: -13px; margin: 0; }
-.plein .p-ferme.rouvre { position: static; align-self: center; margin: 0; }
+.plein .p-ferme.rouvre { position: relative; right: auto; top: auto; align-self: center; margin: 0; }
 .plein .p-ruban { background: var(--creux); border: 0; height: 52px; }
 .plein .p-lecture { margin-bottom: -2px; }
 .plein .p-rang button, .plein .p-rang .p-date { background: var(--creux); border-color: transparent; }
@@ -549,6 +549,8 @@ svg[data-profil] { touch-action: pan-y; cursor: crosshair; user-select: none; -w
 .heures small { color: var(--muted); }
 
 /* « ? » de l'en-tête du plein écran : ouvre la fenêtre « Comprendre », qui passe devant le plein écran. */
+/* Petits ronds, grande cible : le doigt a une dizaine de points de marge autour. */
+.p-info, .p-ferme { position: relative; } .p-info::after, .p-ferme::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }
 .p-info { width: 34px; height: 34px; padding: 0; border-radius: 50%; font-weight: 600; color: var(--gold); border-color: var(--gold); pointer-events: auto; }
 .menu:has(.comprendre) { z-index: 60; }
 
