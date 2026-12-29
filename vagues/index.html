@@ -26,6 +26,7 @@
 <script src="../socle/maree.js"></script>
 <script src="../socle/mer.js"></script>
 <script src="../socle/vagues.js"></script>
+<script src="../socle/vagues-chemins.js"></script>
 </head>
 <body>
 <script>
@@ -59,6 +60,7 @@
       { nom: 'Côte des Basques', note: 'plage au pied des falaises', centre: [-1.5700, 43.4765], zoom: 15.9, pitch: 72, bearing: 95 },
       { nom: 'Bidart et Guéthary', centre: [-1.6080, 43.4350], zoom: 14.9, pitch: 68, bearing: 120 },
       { nom: 'Belharra', note: 'la grande vague du large, face à Socoa', centre: BELHARRA, zoom: 15.1, pitch: 73, bearing: 140 },
+      { nom: 'Belharra, le fond', note: 'le haut-fond, dans le thème Belharra', centre: [-1.7195, 43.4130], zoom: 13.7, pitch: 58, bearing: 128 },
       { nom: 'Saint-Jean-de-Luz', note: 'la baie, derrière ses digues', centre: [-1.6720, 43.3980], zoom: 14.7, pitch: 66, bearing: 150 },
       { nom: 'Hendaye', note: 'la grande plage et les Deux Jumeaux', centre: [-1.7700, 43.3790], zoom: 14.8, pitch: 68, bearing: 165 },
       { nom: 'Saint-Sébastien, Zurriola', note: 'la plage ouverte à la houle', centre: [-1.9770, 43.3285], zoom: 15.4, pitch: 70, bearing: 150 },
@@ -101,15 +103,15 @@
   let prevision = null;
   async function lirePrevision() {
     if (prevision) return prevision;
-    const [j, s] = await Promise.all([app.meteo('https://marine-api.open-meteo.com/v1/marine?latitude=43.52&longitude=-1.62&hourly=wave_height,wave_direction,wave_period&timezone=GMT&past_days=1&forecast_days=5'), maree.lire().catch(() => null)]);
+    const [j, s] = await Promise.all([app.meteo('https://marine-api.open-meteo.com/v1/marine?latitude=43.52&longitude=-1.62&hourly=wave_height,wave_direction,wave_period,swell_wave_peak_period&timezone=GMT&past_days=1&forecast_days=5'), maree.lire().catch(() => null)]);
     const h = j && j.hourly; if (!h || !h.wave_height) return null;
-    const l = h.time.map((t, k) => ({ t: Date.parse(t + ':00Z'), H: h.wave_height[k], dir: h.wave_direction[k], T: h.wave_period[k] })).filter(p => p.H != null && p.T != null && p.dir != null);
+    const l = h.time.map((t, k) => ({ t: Date.parse(t + ':00Z'), H: h.wave_height[k], dir: h.wave_direction[k], T: h.wave_period[k], Tp: h.swell_wave_peak_period && h.swell_wave_peak_period[k] != null ? h.swell_wave_peak_period[k] : h.wave_period[k] * 1.19 })).filter(p => p.H != null && p.T != null && p.dir != null);
     return l.length > 12 ? (prevision = { l, s, t0: l[0].t, t1: l[l.length - 1].t }) : null;
   }
   // La mer à l'instant t : houle entre deux heures de prévision, et marée.
   function aTelleHeure(P, t) {
     const x = Math.max(0, Math.min(P.l.length - 1.001, (t - P.t0) / 36e5)), k = Math.floor(x), f = x - k, a = P.l[k], b = P.l[k + 1], d = ((b.dir - a.dir + 540) % 360) - 180, n = P.s ? maree.niveau(P.s, t) : NaN;
-    return { t, H: a.H + (b.H - a.H) * f, T: a.T + (b.T - a.T) * f, dir: (a.dir + d * f + 360) % 360, N: n === n ? n : 0.4, sansMaree: !(n === n) };
+    return { t, H: a.H + (b.H - a.H) * f, T: a.T + (b.T - a.T) * f, Tp: a.Tp + (b.Tp - a.Tp) * f, dir: (a.dir + d * f + 360) % 360, N: n === n ? n : 0.4, sansMaree: !(n === n) };
   }
   function poserMer(e) { courant = e; mer.etat(e); map.setPaintProperty('vg-eau', 'color-relief-color', Socle.mer.regle(e.N)); }
   const grosses = H => H * 1.55;   // la plus haute d'une centaine de vagues ; les bouées d'Anglet et de Saint-Jean-de-Luz donnent 1,52 et 1,53 le 24/12/2026
@@ -213,39 +215,54 @@
   };
 
   // ---------- 3. Belharra ----------
-  /* Le haut-fond de Belharra ne lève sa vague que par très grosse houle longue. Le calcul donne, au point le plus favorable du
-     haut-fond, ce que devient la hauteur (K) et l'eau qu'il y a (d) ; les vagues suivant la loi de Rayleigh, la part de
-     celles qui dépassent la limite de déferlement est exp(−2 / B²), avec B = H·K / (0,78·d). */
-  let sommet = null;   // { K, d0 (profondeur sous le zéro des cartes terrestres), T }
-  function lireSommet() {
-    const r = mer.res && mer.res.r; if (!r) return null; let best = null;
-    for (let a = -24; a <= 24; a++) for (let b = -24; b <= 24; b++) { const p = mer.lire(BELHARRA[0] + a * 2.2e-4, BELHARRA[1] + b * 1.6e-4); if (p && p.mer && p.atteint && p.d < 30) { const v = p.K / p.d; if (!best || v > best.v) best = { v, K: p.K, d0: p.d - r.sc.N, T: r.sc.T }; } }
-    return best;
+  // Le haut-fond, mer retirée : le relief du fond, exagéré, et les chemins de la houle qui s'y resserrent (socle/vagues-chemins.js).
+  map.addLayer({ id: 'vg-recif', type: 'color-relief', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'color-relief-opacity': 1, 'color-relief-color': ['interpolate', ['linear'], ['elevation'], -130, '#0a1c42', -80, '#11305f', -58, '#1b4d82', -46, '#2a719f', -36, '#4597b3', -28, '#86c6c2', -22, '#d3e6bf', -17, '#ffe08a', -8, '#f3dcae', 0, '#efe3c6', 1.5, 'rgba(239,227,198,0)'] } }, 'analyses');
+  map.addLayer({ id: 'vg-ombre', type: 'hillshade', source: 'vg-relief', layout: { visibility: 'none' }, paint: { 'hillshade-exaggeration': 0.6, 'hillshade-shadow-color': '#04122b', 'hillshade-highlight-color': 'rgba(255,255,255,.3)', 'hillshade-accent-color': '#0a2347' } }, 'analyses');
+  map.addSource('chemins', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+  map.addLayer({ id: 'chemins', type: 'line', source: 'chemins', layout: { visibility: 'none', 'line-join': 'round', 'line-cap': 'round', 'line-sort-key': ['get', 'arrive'] }, paint: { 'line-color': ['case', ['==', ['get', 'arrive'], 1], '#ffc53d', '#ffffff'], 'line-opacity': ['case', ['==', ['get', 'arrive'], 1], .95, .4], 'line-width': ['case', ['==', ['get', 'arrive'], 1], 2, 1] } }, 'analyses');
+  let auFond = false;
+  function voirFond(oui) {   // la mer n'est plus dessinée, mais son calcul continue : c'est lui qui dit la hauteur sur le haut-fond
+    auFond = oui; mer.eclat = oui ? 0 : 1; for (const id of ['vg-recif', 'vg-ombre', 'chemins']) map.setLayoutProperty(id, 'visibility', oui ? 'visible' : 'none');
+    map.setLayoutProperty('vg-eau', 'visibility', oui ? 'none' : 'visible'); if (map.getTerrain()) map.setTerrain({ source: 'relief', exaggeration: oui ? 5 : 1 }); map.triggerRepaint();
   }
-  const levee = (T, d) => { const c0 = 9.81 * T / (4 * Math.PI), w = 4 * Math.PI ** 2 * d / (9.81 * T * T), k = 2 * Math.PI / (9.81 * T * T / (2 * Math.PI) * Math.pow(Math.tanh(Math.pow(w, 0.75)), 2 / 3)), kd = k * d, cg = Math.PI / (T * k) * (1 + 2 * kd / Math.sinh(2 * kd)); return Math.sqrt(c0 / cg); };
-  function parHeure(e) { const d = sommet.d0 + e.N, B = e.H * sommet.K * levee(e.T, d) / levee(sommet.T, d) / (0.78 * d); return 3600 / e.T * Math.exp(-2 / (B * B)); }
+  /* Le haut-fond de Belharra ne lève sa vague que par très grosse houle longue. La table (vagues/belharra.json, relais/belharra_houle.py)
+     dit, pour chaque période et chaque direction, combien la houle s'y concentre (q) et sur quel fond (d0, sous le zéro des cartes
+     terrestres) ; le fond la relève encore d'autant qu'il est mince. Les vagues suivant la loi de Rayleigh, la part de celles qui
+     dépassent la limite de déferlement est exp(−2 / B²), avec B = H·K / (0,78·d). La période est celle du pic : c'est elle qui sent
+     le fond ; le modèle la donne quatre jours environ, ensuite 1,19 fois la période moyenne. */
+  const TABLE = await fetch('belharra.json').then(r => r.json());
+  const entre = (l, v) => { const w = Math.max(l[0], Math.min(l[l.length - 1], v)); let i = 0; while (i < l.length - 2 && l[i + 1] < w) i++; return [i, (w - l[i]) / (l[i + 1] - l[i])]; };
+  const cg = (T, d) => { const L0 = 9.81 * T * T / (2 * Math.PI), k = 2 * Math.PI / (L0 * Math.pow(Math.tanh(Math.pow(2 * Math.PI * d / L0, 0.75)), 2 / 3)), kd = Math.min(20, k * d); return Math.PI / (T * k) * (1 + 2 * kd / Math.sinh(2 * kd)); };
+  function surBelharra(e) {
+    const [b, u] = entre(TABLE.periodes, e.T), [a, v] = entre(TABLE.directions, e.dir), m = t => (t[b][a] * (1 - v) + t[b][a + 1] * v) * (1 - u) + (t[b + 1][a] * (1 - v) + t[b + 1][a + 1] * v) * u, d = m(TABLE.fond) + e.N, K = m(TABLE.q) * Math.sqrt(9.81 * e.T / (4 * Math.PI) / cg(e.T, d)), B = e.H * K / (0.78 * d);
+    return { d, K, n: 3600 / e.T * Math.exp(-2 / (B * B)) };
+  }
+  const auPic = e => ({ ...e, T: e.Tp || e.T });
   const q3 = {
     plein: () => ({ bloc: '.meilleur' }),
     theme: 'Belharra', libelle: 'Belharra peut-elle casser ?',
-    aide: 'Belharra est un haut-fond à deux kilomètres au large de Socoa. L\'eau y est trop profonde pour les vagues ordinaires : il faut une houle énorme et longue pour qu\'elle y casse, quelques jours par hiver au plus. Son sommet est à 17 m sous le zéro des cartes terrestres, soit 15 m d\'eau aux plus basses mers. La carte calcule combien de vagues dépasseraient la limite (0,78 fois la profondeur) en une heure, pour la houle et la marée prévues, avec la forme du haut-fond relevée par le Shom et l\'IGN. Pour comparer, le bouton « Comme le 7 janvier 2014 » pose la houle d\'un grand jour de surf à Belharra : 8 m et 20 s d\'après Futura, à mi-marée. C\'est un ordre de grandeur : une houle un peu plus haute ou plus longue que prévu change beaucoup le compte. Ce n\'est ni un avis pour surfer, ni une consigne de sécurité : par une telle houle, la corniche, les digues et les rochers sont balayés.',
+    aide: 'Belharra est un haut-fond à deux kilomètres au large de Socoa. L\'eau y est trop profonde pour les vagues ordinaires : il faut une houle énorme et longue pour qu\'elle y casse, quelques jours par hiver au plus. Son sommet est à 17 m sous le zéro des cartes terrestres, soit 15 m d\'eau aux plus basses mers. La houle s\'y concentre d\'autant plus qu\'elle est longue : elle y grossit à peine à 10 s, et double presque à 20 s. La carte calcule combien de vagues dépasseraient la limite (0,78 fois la profondeur) en une heure, pour la houle et la marée prévues, avec la forme du haut-fond relevée par le Shom et l\'IGN. Pour comparer, le bouton « Comme le 7 janvier 2014 » pose la houle d\'un grand jour de surf à Belharra : 8 m et 20 s d\'après Futura, à mi-marée. C\'est un ordre de grandeur : une houle un peu plus haute ou plus longue que prévu change beaucoup le compte. « Le haut-fond » retire la mer : le relief du fond est exagéré cinq fois, et les traits sont les chemins de la houle, en jaune ceux qui passent sur Belharra. Ils s\'y resserrent parce qu\'une houle longue ralentit dès que l\'eau devient mince ; là où ils se serrent, la vague grossit. Ce n\'est ni un avis pour surfer, ni une consigne de sécurité : par une telle houle, la corniche, les digues et les rochers sont balayés.',
     async ouvrir(app) {
       app.occupe(true, 'Lecture de la houle…'); const P = await lirePrevision(); app.occupe(false); if (app.active !== q3) return;
       const essai = { H: 8, T: 20, dir: 292, N: 0 }; let grosse = !P;
       voler(app.cfg.signets.find(s => s.nom === 'Belharra'));
-      const c = app.repondre(q3.libelle, `<p class="etat">Calcul sur le haut-fond…</p><div class="puces"><button class="vraie"${P ? '' : ' disabled'}>La mer prévue</button><button class="enorme">Comme le 7 janvier 2014</button></div><p class="meilleur"></p>`);
+      const c = app.repondre(q3.libelle, `<p class="etat"></p><div class="puces"><button class="vraie"${P ? '' : ' disabled'}>La mer prévue</button><button class="enorme">Comme le 7 janvier 2014</button></div><div class="puces"><button class="fond" aria-pressed="false">Le haut-fond, sans la mer</button></div><p class="meilleur"></p>`);
       const dit = n => n < 0.05 ? 'aucune vague n\'y casserait' : n < 1 ? 'une vague pourrait y casser, rarement' : n < 2 ? 'environ une vague par heure y casserait' : `environ ${Math.round(n)} vagues par heure y casseraient`;
       const lire = () => {
-        if (app.active !== q3) return; const s = lireSommet(); if (!s) return; sommet = s;
-        const e = grosse ? essai : aTelleHeure(P, heure || Date.now()), n = parHeure(e);
+        if (app.active !== q3) return;
+        const e = grosse ? essai : auPic(aTelleHeure(P, heure || Date.now())), { n, K, d } = surBelharra(e);
+        if (auFond) { const g = Socle.vagues.chemins(mer.champ, { T: e.T, dir: e.dir, cible: BELHARRA, recul: 9, de: -5, a: 5, pas: .08, passe: [...BELHARRA, .33] }); if (g) map.getSource('chemins').setData(g); c.querySelector('.etat').innerHTML = `Houle de ${Math.round(e.T)} s : <span class="fort">${fr(K)} fois</span> plus haute ici qu'au large. Elle casse au-dessus de <span class="fort">${Math.round(.78 * d)} m</span>.`; return; }
         c.querySelector('.etat').innerHTML = `${grosse ? 'Le 7 janvier 2014' : heure ? `${jourDe(heure)}, ${hm(heure)}` : 'Maintenant'}, avec ${fr(e.H)} m toutes les ${Math.round(e.T)} s : <span class="fort">${dit(n)}</span>.`;
-        if (P) { const m = P.l.filter(p => p.t > Date.now()).map(p => ({ t: p.t, n: parHeure(aTelleHeure(P, p.t)) })).reduce((a, b) => b.n > a.n ? b : a, { n: -1 }); c.querySelector('.meilleur').innerHTML = m.n < 0.05 ? 'Rien en vue dans les quatre jours qui viennent.' : `Au mieux d'ici quatre jours : ${jourDe(m.t)} vers ${hm(m.t)}, ${dit(m.n)}.`; }
+        if (P) { const m = P.l.filter(p => p.t > Date.now()).map(p => ({ t: p.t, n: surBelharra(auPic(aTelleHeure(P, p.t))).n })).reduce((a, b) => b.n > a.n ? b : a, { n: -1 }); c.querySelector('.meilleur').innerHTML = m.n < 0.05 ? 'Rien en vue dans les quatre jours qui viennent.' : `Au mieux d'ici quatre jours : ${jourDe(m.t)} vers ${hm(m.t)}, ${dit(m.n)}.`; }
       };
-      const choisir = g => { grosse = g; c.querySelector('.vraie').setAttribute('aria-pressed', !g); c.querySelector('.enorme').setAttribute('aria-pressed', g); poserMer(g ? { ...essai } : aTelleHeure(P, heure || Date.now())); lire(); };
+      const choisir = g => { grosse = g; c.querySelector('.vraie').setAttribute('aria-pressed', !g); c.querySelector('.enorme').setAttribute('aria-pressed', g); poserMer(g ? { ...essai } : auPic(aTelleHeure(P, heure || Date.now()))); lire(); };
       c.querySelector('.vraie').onclick = () => choisir(false); c.querySelector('.enorme').onclick = () => choisir(true);
+      const fond = oui => { voirFond(oui); c.querySelector('.fond').setAttribute('aria-pressed', oui); lire(); };
+      c.querySelector('.fond').onclick = () => { const oui = !auFond; fond(oui); voler(app.cfg.signets.find(s => s.nom === (oui ? 'Belharra, le fond' : 'Belharra'))); };
       q3.lire = lire; choisir(grosse);
     },
     toucher(app, ll) { dire(ll); },
-    fermer() { q3.lire = null; revenir(); }
+    fermer() { q3.lire = null; if (auFond) voirFond(false); revenir(); }
   };
   mer.surCalcul.push(() => { if (q3.lire) q3.lire(); });
 
@@ -257,6 +274,7 @@
   // Sans vue dans l'adresse, la carte s'ouvre le long de la vague, à la même hauteur sur tous les écrans.
   if (!partagee) { const v = app.cfg.signets.find(s => s.nom === 'Le long de la vague'); map.jumpTo({ center: v.centre, zoom: v.zoom, pitch: v.pitch, bearing: v.bearing }); }
   { const P = prevision; app.sousTitre(P ? `Au large : ${fr(courant.H)} m, ${Math.round(courant.T)} s` : null); }
+  if (/[?&]essai/.test(location.search)) window.essai = { app, mer, map };   // pour les essais dans un navigateur automatique
   // La carte laissée ouverte suit l'heure.
   setInterval(() => { if (!document.hidden && heure == null && app.active !== q2 && app.active !== q3) { if (prevision && Date.now() > prevision.t0 + 30 * 36e5) prevision = null; revenir(); } }, 6e5);
 })();
