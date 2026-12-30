@@ -1,1 +1,1 @@
-{"jour":"2027-01-01","modele":"ARPEGE","maille":0.1,"calcul":"2026-12-30T12:00:00Z","cadre":[-6.4,45.5,4.6,51.6],"nx":111,"ny":62,"heures":24,"sens":{"nx":56,"ny":31,"pas":0.2},"ecart":[0.1,0.7]}
+{"jour":"2027-01-01","modele":"ARPEGE","maille":0.1,"calcul":"2026-12-30T18:00:00Z","cadre":[-6.4,45.5,4.6,51.6],"nx":111,"ny":62,"heures":24,"sens":{"nx":56,"ny":31,"pas":0.2},"ecart":[0.1,0.9]}
