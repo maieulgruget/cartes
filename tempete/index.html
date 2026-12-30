@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#e4ebee">
+<title>Tempête Éric, à quelle heure ça tape</title>
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="../glacier-blanc/lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+<script src="../glacier-blanc/lib/maplibre-gl.js"></script>
+</head>
+<body>
+<header>
+  <h1>Tempête Éric</h1>
+  <p id="sous">Vendredi 1er janvier 2027</p>
+</header>
+
+<form id="chercher" role="search" autocomplete="off">
+  <input type="search" id="commune" placeholder="Ta commune" aria-label="Chercher une commune" enterkeyhint="search">
+  <button type="button" id="ici" aria-label="Ma position"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <ul id="propositions" hidden></ul>
+</form>
+
+<div id="scene">
+  <div id="carte" aria-label="Carte du nord-ouest de la France"></div>
+  <div id="legende"></div>
+</div>
+
+<main>
+  <div id="modes" role="group" aria-label="Que montrer">
+    <button type="button" data-mode="pic" aria-pressed="true">L'heure du pic</button>
+    <button type="button" data-mode="heures" aria-pressed="false">Heure par heure</button>
+    <button type="button" data-mode="mesure" aria-pressed="false">Prévu, mesuré</button>
+  </div>
+  <section id="lieu">
+    <h2 id="nom"></h2>
+    <p id="dit" aria-live="polite"></p>
+  </section>
+  <div id="ligne">
+    <button type="button" id="jouer" aria-label="Voir passer la tempête"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path id="picto" d="M8 5l12 7-12 7z" fill="currentColor"/></svg></button>
+    <svg id="heures" role="slider" tabindex="0" aria-label="Heure de la journée" aria-valuemin="0" aria-valuemax="23"></svg>
+  </div>
+  <p id="note"></p>
+  <details id="ordre">
+    <summary id="titre-ordre"></summary>
+    <ol id="liste"></ol>
+  </details>
+  <details>
+    <summary>D'où viennent ces chiffres</summary>
+    <div class="texte">
+      <p><b>Une prévision brute.</b> La carte montre la sortie directe du modèle <span id="modele"></span> Aucun prévisionniste ne l'a corrigée, et une dépression qui passe cent kilomètres plus au nord peut tout changer. Pour décider, une seule référence : la <a href="https://vigilance.meteofrance.fr/" target="_blank" rel="noopener">vigilance de Météo-France</a>.</p>
+      <p><b>La rafale</b> est la plus forte de chaque heure, à dix mètres du sol, au pas de 2 km/h. Entre deux points du modèle, la couleur est interpolée. Une pointe exposée ou un haut de falaise peut prendre bien plus.</p>
+      <p><b>Les lignes horaires</b> relient les endroits où le pic passe en même temps. Elles sont lissées sur une cinquantaine de kilomètres : <span id="ecart"></span> Pas de ligne sous 75 km/h. Le chiffre du lieu touché, lui, n'est pas lissé.</p>
+      <p><b>Là où les lignes se serrent</b>, l'heure saute : deux coups de vent se suivent, et ce n'est plus le même qui l'emporte d'un côté et de l'autre.</p>
+      <p><b>Les stations</b> sont celles de Météo-France. Leurs relevés de la veille paraissent chaque matin. Ils seront comparés au dernier calcul fait avant la tempête, jeudi 31 au soir. Une station mesure en un point, le modèle donne une moyenne sur une maille : un écart de 10 km/h ne dit rien.</p>
+      <p class="sources">Prévision et relevés : Météo-France (<a href="https://meteo.data.gouv.fr/" target="_blank" rel="noopener">meteo.data.gouv.fr</a>), Licence Ouverte. Départements et recherche : IGN. Côtes voisines : Natural Earth. Carte personnelle, faite avec l'aide de Claude.</p>
+    </div>
+  </details>
+</main>
+<script src="carte.js"></script>
+</body>
+</html>
