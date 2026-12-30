@@ -13,15 +13,21 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Lire les bouées
+      - name: Diagnostic
         env:
           IH_API_KEY: ${{ secrets.IH_API_KEY }}
         run: |
-          python relais/nazare_bouees.py
-          python relais/nazare_bouees.py 2026-12-15 2026-12-31 mesures-2026-12
-      - name: Déposer les fichiers
-        run: |
-          git config user.name "relais-bouees"
-          git config user.email "actions@users.noreply.github.com"
-          git add nazare/bouees.json nazare/mesures-2026-12.json
-          git diff --cached --quiet || (git commit -m "Mesures des bouées de Nazaré" && git push origin HEAD:nazare-bouees)
+          python - <<'P'
+          import os, re
+          k = os.environ.get('IH_API_KEY') or ''
+          print('DIAG clé : forme attendue', bool(re.fullmatch(r'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}', k)), '; espaces autour', k != k.strip())
+          P
+          U='https://supportserver1.hidrografico.pt/geodata/buoys/getLastWaterDataByDateWithStationId?startDate=2026-12-29T00:00:00.000Z&endDate=2026-12-30T12:00:00.000Z&stationId=2&qc=1'
+          echo "DIAG avec clé : $(curl -s -m 60 -o a.txt -w '%{http_code} %{content_type} %{size_download} octets' -H "X-API-KEY: $IH_API_KEY" "$U")"
+          echo "DIAG sans clé : $(curl -s -m 60 -o b.txt -w '%{http_code} %{content_type} %{size_download} octets' "$U")"
+          head -c 300 b.txt | tr '\n' ' '; echo
+          echo "DIAG accueil : $(curl -s -m 60 -o /dev/null -w '%{http_code}' https://supportserver1.hidrografico.pt/)"
+          echo "DIAG liste publique : $(curl -s -m 60 -o w.json -w '%{http_code} %{content_type}' 'https://webgeo2.hidrografico.pt/geoserver/buoys/ows?service=WFS&version=1.0.0&request=GetFeature&typeName=buoys%3Aboias_mparam&maxFeatures=1000&outputFormat=application%2Fjson')"
+          python -c "
+          import json
+          for f in json.load(open('w.json'))['features']: print('DIAG bouée', f['properties'].get('id_est'), f['properties'].get('nome'), f['geometry']['coordinates'])" || head -c 300 w.json
