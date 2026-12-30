@@ -1,0 +1,27 @@
+name: Bouées de Nazaré
+# ESSAI sur la branche nazare-bouees : lit les deux bouées et dépose les mesures sur la branche.
+on:
+  push:
+    branches: [nazare-bouees]
+    paths: [relais/nazare_bouees.py, .github/workflows/nazare-bouees.yml]
+permissions:
+  contents: write
+jobs:
+  bouees:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Lire les bouées
+        env:
+          IH_API_KEY: ${{ secrets.IH_API_KEY }}
+        run: |
+          python relais/nazare_bouees.py
+          python relais/nazare_bouees.py 2026-12-15 2026-12-31 mesures-2026-12
+      - name: Déposer les fichiers
+        run: |
+          git config user.name "relais-bouees"
+          git config user.email "actions@users.noreply.github.com"
+          git add nazare/bouees.json nazare/mesures-2026-12.json
+          git diff --cached --quiet || (git commit -m "Mesures des bouées de Nazaré" && git push origin HEAD:nazare-bouees)
