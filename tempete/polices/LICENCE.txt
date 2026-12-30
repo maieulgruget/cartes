@@ -1,0 +1,1 @@
+Source Sans Pro Bold, Adobe, SIL Open Font License 1.1 (https://openfontlicense.org). Caractères 0 à 255, préparés pour MapLibre par l'IGN (data.geopf.fr).

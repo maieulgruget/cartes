@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: ["Bulletin d'avalanche", "Vigilance", "Randos", "Horaires des bus", "Oiseaux de la Réserve", "Noms bretons"]
+    workflows: ["Bulletin d'avalanche", "Vigilance", "Randos", "Horaires des bus", "Oiseaux de la Réserve", "Noms bretons", "Tempête Éric"]
     types: [completed]
   workflow_dispatch:
 permissions:

@@ -1,0 +1,31 @@
+name: Tempête Éric
+# Avant : relit la prévision de Météo-France, jusqu'au dernier calcul de la veille au soir (jeudi 31 décembre, 18 h UTC).
+# Après : les rafales relevées par les stations, publiées le matin pour la veille. Heures UTC. Le relais ne fait plus rien ensuite.
+on:
+  schedule:
+    - cron: "40 17,20 30 12 *"
+    - cron: "40 1,4,7,10,13,16,22 31 12 *"
+    - cron: "40 1 1 1 *"
+    - cron: "20 7,10 2-5 1 *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tempete:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install numpy scipy pillow contourpy eccodes
+      - name: Lire la prévision, puis les relevés
+        run: |
+          python -B relais/tempete.py prevoir
+          python -B relais/tempete.py mesurer
+      - name: Déposer les fichiers
+        run: |
+          git config user.name "relais-tempete"
+          git config user.email "actions@users.noreply.github.com"
+          git add tempete/donnees
+          git diff --cached --quiet || (git commit -m "Tempête Éric : données" && git pull --rebase origin main && git push origin HEAD:main)
