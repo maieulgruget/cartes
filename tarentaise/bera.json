@@ -1,17 +1,17 @@
 {
- "maj": "2026-12-31T14:23+00:00",
+ "maj": "2026-12-31T21:30+00:00",
  "massifs": {
   "5": {
    "nom": "Beaufortain",
-   "redige": "2026-12-30T16:00:00",
-   "valable": "2026-12-31T18:00:00",
-   "risque1": 2,
+   "redige": "2026-12-31T16:00:00",
+   "valable": "2027-01-01T18:00:00",
+   "risque1": 3,
    "loc1": "",
    "altitude": null,
    "risque2": null,
    "loc2": "",
-   "risquemaxi": 3,
-   "commentaire": "Indice de risque limité évoluant en marqué.",
+   "risquemaxi": 4,
+   "commentaire": "Indice de risque marqué évoluant en fort.",
    "pentes": [
     "N",
     "NE",
@@ -23,38 +23,38 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1200,
-    "limiteSud": 1500,
+    "limiteNord": 900,
+    "limiteSud": 1000,
     "niveaux": [
      {
       "alti": 1500,
-      "n": 65,
-      "s": 20
+      "n": 80,
+      "s": 35
      },
      {
       "alti": 2000,
-      "n": 140,
-      "s": 100
+      "n": 170,
+      "s": 120
      },
      {
       "alti": 2500,
-      "n": 170,
-      "s": 140
+      "n": 190,
+      "s": 160
      }
     ]
    }
   },
   "6": {
    "nom": "Haute-Tarentaise",
-   "redige": "2026-12-30T16:00:00",
-   "valable": "2026-12-31T18:00:00",
-   "risque1": 2,
+   "redige": "2026-12-31T16:00:00",
+   "valable": "2027-01-01T18:00:00",
+   "risque1": 3,
    "loc1": "",
    "altitude": null,
    "risque2": null,
    "loc2": "",
-   "risquemaxi": 3,
-   "commentaire": "Indice de risque limité évoluant en marqué.",
+   "risquemaxi": 4,
+   "commentaire": "Indice de risque marqué évoluant en fort.",
    "pentes": [
     "N",
     "NE",
@@ -66,23 +66,23 @@
     "NO"
    ],
    "enneigement": {
-    "limiteNord": 1300,
-    "limiteSud": 1600,
+    "limiteNord": 900,
+    "limiteSud": 1000,
     "niveaux": [
      {
       "alti": 1500,
-      "n": 25,
-      "s": 0
+      "n": 35,
+      "s": 10
      },
      {
       "alti": 2000,
-      "n": 100,
-      "s": 80
+      "n": 115,
+      "s": 100
      },
      {
       "alti": 2500,
-      "n": 130,
-      "s": 100
+      "n": 150,
+      "s": 120
      }
     ]
    }
