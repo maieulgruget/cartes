@@ -25,6 +25,7 @@ Cartes interactives personnelles, servies par GitHub Pages.
 | Une nuit, quatorze trous à froid | `nuit-froide/` | maquette autonome : quatorze stations d'Infoclimat, de la Picardie au Gard, la nuit du 3 au 4 janvier 2025 heure par heure, et cinq cuvettes à la même échelle ; relevés en partie CC BY-NC (voir son `LISEZMOI.md`) |
 | Nuits froides, ligne par ligne | `nuit-froide/analyse/` | banc d'analyse des mêmes stations : une ligne par station, à déplier, caler sur un événement, comparer, mesurer ; accepte les exports d'Infoclimat et un hiver fictif pour essayer (voir son `LISEZMOI.md`) |
 | Le souffle du Tonga | `onde-tonga/` | l'onde de pression du Hunga Tonga (15 janvier 2022) autour du globe sur quinze baromètres continus, et en travers de la France sur 177 stations de Météo-France (voir son `LISEZMOI.md`) |
+| Le Capitou à hauteur de piéton (Mandelieu-la-Napoule) | `capitou/` | maquette autonome où l'on marche dans les rues : volumes, toits et cheminées du LiDAR HD, façades construites en volume d'après les photos de rue de Panoramax, mobilier et arbres, heure du jour ; ce qui est lu et ce qui est inventé (voir son `LISEZMOI.md`) |
 | Tempête Éric | `tempete/` | vendredi 1er janvier 2027 : l'heure du pic et la rafale la plus forte dans le nord-ouest (ARPEGE puis AROME, Météo-France), heure par heure, puis la prévision de la veille contre les rafales relevées par les stations (voir son `LISEZMOI.md`) |
 
 Photo aérienne : la BD ORTHO courante de l'IGN (20 cm), sous la photo à très haute résolution de l'IGN là où elle existe

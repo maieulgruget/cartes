@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Le Capitou à hauteur de piéton</title>
+<meta name="claude:search" content="Maquette 3D du vieux Capitou, à Mandelieu-la-Napoule, où l'on marche dans les rues. Volumes et toits tirés du LiDAR HD de l'IGN, façades lues sur des photos de rue Panoramax, mobilier urbain, arbres, heure de la journée et éclairage de nuit. On peut comparer les façades dessinées et les photos, et voir ce qui est lu ou inventé.">
+<meta name="description" content="Le vieux Capitou, à Mandelieu-la-Napoule, en 3D dans le navigateur : façades lues sur les photos de rue Panoramax, volumes tirés du LiDAR HD de l’IGN.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#8fb4de">
+<link rel="icon" href="icone-180.png">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="pied">
+<canvas id="vue" aria-label="Maquette 3D du vieux Capitou"></canvas>
+<div id="attente"><h1>Le Capitou<br>à hauteur de piéton</h1><div id="barre"><i></i></div><p>Le quartier se construit…</p></div>
+<header>
+  <div id="titre"><strong id="rue">Le Capitou</strong><span>Mandelieu-la-Napoule</span></div>
+  <nav><button id="bLieux" type="button">Lieux</button><button id="bInfos" type="button" aria-label="Sources et limites">Sources</button></nav>
+  <div id="lieux" class="carte" hidden></div>
+</header>
+<div id="legende" class="carte" hidden><span><i style="background:#3f7d9f"></i>Façade lue sur photo</span><span><i style="background:#cfa35c"></i>Façade inventée par règles</span></div>
+<div id="aide">Pouce gauche pour marcher, glissez pour regarder, touchez un objet pour sa source</div>
+<div id="manche" aria-hidden="true"><i></i></div>
+<footer>
+  <div id="reglages" class="carte" hidden>
+    <button id="bProv" type="button" aria-pressed="false">Lu ou inventé ?</button>
+    <button id="bMob" type="button" aria-pressed="true">Mobilier</button>
+    <button id="bArb" type="button" aria-pressed="true">Arbres</button>
+    <button id="bLampes" type="button" aria-pressed="true" hidden>Éclairage public</button>
+  </div>
+  <div class="rang">
+    <div id="hab" class="seg" role="group" aria-label="Habillage des façades"><button type="button" aria-pressed="true">En volume</button><button type="button" aria-pressed="false">Dessiné</button><button type="button" aria-pressed="false">Photo</button></div>
+    <button id="bReg" type="button" aria-expanded="false">Afficher</button>
+  </div>
+  <div class="rang">
+    <div class="seg" role="group" aria-label="Point de vue"><button id="mPied" type="button" aria-pressed="true">À pied</button><button id="mVue" type="button" aria-pressed="false">Vue d’ensemble</button></div>
+    <label id="lh"><output id="hTxt">10 h 30</output><input id="heure" type="range" min="0" max="23.75" step="0.25" value="10.5" aria-label="Heure de la journée, en juin"></label>
+  </div>
+</footer>
+<section id="fiche" class="carte" hidden><button class="x" type="button" aria-label="Fermer">×</button><h2></h2><div></div></section>
+<section id="infos" class="carte" hidden><button class="x" type="button" aria-label="Fermer">×</button>
+  <h2>Ce qui est lu, ce qui est inventé</h2>
+  <p><b>Lu.</b> Volumes, toits et cheminées : LiDAR HD et BD TOPO. <span id="nF">…</span> façades relevées à l’œil sur <span id="nP">…</span> photos de rue à 360° de Panoramax, recalées sur la ligne des toits : <span id="nE">…</span> éléments, avec leur place, leur taille et leur couleur. Panneaux : détections publiées par Panoramax. <span id="nM">…</span> objets de mobilier placés en croisant les photos.</p>
+  <p><b>Trois habillages.</b> « En volume » construit les façades à partir du relevé. « Dessiné » colle au mur la photo nettoyée : ombres effacées, enduit aplati, voitures retirées quand c’est possible. « Photo » colle la photo telle quelle.</p>
+  <p><b>Inventé.</b> Les profondeurs (creux des fenêtres, avancée des balcons), les façades sans photo, le feuillage et l’espèce des arbres, le détail des lampadaires, du kiosque et du monument. Le bouton « Lu ou inventé ? » montre les façades concernées en couleur.</p>
+  <p><b>Limites.</b> C’est une maquette, pas un document de mesure. Des objets manquent. Le LiDAR date de 2022, les photos de novembre et décembre 2026.</p>
+  <p class="s">IGN : LiDAR HD, BD TOPO, BD ORTHO, Parcellaire Express, Admin Express (Licence Ouverte 2.0). Panoramax : photos de la DSIG de l’agglomération Cannes Lérins (Licence Ouverte 2.0). Three.js (MIT).</p>
+  <p class="s">Maïeul Gruget, essai personnel, décembre 2026. Réalisé avec l’assistance de Claude (Anthropic). Démarche inspirée de la maquette d’Avignon de Cartosphere, sans reprise de son code.</p>
+</section>
+<script type="module" src="principal.js"></script>
+</body>
+</html>
