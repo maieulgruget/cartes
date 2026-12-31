@@ -30,9 +30,11 @@
     <button id="bArb" type="button" aria-pressed="true">Arbres</button>
     <button id="bLampes" type="button" aria-pressed="true" hidden>Éclairage public</button>
   </div>
+  <div id="filtres" class="carte" role="group" aria-label="Filtres" hidden></div>
   <div class="rang">
     <div id="hab" class="seg" role="group" aria-label="Habillage des façades"><button type="button" aria-pressed="true">En volume</button><button type="button" aria-pressed="false">Dessiné</button><button type="button" aria-pressed="false">Photo</button></div>
     <button id="bReg" type="button" aria-expanded="false">Afficher</button>
+    <button id="bFil" type="button" aria-expanded="false">Filtres</button>
   </div>
   <div class="rang">
     <div class="seg" role="group" aria-label="Point de vue"><button id="mPied" type="button" aria-pressed="true">À pied</button><button id="mVue" type="button" aria-pressed="false">Vue d’ensemble</button></div>
@@ -44,6 +46,7 @@
   <h2>Ce qui est lu, ce qui est inventé</h2>
   <p><b>Lu.</b> Volumes, toits et cheminées : LiDAR HD et BD TOPO. <span id="nF">…</span> façades relevées à l’œil sur <span id="nP">…</span> photos de rue à 360° de Panoramax, recalées sur la ligne des toits : <span id="nE">…</span> éléments, avec leur place, leur taille et leur couleur. Panneaux : détections publiées par Panoramax. <span id="nM">…</span> objets de mobilier placés en croisant les photos.</p>
   <p><b>Trois habillages.</b> « En volume » construit les façades à partir du relevé. « Dessiné » colle au mur la photo nettoyée : ombres effacées, enduit aplati, voitures retirées quand c’est possible. « Photo » colle la photo telle quelle.</p>
+  <p><b>Filtres.</b> Ils changent l’image, pas les données. Au crayon ou en plan bleu, la maquette se présente pour ce qu’elle est : un dessin.</p>
   <p><b>Inventé.</b> Les profondeurs (creux des fenêtres, avancée des balcons), les façades sans photo, le feuillage et l’espèce des arbres, le détail des lampadaires, du kiosque et du monument. Le bouton « Lu ou inventé ? » montre les façades concernées en couleur.</p>
   <p><b>Limites.</b> C’est une maquette, pas un document de mesure. Des objets manquent. Le LiDAR date de 2022, les photos de novembre et décembre 2026.</p>
   <p class="s">IGN : LiDAR HD, BD TOPO, BD ORTHO, Parcellaire Express, Admin Express (Licence Ouverte 2.0). Panoramax : photos de la DSIG de l’agglomération Cannes Lérins (Licence Ouverte 2.0). Three.js (MIT).</p>
