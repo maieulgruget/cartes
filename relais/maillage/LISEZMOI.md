@@ -28,7 +28,8 @@ Compter de cinq à vingt minutes pour un quartier.
 Dans un dossier `releve_…`, à côté du maillage :
 
 - **`controle.html`** : chaque façade vue de face, avec ce que le script y a lu. On corrige à la souris, on enregistre `releve_corrige.json`.
-- **`releve.json`** : à ouvrir dans la maquette du Capitou (« Afficher », puis « Ouvrir un relevé »). Le fichier est lu par le navigateur, pas envoyé.
+- **`releve.json`** : à ouvrir dans la maquette du Capitou (« Afficher », puis « Ouvrir un relevé »). Il y remplace les façades inventées ; celles déjà
+  relevées à la main sur les photos de rue restent, plus sûres. Le fichier est lu par le navigateur, pas envoyé.
 - **`modele.glb`** : le quartier en 3D, un objet par bâtiment, avec embrasures, volets, balcons et stores. Mètres, origine dans les
   propriétés du fichier (Lambert-93 1 018 260, 6 280 820), altitudes IGN69.
 - **`mobilier.csv`** : position, taille, couleur et nom proposé de chaque volume posé au sol.

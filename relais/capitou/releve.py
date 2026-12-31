@@ -89,8 +89,8 @@ def tout(ECH=None):
             if e:out.append((c,lu,e))
     return R,out
 RAYE={'d9d4c8','cfc8b8','c4713f','d8cdb8'};BETON={'cbbcae','d3cabb','d9d2c6','c9c6be','e6dcc0','cdb89c','cfc8bd','cbb898'}
-def modele(EL,CMUR,BAT):
-    """facades.json (palette, textes, murs) et bandes peintes prêtes pour l'export"""
+def modele(EL,CMUR,BAT,PH=()):
+    """facades.json (palette, textes, murs) et bandes peintes prêtes pour l'export. PH : murs qui ont une photo, dont le volume s'efface devant elle"""
     pal=['e9e8e3'];ip={'e9e8e3':0}
     def p(h):
         if h not in ip:ip[h]=len(pal);pal.append(h)
@@ -105,7 +105,7 @@ def modele(EL,CMUR,BAT):
                 for k,q in enumerate(xs):
                     tp=top(q);z1=min(z+h,tp);z0=min(bas,z1)
                     for zz in(z0,z1):
-                        w=m['a']+u*q+m['n']*(.03 if st=='p' else .02);B['p'].append((w[0],w[1],m['zsol']+zz));B['u'].append((q,zz));B['a'].append((L,hm,sd,(10 if st=='p' else 0)+40));B['c'].append((*cc,255));B['h'].append(max(0,tp-zz))
+                        w=m['a']+u*q+m['n']*(.03 if st=='p' else .02);B['p'].append((w[0],w[1],m['zsol']+zz));B['u'].append((q,zz));B['a'].append((L,hm,sd,(10 if st=='p' else 0)+40));B['c'].append((*cc,0 if c in PH else 255));B['h'].append(max(0,tp-zz))
                     if k<len(xs)-1:o=B['n']+2*k;B['i']+=[o,o+2,o+3,o,o+3,o+1]
                 B['n']+=2*len(xs);continue
             if t!='V' and t in'ofngrpqGAWO':
@@ -122,7 +122,7 @@ def modele(EL,CMUR,BAT):
             while q and q[-1] in(-1,'') :q.pop()
             if len(q)<6:q+= [0]*(6-len(q))
             out.append(q)
-        if out:murs.append([c[0],int(lu),round(float(m['a'][0]),2),round(float(m['a'][1]),2),round(float(u[0]),4),round(float(u[1]),4),round(float(m['zsol']),2),round(L,2),p(H(CMUR[c])),out])
+        if out:murs.append([c[0],int(lu),round(float(m['a'][0]),2),round(float(m['a'][1]),2),round(float(u[0]),4),round(float(u[1]),4),round(float(m['zsol']),2),round(L,2),p(H(CMUR[c])),out]+[1]*(c in PH))
     return dict(pal=pal,murs=murs),B
 if __name__=='__main__':
     R,o=tout();import collections

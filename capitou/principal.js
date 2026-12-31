@@ -1,10 +1,10 @@
 import * as T from "./lib/three.module.js";
-import {OrbitControls} from "./lib/OrbitControls.js";
 import {U, mur, toit, sol, simple, voile} from './matieres.js';
 import {construit, NOMS, PAN} from './mobilier.js';
 import {plante, vent} from './arbres.js';
 import {facades} from './volumes.js';
 import {verifie, fusionne, repeint, objets} from './releve.js';
+import {Survol} from './survol.js';
 
 const $ = s => document.querySelector(s),
   tactile = matchMedia('(pointer:coarse)').matches,
@@ -124,7 +124,7 @@ const hPied = (x, y) => hSol(x, y) + (bit('ch', x, y) ? 0 : 0.13);
 const jette = g => {
   S.remove(g);
   g.traverse(o => {
-    if (!o.geometry || o == bandes) return;
+    if (!o.geometry || bandes.includes(o)) return;
     o.geometry.dispose();
     [o.material].flat().forEach(m => {
       m.map?.dispose();
@@ -133,11 +133,11 @@ const jette = g => {
   });
 };
 function batit(F) {
-  const v = volumes ? volumes.visible : true;
   if (volumes) jette(volumes);
   volumes = facades(F);
-  volumes.add(bandes);
-  volumes.visible = v;
+  volumes.add(bandes[0]);
+  volumes.userData.photo.add(bandes[1]);
+  volumes.userData.photo.visible = !etat.hab;
   enseigne = null;
   volumes.traverse(o => {
     if (o.userData.enseignes) enseigne = o.userData.enseignes;
@@ -177,7 +177,7 @@ async function charge() {
   U.marques.value = mq;
   const vide = new T.DataTexture(new Uint8Array([200, 190, 175, 255]), 1, 1);
   vide.needsUpdate = true;
-  for (let i = 0; i < J.pages; i++) pages.push({uPD: {value: vide}, uPP: {value: vide}});
+  for (let i = 0; i < J.pages; i++) pages.push({uPP: {value: vide}});
   const murg = (k, pg) => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', at(k + '_p'));
@@ -202,7 +202,24 @@ async function charge() {
   };
   for (let i = 0; i < J.pages; i++) if (J.index['m' + i + '_p']) murs.push(murg('m' + i, pages[i]));
   murs.push(murg('mr', null));
-  bandes = murg('b', null);
+  {
+    // bandes peintes : celles des murs qui ont une photo sont à part, pour s'effacer devant elle
+    const b = murg('b', null),
+      g = b.geometry,
+      c = g.attributes.aC,
+      I = [[], []];
+    for (let i = 0; i < g.index.count; i++) I[c.array[g.index.array[i] * c.itemSize + 3] ? 0 : 1].push(g.index.array[i]);
+    bandes = I.map(x => {
+      const q = new T.BufferGeometry();
+      for (const k in g.attributes) q.setAttribute(k, g.attributes[k]);
+      q.setIndex(x);
+      const m = cent(new T.Mesh(q, b.material));
+      m.castShadow = m.receiveShadow = true;
+      m.userData = b.userData;
+      return m;
+    });
+    S.remove(b);
+  }
   batit(FA);
   {
     const g = new T.BufferGeometry();
@@ -422,19 +439,16 @@ function ombre(force = true) {
   R.shadowMap.needsUpdate = true;
 }
 // ---- déplacements
-const orb = new OrbitControls(cam, R.domElement);
-orb.enableDamping = true;
-orb.dampingFactor = 0.09;
-orb.maxPolarAngle = 1.5;
-orb.minDistance = 18;
-orb.maxDistance = 900;
-orb.enabled = false;
-orb.addEventListener('change', () => reveille());
 let cap = 0,
   site = 0,
   vx = 0,
   vy = 0,
   tr = null;
+const orb = new Survol(cam, R.domElement, hSol, {
+  bouge: () => reveille(),
+  descend: (x, y, c) => mode('pied', true, {x, y, c}),
+  touche: (x, y) => (x == null ? ferme() : touche(x, y)),
+});
 const touches = new Set(),
   oeil = 1.66;
 const LIEUX = {
@@ -449,7 +463,7 @@ const LIEUX = {
 };
 function va(k) {
   const l = LIEUX[k];
-  if (etat.mode != 'pied') mode('pied', false);
+  mode('pied', false);
   cam.position.set(l.p[0], l.p[1], hPied(...l.p) + oeil);
   cap = l.c;
   site = l.s;
@@ -458,49 +472,105 @@ function va(k) {
   ferme();
   reveille();
 }
-const vise = () => {
+const tourne = o => {
   const a = (cap * Math.PI) / 180,
     b = (site * Math.PI) / 180;
-  cam.lookAt(cam.position.x + Math.sin(a) * Math.cos(b), cam.position.y + Math.cos(a) * Math.cos(b), cam.position.z + Math.sin(b));
+  o.lookAt(o.position.x + Math.sin(a) * Math.cos(b), o.position.y + Math.cos(a) * Math.cos(b), o.position.z + Math.sin(b));
 };
-function mode(m, saut = true) {
+const vise = () => tourne(cam),
+  sonde = new T.PerspectiveCamera(), // une caméra pour essayer une position sans y aller
+  calme = matchMedia('(prefers-reduced-motion: reduce)').matches;
+sonde.up.set(0, 0, 1);
+const optique = (fov, near) => {
+  cam.fov = fov;
+  cam.near = near;
+  cam.updateProjectionMatrix();
+};
+/** glisse d'une vue à l'autre : on monte avant de reculer, on arrive au-dessus de la rue avant de descendre */
+function vole(fov, duree, fin) {
+  tr = {
+    a: cam.position.clone(),
+    qa: cam.quaternion.clone(),
+    fa: cam.fov,
+    b: sonde.position.clone(),
+    qb: sonde.quaternion.clone(),
+    fb: fov,
+    t: 0,
+    duree: calme ? 0.01 : duree,
+    fin,
+  };
+  tr.monte = tr.b.z > tr.a.z;
+}
+function volant(dt) {
+  tr.t += dt / tr.duree;
+  const k = Math.min(1, tr.t),
+    s = v => {
+      v = Math.max(0, Math.min(1, v));
+      return v * v * (3 - 2 * v);
+    },
+    h = s(tr.monte ? (k - 0.12) / 0.88 : k / 0.78),
+    z = s(tr.monte ? k / 0.85 : k),
+    q = s(k),
+    {a, b} = tr;
+  cam.position.set(a.x + (b.x - a.x) * h, a.y + (b.y - a.y) * h, a.z + (b.z - a.z) * z);
+  cam.quaternion.slerpQuaternions(tr.qa, tr.qb, q);
+  optique(tr.fa + (tr.fb - tr.fa) * q, 0.3);
+  if (k >= 1) {
+    const f = tr.fin;
+    tr = null;
+    f();
+  }
+}
+/** « lieu » : à pied, l'endroit {x, y} et le cap « c », ou ce qu'on regarde « vers » ; en vue d'ensemble, la distance « d » */
+function mode(m, saut = true, lieu = {}) {
+  const neuf = etat.mode != m;
+  tr = null;
   etat.mode = m;
   document.body.dataset.mode = m;
   $('#mPied').ariaPressed = m == 'pied';
   $('#mVue').ariaPressed = m == 'vue';
   if (halos) halos.material.uniforms.uI.value = U.nuit.value * (etat.lampes ? 1 : 0) * (m == 'vue' ? 0.62 : 0.34);
   if (m == 'vue') {
-    const c = cam.position.clone();
-    orb.target.set(Math.max(-150, Math.min(120, c.x)), Math.max(-120, Math.min(130, c.y)), hSol(Math.max(-200, Math.min(200, c.x)), Math.max(-200, Math.min(200, c.y))));
-    const a = ((cap + 180) * Math.PI) / 180;
-    const fin = orb.target.clone().add(new T.Vector3(Math.sin(a) * 105, Math.cos(a) * 105, 92));
-    cam.fov = 45;
-    cam.near = 1.5; // de haut, rien n'est à moins de 18 m : les profondeurs y gagnent en finesse
-    cam.updateProjectionMatrix();
-    if (saut) tr = {a: c, b: fin, q: cam.quaternion.clone(), t: 0};
+    orb.va({x: cam.position.x, y: cam.position.y, d: lieu.d || 140, a: ((cap + 180) * Math.PI) / 180});
+    orb.regard(sonde.position, sonde.quaternion);
+    const fin = () => {
+      optique(45, 1.5); // de haut, rien n'est tout près : les profondeurs y gagnent en finesse
+      orb.ouvre();
+      ombre();
+    };
+    if (saut) vole(45, 1.3, fin);
     else {
-      cam.position.copy(fin);
-      orb.enabled = true;
-      orb.update();
+      cam.position.copy(sonde.position);
+      cam.quaternion.copy(sonde.quaternion);
+      fin();
     }
+    if (neuf)
+      aide(
+        tactile
+          ? 'Touchez une rue, ou zoomez dessus, pour y marcher'
+          : 'Glissez pour tourner, clic droit pour déplacer. Cliquez une rue, ou zoomez dessus, pour y marcher',
+      );
   } else {
     orb.enabled = false;
-    cam.fov = 68;
-    cam.near = 0.08;
-    cam.updateProjectionMatrix();
+    orb.lache();
     if (saut) {
-      let [x, y] = [orb.target.x, orb.target.y];
-      for (let r = 0; r < 60 && bit('ob', x, y); r += 1) {
-        const t = r * 2.4;
-        x = orb.target.x + Math.cos(t) * r * 0.5;
-        y = orb.target.y + Math.sin(t) * r * 0.5;
+      const {x: x0 = orb.target.x, y: y0 = orb.target.y, c = (orb.b.a * 180) / Math.PI + 180, vers} = lieu;
+      let x = x0,
+        y = y0;
+      for (let r = 0; r < 150 && !libre(x, y); r++) {
+        x = x0 + Math.cos(r * 2.4) * r * 0.32;
+        y = y0 + Math.sin(r * 2.4) * r * 0.32;
       }
-      const d = new T.Vector3().subVectors(orb.target, cam.position);
-      cap = Math.atan2(d.x, d.y) * 57.3;
+      cap = vers ? Math.atan2(vers.x - x, vers.y - y) * 57.3 : c;
       site = 2;
-      cam.position.set(x, y, hPied(x, y) + oeil);
-      vise();
-    }
+      sonde.position.set(x, y, hPied(x, y) + oeil);
+      tourne(sonde);
+      vole(68, Math.min(1.7, 0.9 + cam.position.distanceTo(sonde.position) / 200), () => {
+        optique(68, 0.08);
+        vise();
+        ombre();
+      });
+    } else optique(68, 0.08);
   }
   ombre();
   reveille();
@@ -543,29 +613,41 @@ function avance(dt) {
   ombre(false);
   return true;
 }
-// regard et manche
+// regard et manche ; à pied, pincer (ou reculer à la molette) fait remonter en vue d'ensemble
 const v = R.domElement;
 let pt = null,
-  bouge = 0;
+  pt2 = null,
+  bouge = 0,
+  molette = 0;
+const remonte = () => {
+  pt = pt2 = null;
+  molette = 0;
+  mode('vue', true, {d: 48});
+};
 v.addEventListener('pointerdown', e => {
-  bouge = 0;
-  if (etat.mode != 'pied') {
-    pt = {x: e.clientX, y: e.clientY, id: e.pointerId, o: 1};
+  if (etat.mode != 'pied' || tr) return;
+  if (pt) {
+    pt2 = {x: e.clientX, y: e.clientY, id: e.pointerId, l: Math.max(40, Math.hypot(e.clientX - pt.x, e.clientY - pt.y))};
+    bouge = 99;
     return;
   }
-  if (pt) return;
+  bouge = 0;
   pt = {x: e.clientX, y: e.clientY, id: e.pointerId};
   v.setPointerCapture(e.pointerId);
   reveille();
 });
 v.addEventListener('pointermove', e => {
-  if (!pt || e.pointerId != pt.id) return;
-  const dx = e.clientX - pt.x,
-    dy = e.clientY - pt.y;
+  const p = pt && e.pointerId == pt.id ? pt : pt2 && e.pointerId == pt2.id ? pt2 : null;
+  if (!p) return;
+  const dx = e.clientX - p.x,
+    dy = e.clientY - p.y;
   bouge += Math.abs(dx) + Math.abs(dy);
-  pt.x = e.clientX;
-  pt.y = e.clientY;
-  if (pt.o) return;
+  p.x = e.clientX;
+  p.y = e.clientY;
+  if (pt2) {
+    if (Math.hypot(pt2.x - pt.x, pt2.y - pt.y) < pt2.l * 0.72) remonte();
+    return;
+  }
   const k = (cam.fov / innerHeight) * (tactile ? 1.35 : 1.1);
   cap -= dx * k;
   site = Math.max(-75, Math.min(80, site + dy * k));
@@ -573,12 +655,22 @@ v.addEventListener('pointermove', e => {
   reveille();
 });
 const fin = e => {
+  if (pt2 && (e.pointerId == pt2.id || (pt && e.pointerId == pt.id))) {
+    if (e.pointerId == pt.id) pt = {...pt2};
+    pt2 = null;
+    return;
+  }
   if (!pt || e.pointerId != pt.id) return;
   pt = null;
   if (bouge < 7 && e.type == 'pointerup') touche(e.clientX, e.clientY);
 };
 v.addEventListener('pointerup', fin);
 v.addEventListener('pointercancel', fin);
+v.addEventListener('wheel', e => {
+  if (etat.mode != 'pied' || tr) return;
+  molette = e.deltaY > 0 ? molette + e.deltaY : 0;
+  if (molette > 260) remonte();
+});
 const man = $('#manche'),
   bou = $('#manche i');
 let mi = null;
@@ -652,6 +744,16 @@ const ray = new T.Raycaster(),
   },
   RY = {kiosque: 2.6, presse: 2, fontaine: 0.9, bac: 1.2, monument: 1.1, abribus: 2, applique: 0.8, lampadaire: 0.45, banc: 0.9};
 const jour = d => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
+/** où le regard touche le sol */
+function auSol(o, d) {
+  for (let t = 1, p = 1; t < 1500; t += p) {
+    const x = o.x + d.x * t,
+      y = o.y + d.y * t;
+    if (o.z + d.z * t < hSol(x, y)) return {t, x, y};
+    p = Math.max(0.4, t * 0.008);
+  }
+  return null;
+}
 const lien = i => `https://api.panoramax.xyz/?focus=pic&pic=${i}`;
 function touche(x, y) {
   const cotePhoto = etat.photo && x / innerWidth > etat.volet;
@@ -662,6 +764,14 @@ function touche(x, y) {
     h = ray.intersectObjects([...murs, toits], false)[0];
   let bd = h ? h.distance + 0.4 : 400,
     b = null;
+  // en vue d'ensemble, l'endroit touché, pour y descendre : le sol, ou la rue devant le mur
+  const sol = etat.mode == 'vue' ? auSol(o, d) : null;
+  let ici = sol && {x: sol.x, y: sol.y};
+  if (h && sol && h.distance < sol.t) {
+    const n = h.face.normal,
+      l = Math.hypot(n.x, n.y);
+    ici = l > 0.5 ? {x: h.point.x + (n.x / l) * 6, y: h.point.y + (n.y / l) * 6, vers: h.point} : {x: h.point.x, y: h.point.y, vers: h.point};
+  }
   if (etat.mob && (!cotePhoto || U.objets.value)) {
     const q = d.x * d.x + d.y * d.y;
     for (const a of poses) {
@@ -680,17 +790,43 @@ function touche(x, y) {
       }
     }
   }
-  if (b) ficheObjet(b);
-  else if (cotePhoto)
+  if (b) {
+    ficheObjet(b);
+    if (ici) {
+      // devant l'objet, côté regard, et hors du feuillage
+      const l = Math.hypot(o.x - b.x, o.y - b.y) || 1,
+        k = ((b.r || 1) + 4) / l;
+      ici = {x: b.x + (o.x - b.x) * k, y: b.y + (o.y - b.y) * k, vers: b};
+    }
+  } else if (cotePhoto)
     montre(
       'Photo aérienne',
       '<p>Ortho THR des Alpes-Maritimes, 5 cm par pixel, prises de vue de 2024. Les murs restent ceux de la maquette. La place a été refaite depuis : c’est là que les deux côtés diffèrent.</p><p class="s">Source : Région Sud, Datasud</p>',
     );
   else if (h) {
     const u = h.object.userData,
-      i = u.b[h.face.a];
-    ficheBat(i, etat.hab ? u.lu : u.a ? u.a[h.face.a * 4 + 3] >= 40 : false, h.object == toits);
-  } else ferme();
+      ph = !!etat.hab && u.lu;
+    if (u.maille?.[h.face.a] && !ph)
+      montre(
+        'Façade lue dans le relevé',
+        '<p>Place, taille et couleur viennent du relevé ouvert sur cet appareil. Le type (volets, porte, fenêtre) est proposé par le script : il peut être faux.</p>',
+      );
+    else ficheBat(u.b[h.face.a], ph || (u.a ? u.a[h.face.a * 4 + 3] >= 40 : false), h.object == toits, ph);
+  } else if (etat.mode == 'vue' && ici) montre(rueA(ici.x, ici.y) || 'Le Capitou', '');
+  else return ferme();
+  if (etat.mode == 'vue' && ici) {
+    const p = document.createElement('p'),
+      q = document.createElement('button');
+    q.type = 'button';
+    q.className = 'fort';
+    q.textContent = 'Marcher ici';
+    q.onclick = () => {
+      ferme();
+      mode('pied', true, ici);
+    };
+    p.append(q);
+    $('#fiche div').append(p);
+  }
 }
 function montre(t, c) {
   $('#fiche h2').textContent = t;
@@ -700,6 +836,26 @@ function montre(t, c) {
 function ferme() {
   $('#fiche').hidden = true;
   $('#infos').hidden = true;
+}
+// ---- aide passagère ; la manche se tient toujours au-dessus de ce qui s'ouvre en bas de l'écran
+let finAide = 0;
+function aide(t) {
+  const a = $('#aide');
+  a.textContent = t;
+  a.classList.remove('part');
+  clearTimeout(finAide);
+  finAide = setTimeout(() => a.classList.add('part'), 7000);
+}
+const cale = () => {
+  let h = $('footer').getBoundingClientRect().top;
+  const f = $('#fiche').getBoundingClientRect();
+  if (f.height && f.left < 130 && f.bottom > innerHeight * 0.6) h = Math.min(h, f.top);
+  document.documentElement.style.setProperty('--bas', Math.round(innerHeight - h) + 'px');
+};
+{
+  const o = new ResizeObserver(cale);
+  o.observe($('footer'));
+  o.observe($('#fiche'));
 }
 const E = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
 function ficheObjet(o) {
@@ -717,10 +873,10 @@ function ficheObjet(o) {
   if (o.t == 'volume') c = `<p>${[o.l, o.w, o.h].map(v => v.toFixed(1).replace('.', ',')).join(' × ')} m</p><p class="n">Nom proposé d’après la taille.</p>`;
   montre(NOMS[o.g] || NOMS[o.t] || o.t, c + `<p class="s">Position : ${E(o.src)}</p>`);
 }
-function ficheBat(i, lu, t) {
+function ficheBat(i, lu, t, ph) {
   const b = J.bati[i],
     n = b.rel || 0,
-    vol = !etat.hab;
+    vol = !ph;
   const quoi = t ? 'Toit' : lu ? (vol ? 'Façade construite d’après photo' : 'Façade lue sur photo') : 'Façade inventée par règles';
   const dit = t
     ? ''
@@ -735,22 +891,21 @@ function ficheBat(i, lu, t) {
   );
 }
 // ---- interface
-const charge1 = {};
+let planches = false;
 async function habille(k) {
-  etat.hab = k;
+  etat.hab = k = k ? 1 : 0;
   document.querySelectorAll('#hab button').forEach((b, i) => (b.ariaPressed = i == k));
-  if (k && !charge1[k]) {
+  if (k && !planches) {
     $('#hab').classList.add('att');
     const t = leger ? 1024 : 2048,
-      n = k == 1 ? 'fd' : 'fp',
-      q = await Promise.all(pages.map((_, i) => tex(`${n}${i}_${t}.webp`)));
-    q.forEach((x, i) => (pages[i][k == 1 ? 'uPD' : 'uPP'].value = x));
-    charge1[k] = 1;
+      q = await Promise.all(pages.map((_, i) => tex(`fp${i}_${t}.webp`)));
+    q.forEach((x, i) => (pages[i].uPP.value = x));
+    planches = true;
     $('#hab').classList.remove('att');
     if (etat.hab != k) return;
   }
   U.mode.value = k;
-  volumes.visible = k == 0;
+  volumes.userData.photo.visible = !k; // là où il n'y a pas de photo, la façade reste en volume
   R.shadowMap.needsUpdate = true;
   reveille();
 }
@@ -804,16 +959,17 @@ $('#fReleve').onchange = async e => {
     const r = verifie(JSON.parse(await f.text())),
       q = fusionne(FA, r),
       o = objets(r);
-    relu = repeint([...murs, bandes], r);
+    if (relu) relu();
+    relu = repeint([...murs, bandes[0]], q.pris);
     batit(q.F);
     meuble(o);
     $('#bReleve').textContent = 'Retirer le relevé';
-    if (etat.hab) habille(0);
+    habille(0);
     heure();
     R.shadowMap.needsUpdate = true;
     montre(
       'Relevé ouvert',
-      `<p>${E(r.fichier)}, relevé le ${jour(r.fait_le)} : ${r.murs.length} façades, ${q.elements} éléments, ${o.length} objets.</p><p class="n">Le fichier reste sur cet appareil. Les murs absents du relevé gardent les façades de la maquette.</p>`,
+      `<p>${E(r.fichier)}, relevé le ${jour(r.fait_le)}. ${q.pris.length} façades inventées remplacées par celles du relevé (${q.elements} éléments), ${o.length} objets ajoutés.</p><p class="n">${r.murs.length - q.pris.length} façades déjà relevées à la main restent telles quelles. Le fichier reste sur cet appareil.</p>`,
     );
   } catch (x) {
     montre('Relevé illisible', `<p>${E(x instanceof SyntaxError ? 'Ce fichier n’est pas un relevé.' : x.message)}</p>`);
@@ -887,11 +1043,8 @@ V.onkeydown = e => {
   }
 };
 let derRue = 0;
-function nomRue(t) {
-  if (t - derRue < 400) return;
-  derRue = t;
-  const x = etat.mode == 'pied' ? cam.position.x : orb.target.x,
-    y = etat.mode == 'pied' ? cam.position.y : orb.target.y;
+/** nom de la rue la plus proche, à moins de 14 m */
+function rueA(x, y) {
   let b = 14,
     n = '';
   for (const r of rues)
@@ -908,7 +1061,13 @@ function nomRue(t) {
           n = r.n;
         }
       }
-  $('#rue').textContent = n || 'Le Capitou';
+  return n;
+}
+function nomRue(t) {
+  if (t - derRue < 400) return;
+  derRue = t;
+  const p = etat.mode == 'pied' ? cam.position : orb.target;
+  $('#rue').textContent = rueA(p.x, p.y) || 'Le Capitou';
 }
 // ---- boucle
 let eveil = 0,
@@ -926,27 +1085,17 @@ function reveille(ms = 2500) {
   }
 }
 function boucle(t) {
-  const dt = Math.min(0.1, Math.max(0.001, (t - der) / 1000));
+  const vrai = Math.max(0.001, (t - der) / 1000),
+    dt = Math.min(0.1, vrai);
   der = t;
   if (tr) {
-    tr.t += dt / 1.4;
-    const k = Math.min(1, tr.t),
-      e = k * k * (3 - 2 * k);
-    cam.position.lerpVectors(tr.a, tr.b, e);
-    const m = new T.Matrix4().lookAt(cam.position, orb.target, cam.up),
-      q = new T.Quaternion().setFromRotationMatrix(m);
-    cam.quaternion.slerpQuaternions(tr.q, q, e);
-    if (k >= 1) {
-      tr = null;
-      orb.enabled = true;
-      orb.update();
-      ombre();
-    }
+    volant(Math.min(0.2, vrai));
     reveille();
   } else if (etat.mode == 'pied') {
     if (avance(dt)) reveille();
   } else {
-    orb.update();
+    const c = touches.size > 0 && orb.clavier(touches, dt);
+    if (orb.update(dt) || c) reveille();
     ombre(false);
   }
   vent.value = t / 1000;
@@ -979,6 +1128,7 @@ function taille() {
   R.setSize(innerWidth, innerHeight, false);
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
+  cale();
   reveille();
 }
 addEventListener('resize', taille);
@@ -1002,7 +1152,12 @@ charge()
     $('#nE').textContent = J.stats.elements.toLocaleString('fr-FR');
     $('#nP').textContent = J.stats.photos;
     $('#nM').textContent = J.mobilier.filter(o => o.t != 'arbre').length;
-    if (!tactile) $('#aide').textContent = 'Glissez pour regarder, ZQSD ou flèches pour marcher, Maj pour courir';
+    if (etat.mode == 'pied')
+      aide(
+        tactile
+          ? 'Pouce gauche pour marcher, glissez pour regarder, pincez pour prendre de la hauteur'
+          : 'Glissez pour regarder, ZQSD ou flèches pour marcher, molette vers vous pour prendre de la hauteur',
+      );
     window.__ = {
       cam,
       S,
@@ -1017,7 +1172,9 @@ charge()
       habille,
       photo,
       volet,
+      orb,
       pose(x, y, c, s, h) {
+        etat.mode == 'pied' || mode('pied', false);
         cam.position.set(x, y, h ?? hPied(x, y) + oeil);
         cap = c;
         site = s || 0;
@@ -1027,15 +1184,12 @@ charge()
       },
       vue(x, y, d, h, a) {
         etat.mode == 'vue' || mode('vue', false);
-        orb.target.set(x, y, hSol(x, y));
-        const t = (a * Math.PI) / 180;
-        cam.position.set(x + Math.sin(t) * d, y + Math.cos(t) * d, hSol(x, y) + h);
-        orb.update();
+        orb.va({x, y, d: Math.hypot(d, h), a: (a * Math.PI) / 180, e: Math.atan2(h, d)});
+        orb.update(0);
         ombre();
         reveille();
       },
     };
-    setTimeout(() => $('#aide').classList.add('part'), 7000);
   })
   .catch(e => {
     console.error(e);

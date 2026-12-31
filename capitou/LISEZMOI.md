@@ -4,23 +4,28 @@ Maquette 3D (décembre 2026) du vieux Capitou, à Mandelieu-la-Napoule : on marc
 Essai personnel, pour voir jusqu'où vont les données ouvertes seules, sans levé de drone. Page autonome : tout est dans ce
 dossier. Rien n'est appelé ailleurs, sauf Panoramax quand on touche « Voir la photo ».
 
-Trois habillages des façades :
+Deux habillages des façades :
 
 - **En volume** : ouvertures, volets, balcons, stores et enseignes construits en 3D, à la place, à la taille et à la couleur lues
   sur les photos de rue.
-- **Dessiné** : la photo redressée puis nettoyée (ombres effacées, enduit aplati, voitures retirées quand c'est possible).
-- **Photo** : la photo redressée telle quelle.
+- **Photo** : la photo de rue redressée, sur les murs qui en ont une bonne. Les autres gardent leur façade en volume.
+
+Se déplacer :
+
+- **À pied** : la manette pour marcher, un doigt pour regarder. Pincer, ou reculer à la molette, fait prendre de la hauteur.
+- **Vue d'ensemble** : un doigt tourne, deux doigts zooment et déplacent ; à la souris, clic gauche, molette et clic droit. L'endroit
+  pincé reste en place. Pour descendre dans une rue : zoomer dessus jusqu'en bas, la toucher deux fois, ou la toucher puis « Marcher ici ».
 
 Un volet compare la maquette à la photo aérienne : « Afficher », puis « Photo 2024 », et on fait glisser la limite. D'un côté la
 maquette, de l'autre l'ortho THR de la Région Sud posée sur le sol et les toits. Les arbres et le mobilier de la maquette s'y posent
 aussi ; « Objets sur la photo » les retire. Les murs restent ceux de la maquette. La place a été refaite entre la photo (2024) et la
 maquette (décembre 2026) : c'est là que les deux côtés diffèrent.
 
-« Ouvrir un relevé », dans « Afficher », remplace les façades par celles lues dans un maillage photogrammétrique (relevé par drone, par
-exemple). Le fichier vient de `../relais/maillage/` ; le navigateur le lit sur place, il n'est envoyé nulle part.
+« Ouvrir un relevé », dans « Afficher », remplace les façades inventées par celles lues dans un maillage photogrammétrique (relevé par
+drone, par exemple). Les façades déjà relevées à la main restent. Le fichier vient de `../relais/maillage/` ; le navigateur le lit sur place, il n'est envoyé nulle part.
 
 Adresse d'une vue : `?lieu=` (`avenue`, `place`, `monument`, `ruelle`, `cafe`, `eglise`, `pain`, `sud`), `&heure=20.5`, `&hab=1`
-(dessiné) ou `2` (photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé), `&photo=50`
+(photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé), `&photo=50`
 (volet de comparaison, à 50 % de l'écran).
 
 ## Comment c'est fait
@@ -69,7 +74,7 @@ photos est la première limite de la maquette.
 - Mobilier : reporté objet par objet dans les photos de rue. Les rayons d'un même objet se croisent le plus souvent à moins de 20 cm ;
   les neuf potelets du bord de la placette ressortent à intervalles de 1,7 à 2,1 m. Dans la première version, un potelet sur deux
   était à plus de 90 cm de sa place, et les deux abribus à 2 et 3 m. Quelques panneaux loin des photos n'ont pas pu être contrôlés.
-- 84 façades redressées ont été écartées à l'œil comme texture : photo décalée, voiture ou passant devant, nom d'une personne.
+- 84 façades redressées ont été écartées à l'œil comme photo à montrer : photo décalée, voiture ou passant devant, nom d'une personne.
 - Façades « en volume » : contrôlées à l'écran contre les photos, sans mesure sur place.
 
 ## Avec un maillage photogrammétrique
@@ -94,7 +99,7 @@ en tête de chaque fichier. Puis relancer les étapes concernées : voir `relais
 - IGN : LiDAR HD, BD TOPO, BD ORTHO, Parcellaire Express, Admin Express (Licence Ouverte 2.0).
 - Région Sud : ortho THR 06, 5 cm, prises de vue 2024, mise à jour du 13 janvier 2026 (Datasud, Licence Ouverte 2.0).
 - Panoramax : photos de la DSIG de l'agglomération Cannes Lérins (Licence Ouverte 2.0).
-- `lib/` : Three.js r188 (MIT). Seule l'adresse d'import d'`OrbitControls.js` a été changée.
+- `lib/` : Three.js r188 (MIT), sans modification.
 - Démarche inspirée de la maquette d'Avignon de Cartosphere, sans reprise de son code ni de ses données.
 
 Maïeul Gruget, essai personnel, décembre 2026. Réalisé avec l'assistance de Claude (Anthropic).
