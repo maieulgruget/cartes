@@ -97,8 +97,7 @@ nav {
   gap: 6px;
 }
 nav button,
-#bReg,
-#bFil {
+#bReg {
   flex: none;
   background: var(--papier);
   border-radius: var(--r);
@@ -408,60 +407,78 @@ body:not(.pret) footer {
     transition: none !important;
   }
 }
-
-/* filtres : la bande de vignettes, et son bouton, posé au-dessus des réglages sur un téléphone */
-#filtres {
-  display: flex;
-  gap: 4px;
-  padding: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
+/* volet de comparaison */
+header,
+footer {
+  z-index: 2;
 }
-#filtres[hidden] {
-  display: none;
+#volet {
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 44px;
+  margin-left: -22px;
+  cursor: ew-resize;
+  touch-action: none;
 }
-#filtres::-webkit-scrollbar {
-  display: none;
+#volet::before {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(30, 42, 51, 0.28);
 }
-#filtres button {
-  flex: none;
-  width: 74px;
-  padding: 3px 0 2px;
-  border-radius: 9px;
-  text-align: center;
+#volet i {
+  position: absolute;
+  left: 0;
+  top: 40%;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--papier);
+  box-shadow: 0 2px 10px rgba(30, 42, 51, 0.35);
 }
-#filtres canvas {
-  display: block;
-  width: 62px;
-  height: 62px;
-  margin: 0 auto 4px;
-  border-radius: 9px;
-  background: var(--trait);
+#volet i::before,
+#volet i::after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  width: 9px;
+  height: 9px;
+  border: solid var(--encre);
+  border-width: 0 0 2.5px 2.5px;
 }
-#filtres span {
-  font-size: 12px;
-  line-height: 1.15;
-  display: block;
-  color: var(--doux);
+#volet i::before {
+  left: 11px;
+  transform: rotate(45deg);
 }
-#filtres button[aria-pressed='true'] canvas {
-  box-shadow:
-    0 0 0 2px var(--papier),
-    0 0 0 4px var(--rouille);
+#volet i::after {
+  right: 11px;
+  transform: rotate(-135deg);
 }
-#filtres button[aria-pressed='true'] span {
-  color: var(--encre);
-  font-weight: 600;
-}
-#bFil.actif {
-  background: var(--rouille);
+#volet span {
+  position: absolute;
+  top: calc(40% + 54px);
+  right: 30px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(30, 42, 51, 0.78);
   color: #fff;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
 }
-@media (max-width: 560px) {
-  #bFil {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 10px);
-  }
+#volet span + span {
+  right: auto;
+  left: 30px;
+}
+#volet[hidden] {
+  display: none;
+}
+#bPhoto.att {
+  opacity: 0.6;
 }

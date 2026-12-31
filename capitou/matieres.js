@@ -6,8 +6,10 @@ export const U = {
   prov: {value: 0},
   nuit: {value: 0},
   lampes: {value: 1},
-  ortho: {value: null},
-  orthoD: {value: null},
+  orthoD: {value: null}, // photo aérienne adoucie, pour les jardins
+  toits: {value: null}, // planche des toits, d'après l'ortho THR
+  photo: {value: null}, // la photo elle-même, pour comparer
+  volet: {value: 1e6}, // colonne de l'écran à partir de laquelle on voit la photo
   soleil: {value: new T.Vector3(0, 0, 1)},
   cielH: {value: new T.Color('#d3e3ee')},
   cielZ: {value: new T.Color('#4f8fd0')},
@@ -55,10 +57,14 @@ vec3 regle(vec2 p,float L,float H,float sd,float ty,vec3 mur,vec2 f,out float lu
 `;
 function greffe(m, vs, vm, fs, fm, extra = {}) {
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, {uMode: U.mode, uProv: U.prov, uNuit: U.nuit, uLampes: U.lampes, uOrtho: U.ortho, uOrthoD: U.orthoD}, extra);
+    Object.assign(
+      s.uniforms,
+      {uMode: U.mode, uProv: U.prov, uNuit: U.nuit, uLampes: U.lampes, uOrthoD: U.orthoD, uToits: U.toits, uPhoto: U.photo, uVolet: U.volet},
+      extra,
+    );
     s.vertexShader = vs + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vm);
     s.fragmentShader =
-      'uniform float uMode,uProv,uNuit,uLampes;uniform sampler2D uOrtho,uOrthoD;\n' +
+      'uniform float uMode,uProv,uNuit,uLampes,uVolet;uniform sampler2D uOrthoD,uToits,uPhoto;\n' +
       BRUIT +
       fs +
       '\n' +
@@ -97,15 +103,19 @@ export function mur(page) {
   m.customProgramCacheKey = () => 'mur' + (page ? 1 : 0);
   return m;
 }
+// du côté photo du volet : la photo telle quelle, sans lumière ni ombre de la maquette
+const PHOTO = `if(gl_FragCoord.x>uVolet){lueur=texture2D(uPhoto,(vW.xy+220.)/440.).rgb*(1.-.72*uNuit);diffuseColor.rgb=vec3(0.);}`;
 export function toit() {
   const m = greffe(
     base({side: T.DoubleSide}),
-    `attribute vec4 aC;varying vec4 vC;varying vec3 vW;`,
-    `vC=aC;vW=(modelMatrix*vec4(position,1.)).xyz;`,
-    `varying vec4 vC;varying vec3 vW;`,
-    `vec3 lueur=vec3(0);{vec2 uv=vec2((vW.x+220.)/440.,(vW.y+220.)/440.);vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(n.z<0.)n=-n;vec3 o=texture2D(uOrtho,uv).rgb,d=texture2D(uOrthoD,uv).rgb,v=lin(vC.rgb);vec3 c=uMode<1.5?mix(v,d,.42):o;
- if(uMode<1.5){if(vC.a>.5){vec2 s=length(n.xy)>.04?normalize(n.xy):vec2(0,1);float e=dot(vW.xy,vec2(-s.y,s.x)),l=dot(vW.xy,s);float fe=fwidth(e),fl=fwidth(l);float a=1.-smoothstep(.05,.16,fe),b=1.-smoothstep(.08,.3,fl);float ro=floor(l/.36);c*=1.+a*(.17*cos(e*28.56)-.04)-b*.14*smoothstep(.82,1.,fract(l/.36));c*=.93+.14*mix(.5,h2(vec2(floor(e/.22),ro)),a);}else c*=.97+.06*vn(vW.xy*1.7);}
- if(uProv>.5)c=lin(vec3(.62,.62,.60))*(.6+.6*dot(c,vec3(.33)));diffuseColor.rgb=c;}`,
+    `attribute vec4 aC;attribute vec2 aT;varying vec4 vC;varying vec3 vW;varying vec2 vT;`,
+    `vC=aC;vT=aT;vW=(modelMatrix*vec4(position,1.)).xyz;`,
+    `varying vec4 vC;varying vec3 vW;varying vec2 vT;`,
+    `vec3 lueur=vec3(0);{vec3 n=normalize(cross(dFdx(vW),dFdy(vW)));if(n.z<0.)n=-n;vec3 c=lin(vC.rgb);
+ if(vT.x+vT.y>.0002&&n.z>.3){c=texture2D(uToits,vT).rgb;
+  if(vC.a>.5&&uMode<1.5){vec2 s=length(n.xy)>.04?normalize(n.xy):vec2(0,1);float e=dot(vW.xy,vec2(-s.y,s.x)),l=dot(vW.xy,s),a=1.-smoothstep(.012,.05,fwidth(e)),b=1.-smoothstep(.02,.08,fwidth(l));c*=1.+a*(.15*cos(e*28.56)-.03)-b*.12*smoothstep(.82,1.,fract(l/.36));}}   // de près, le relief des tuiles
+ else c*=.97+.06*vn(vW.xy*1.7);
+ if(uProv>.5)c=lin(vec3(.62,.62,.60))*(.6+.6*dot(c,vec3(.33)));diffuseColor.rgb=c;${PHOTO}}`,
   );
   m.customProgramCacheKey = () => 'toit';
   return m;
@@ -129,7 +139,7 @@ export function sol(type) {
      `c=lin(mix(vec3(.93,.92,.90),vec3(.90,.74,.30),vJ)*(.9+.14*gr));`,
    ][type]
  }
- if(uProv>.5)c=lin(vec3(.70,.70,.69))*(.7+.5*dot(c,vec3(.33)));diffuseColor.rgb=c;}`,
+ if(uProv>.5)c=lin(vec3(.70,.70,.69))*(.7+.5*dot(c,vec3(.33)));diffuseColor.rgb=c;${PHOTO}}`,
   );
   m.customProgramCacheKey = () => 'sol' + type;
   if (type == 6) {
@@ -141,4 +151,17 @@ export function sol(type) {
 }
 export function simple(double) {
   return new T.MeshStandardMaterial({vertexColors: true, roughness: 0.92, flatShading: true, side: double ? T.DoubleSide : T.FrontSide});
+}
+/** retire un objet (arbre, mobilier) du côté photo du volet */
+export function voile(m) {
+  const f = m.onBeforeCompile,
+    cle = f.toString();
+  m.onBeforeCompile = (s, r) => {
+    f.call(m, s, r);
+    s.uniforms.uVolet = U.volet;
+    s.fragmentShader =
+      'uniform float uVolet;\n' +
+      s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(gl_FragCoord.x>uVolet)discard;');
+  };
+  m.customProgramCacheKey = () => 'voile' + cle;
 }
