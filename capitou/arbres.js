@@ -106,6 +106,7 @@ function houppier(n, forme, taille) {
   return g;
 }
 export const vent = {value: 0};
+export const feuille = {value: 1};
 export function plante(L, leger) {
   const G = new T.Group(),
     tf = feuilles(false),
@@ -134,6 +135,7 @@ export function plante(L, leger) {
       m = new T.MeshStandardMaterial({map: d.t, alphaTest: 0.42, side: T.DoubleSide, vertexColors: true, roughness: 0.9});
     m.onBeforeCompile = s => {
       s.uniforms.uV = vent;
+      s.uniforms.uFeuille = feuille;
       s.vertexShader =
         'uniform float uV;\n' +
         s.vertexShader.replace(
@@ -144,6 +146,9 @@ export function plante(L, leger) {
         '#include <normal_fragment_begin>',
         'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;float faceDirection=1.;',
       );
+      // le feuillage se signale aux filtres par sa transparence (feuille, réglée par filtres.js) : ses milliers d'arêtes y sont adoucies
+      s.fragmentShader =
+        'uniform float uFeuille;\n' + s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.a=uFeuille;');
     };
     const I = new T.InstancedMesh(d.g, m, A.length);
     A.forEach((a, i) => {

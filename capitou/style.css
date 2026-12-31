@@ -97,7 +97,8 @@ nav {
   gap: 6px;
 }
 nav button,
-#bReg {
+#bReg,
+#bFil {
   flex: none;
   background: var(--papier);
   border-radius: var(--r);
@@ -405,5 +406,62 @@ body:not(.pret) footer {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* filtres : la bande de vignettes, et son bouton, posé au-dessus des réglages sur un téléphone */
+#filtres {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+#filtres[hidden] {
+  display: none;
+}
+#filtres::-webkit-scrollbar {
+  display: none;
+}
+#filtres button {
+  flex: none;
+  width: 74px;
+  padding: 3px 0 2px;
+  border-radius: 9px;
+  text-align: center;
+}
+#filtres canvas {
+  display: block;
+  width: 62px;
+  height: 62px;
+  margin: 0 auto 4px;
+  border-radius: 9px;
+  background: var(--trait);
+}
+#filtres span {
+  font-size: 12px;
+  line-height: 1.15;
+  display: block;
+  color: var(--doux);
+}
+#filtres button[aria-pressed='true'] canvas {
+  box-shadow:
+    0 0 0 2px var(--papier),
+    0 0 0 4px var(--rouille);
+}
+#filtres button[aria-pressed='true'] span {
+  color: var(--encre);
+  font-weight: 600;
+}
+#bFil.actif {
+  background: var(--rouille);
+  color: #fff;
+}
+@media (max-width: 560px) {
+  #bFil {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 10px);
   }
 }

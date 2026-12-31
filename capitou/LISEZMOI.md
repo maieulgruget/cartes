@@ -11,8 +11,14 @@ Trois habillages des façades :
 - **Dessiné** : la photo redressée puis nettoyée (ombres effacées, enduit aplati, voitures retirées quand c'est possible).
 - **Photo** : la photo redressée telle quelle.
 
+Et huit filtres, comme pour une photo (`filtres.js`) : crayon, plan bleu, aquarelle, maquette blanche, doré, miniature, noir et blanc,
+ancien. L'image est dessinée à part puis reprise d'un coup ; les données ne changent pas. Au crayon, en plan bleu ou en blanc, la
+maquette se présente pour ce qu'elle est, un dessin et non un relevé. Les traits viennent des profondeurs : une arête est l'endroit
+où deux faces voisines n'ont pas la même orientation.
+
 Adresse d'une vue : `?lieu=` (`avenue`, `place`, `monument`, `ruelle`, `cafe`, `eglise`, `pain`, `sud`), `&heure=20.5`, `&hab=1`
-(dessiné) ou `2` (photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé).
+(dessiné) ou `2` (photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé), `&filtre=`
+(`crayon`, `plan`, `aquarelle`, `blanche`, `dore`, `miniature`, `noir`, `ancien`).
 
 ## Comment c'est fait
 

@@ -4,13 +4,14 @@ import {U, mur, toit, sol, simple} from './matieres.js';
 import {construit, NOMS, PAN} from './mobilier.js';
 import {plante, vent} from './arbres.js';
 import {facades} from './volumes.js';
+import {FILTRES, filtreur} from './filtres.js';
 
 const $ = s => document.querySelector(s),
   tactile = matchMedia('(pointer:coarse)').matches,
   leger = tactile || innerWidth < 700,
   D = 'donnees/',
   P = new URLSearchParams(location.search);
-const etat = {mode: 'pied', hab: 0, heure: +(P.get('heure') || 10.5), prov: false, mob: true, arb: true, lampes: true};
+const etat = {mode: 'pied', hab: 0, heure: +(P.get('heure') || 10.5), prov: false, mob: true, arb: true, lampes: true, fil: 0};
 const R = new T.WebGLRenderer({canvas: $('#vue'), antialias: true, powerPreference: 'high-performance'});
 R.outputColorSpace = T.SRGBColorSpace;
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(
@@ -443,6 +444,7 @@ function mode(m, saut = true) {
     const a = ((cap + 180) * Math.PI) / 180;
     const fin = orb.target.clone().add(new T.Vector3(Math.sin(a) * 105, Math.cos(a) * 105, 92));
     cam.fov = 45;
+    cam.near = 1.5; // de haut, rien n'est à moins de 18 m : les profondeurs y gagnent en finesse
     cam.updateProjectionMatrix();
     if (saut) tr = {a: c, b: fin, q: cam.quaternion.clone(), t: 0};
     else {
@@ -453,6 +455,7 @@ function mode(m, saut = true) {
   } else {
     orb.enabled = false;
     cam.fov = 68;
+    cam.near = 0.08;
     cam.updateProjectionMatrix();
     if (saut) {
       let [x, y] = [orb.target.x, orb.target.y];
@@ -764,10 +767,42 @@ for (const k in LIEUX) {
   };
   $('#lieux').append(b);
 }
+const panneau = (id, b, v) => {
+  $(id).hidden = !v;
+  $(b).ariaExpanded = v;
+};
 $('#bReg').onclick = () => {
-  const r = $('#reglages');
-  r.hidden = !r.hidden;
-  $('#bReg').ariaExpanded = !r.hidden;
+  panneau('#filtres', '#bFil', false);
+  panneau('#reglages', '#bReg', $('#reglages').hidden);
+};
+// ---- filtres : une vignette de la vue courante par filtre, comme sur un téléphone
+const filtre = filtreur(R, S, cam, leger);
+function filtrer(i) {
+  etat.fil = i;
+  pr = Math.min(devicePixelRatio, leger ? 1.7 : 2); // la finesse, baissée si l'image saccade, repart de zéro à chaque filtre
+  nI = 0;
+  moy = 16;
+  R.setPixelRatio(pr);
+  taille();
+  document.querySelectorAll('#filtres button').forEach((b, k) => (b.ariaPressed = k == i));
+  $('#bFil').classList.toggle('actif', i > 0);
+  reveille();
+}
+FILTRES.forEach((f, i) => {
+  const b = document.createElement('button'),
+    s = document.createElement('span');
+  b.type = 'button';
+  s.textContent = f.n;
+  b.append(document.createElement('canvas'), s);
+  b.ariaPressed = i == 0;
+  b.onclick = () => filtrer(i);
+  $('#filtres').append(b);
+});
+$('#bFil').onclick = () => {
+  const v = $('#filtres').hidden;
+  panneau('#reglages', '#bReg', false);
+  panneau('#filtres', '#bFil', v);
+  if (v) filtre.vignettes([...document.querySelectorAll('#filtres canvas')]);
 };
 let derRue = 0;
 function nomRue(t) {
@@ -798,7 +833,9 @@ let eveil = 0,
   der = 0,
   moy = 16,
   nI = 0;
+let pret = false; // un téléphone peut changer la taille de la fenêtre pendant le chargement : rien ne se dessine avant la fin
 function reveille(ms = 2500) {
+  if (!pret) return;
   const t = performance.now() + ms;
   if (t > eveil) eveil = t;
   if (!der) {
@@ -844,7 +881,10 @@ function boucle(t) {
     });
   } else ptl.forEach(p => (p.intensity = 0));
   nomRue(t);
-  R.render(S, cam);
+  if (etat.fil) {
+    const c = R.domElement;
+    filtre.rendre(etat.fil, c.width, c.height, pr);
+  } else R.render(S, cam);
   moy += (dt * 1000 - moy) * 0.05;
   if (++nI > 90 && moy > 38 && pr > 0.8) {
     pr = Math.max(0.8, pr * 0.85);
@@ -864,6 +904,7 @@ function taille() {
 addEventListener('resize', taille);
 charge()
   .then(() => {
+    pret = true;
     taille();
     $('#heure').value = etat.heure;
     heure();
@@ -871,6 +912,13 @@ charge()
     if (P.get('vue') == '1') mode('vue', false);
     if (P.has('hab')) habille(+P.get('hab'));
     if (P.get('prov') == '1') $('#bProv').click();
+    if (P.get('filtre'))
+      filtrer(
+        Math.max(
+          0,
+          FILTRES.findIndex(f => f.k == P.get('filtre')),
+        ),
+      );
     heure();
     document.body.classList.add('pret');
     $('#nF').textContent = J.stats.releves;
@@ -890,6 +938,8 @@ charge()
       mode,
       heure,
       habille,
+      filtrer,
+      filtre,
       pose(x, y, c, s, h) {
         cam.position.set(x, y, h ?? hPied(x, y) + oeil);
         cap = c;
