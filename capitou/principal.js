@@ -1,17 +1,17 @@
 import * as T from "./lib/three.module.js";
 import {OrbitControls} from "./lib/OrbitControls.js";
-import {U, mur, toit, sol, simple} from './matieres.js';
+import {U, mur, toit, sol, simple, voile} from './matieres.js';
 import {construit, NOMS, PAN} from './mobilier.js';
 import {plante, vent} from './arbres.js';
 import {facades} from './volumes.js';
-import {FILTRES, filtreur} from './filtres.js';
 
 const $ = s => document.querySelector(s),
   tactile = matchMedia('(pointer:coarse)').matches,
   leger = tactile || innerWidth < 700,
+  detaille = !leger || devicePixelRatio >= 3, // les téléphones récents supportent les grandes images
   D = 'donnees/',
   P = new URLSearchParams(location.search);
-const etat = {mode: 'pied', hab: 0, heure: +(P.get('heure') || 10.5), prov: false, mob: true, arb: true, lampes: true, fil: 0};
+const etat = {mode: 'pied', hab: 0, heure: +(P.get('heure') || 10.5), prov: false, mob: true, arb: true, lampes: true, photo: false, volet: 0.5};
 const R = new T.WebGLRenderer({canvas: $('#vue'), antialias: true, powerPreference: 'high-performance'});
 R.outputColorSpace = T.SRGBColorSpace;
 T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace(
@@ -130,10 +130,10 @@ async function charge() {
     lire('facades.json').then(r => r.json()),
   ]);
   total = 4;
-  const od = await tex('ortho_d.webp');
+  const [od, tt] = await Promise.all([tex('ortho_d.webp'), tex(`toits_${detaille ? 4096 : 2048}.webp`)]);
   pas(1);
   U.orthoD.value = od;
-  U.ortho.value = od;
+  U.toits.value = tt;
   const vide = new T.DataTexture(new Uint8Array([200, 190, 175, 255]), 1, 1);
   vide.needsUpdate = true;
   for (let i = 0; i < J.pages; i++) pages.push({uPD: {value: vide}, uPP: {value: vide}});
@@ -171,6 +171,7 @@ async function charge() {
     const g = new T.BufferGeometry();
     g.setAttribute('position', at('t_p'));
     g.setAttribute('aC', at('t_c', true));
+    g.setAttribute('aT', at('t_t', true));
     g.setIndex(ind('t_i'));
     g.computeVertexNormals();
     toits = cent(new T.Mesh(g, toit()));
@@ -257,6 +258,7 @@ async function charge() {
     leger,
   );
   S.add(feuil);
+  for (const g of [mobil, feuil]) g.traverse(o => [o.material].flat().forEach(m => m && !m.userData.voile && ((m.userData.voile = true), voile(m))));
   eclairage();
   pas(1);
 }
@@ -621,6 +623,11 @@ const ray = new T.Raycaster(),
 const jour = d => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 const lien = i => `https://api.panoramax.xyz/?focus=pic&pic=${i}`;
 function touche(x, y) {
+  if (etat.photo && x / innerWidth > etat.volet)
+    return montre(
+      'Photo aérienne',
+      '<p>Ortho THR des Alpes-Maritimes, 5 cm par pixel, prises de vue de 2024. Les murs restent ceux de la maquette.</p><p class="s">Source : Région Sud, Datasud</p>',
+    );
   const m = new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(m, cam);
   const o = ray.ray.origin,
@@ -672,7 +679,7 @@ function ficheObjet(o) {
       `</ul><p><a target="_blank" rel="noopener" href="${lien(encodeURIComponent(o.pan[0].ph))}">Voir la photo sur Panoramax</a></p>`;
   }
   if (o.t == 'arbre')
-    c = `<p>Environ ${String(o.h).replace('.', ',')} m de haut, ${String((o.r * 2).toFixed(0))} m de large.</p><p class="n">L’espèce n’est pas connue : le feuillage est dessiné.</p>`;
+    c = `<p>Environ ${String(o.h).replace('.', ',')} m de haut, ${String((o.r * 2).toFixed(0))} m de large.</p><p class="n">${o.nu ? 'Sans feuilles sur la photo aérienne d’hiver : arbre à feuillage caduc. ' : ''}L’espèce n’est pas connue : le feuillage est dessiné.</p>`;
   if (['kiosque', 'monument', 'colonne', 'abribus', 'lampadaire', 'banc', 'totem'].includes(o.t)) c = '<p class="n">Forme simplifiée d’après les photos.</p>';
   montre(NOMS[o.t] || o.t, c + `<p class="s">Position : ${E(o.src)}</p>`);
 }
@@ -702,8 +709,7 @@ async function habille(k) {
     $('#hab').classList.add('att');
     const t = leger ? 1024 : 2048,
       n = k == 1 ? 'fd' : 'fp',
-      [o, ...q] = await Promise.all([k == 2 ? tex('ortho.webp') : null, ...pages.map((_, i) => tex(`${n}${i}_${t}.webp`))]);
-    if (o) U.ortho.value = o;
+      q = await Promise.all(pages.map((_, i) => tex(`${n}${i}_${t}.webp`)));
     q.forEach((x, i) => (pages[i][k == 1 ? 'uPD' : 'uPP'].value = x));
     charge1[k] = 1;
     $('#hab').classList.remove('att');
@@ -767,42 +773,43 @@ for (const k in LIEUX) {
   };
   $('#lieux').append(b);
 }
-const panneau = (id, b, v) => {
-  $(id).hidden = !v;
-  $(b).ariaExpanded = v;
-};
 $('#bReg').onclick = () => {
-  panneau('#filtres', '#bFil', false);
-  panneau('#reglages', '#bReg', $('#reglages').hidden);
+  const r = $('#reglages');
+  r.hidden = !r.hidden;
+  $('#bReg').ariaExpanded = !r.hidden;
 };
-// ---- filtres : une vignette de la vue courante par filtre, comme sur un téléphone
-const filtre = filtreur(R, S, cam, leger);
-function filtrer(i) {
-  etat.fil = i;
-  pr = Math.min(devicePixelRatio, leger ? 1.7 : 2); // la finesse, baissée si l'image saccade, repart de zéro à chaque filtre
-  nI = 0;
-  moy = 16;
-  R.setPixelRatio(pr);
-  taille();
-  document.querySelectorAll('#filtres button').forEach((b, k) => (b.ariaPressed = k == i));
-  $('#bFil').classList.toggle('actif', i > 0);
+// ---- volet : la photo aérienne d'un côté, la maquette de l'autre
+const V = $('#volet');
+function volet(v) {
+  etat.volet = Math.max(0.02, Math.min(0.98, v));
+  V.style.left = etat.volet * 100 + '%';
+  V.setAttribute('aria-valuenow', Math.round(etat.volet * 100));
   reveille();
 }
-FILTRES.forEach((f, i) => {
-  const b = document.createElement('button'),
-    s = document.createElement('span');
-  b.type = 'button';
-  s.textContent = f.n;
-  b.append(document.createElement('canvas'), s);
-  b.ariaPressed = i == 0;
-  b.onclick = () => filtrer(i);
-  $('#filtres').append(b);
-});
-$('#bFil').onclick = () => {
-  const v = $('#filtres').hidden;
-  panneau('#reglages', '#bReg', false);
-  panneau('#filtres', '#bFil', v);
-  if (v) filtre.vignettes([...document.querySelectorAll('#filtres canvas')]);
+async function photo(v) {
+  etat.photo = v;
+  V.hidden = !v;
+  $('#bPhoto').ariaPressed = v;
+  if (v && !U.photo.value) {
+    $('#bPhoto').classList.add('att');
+    U.photo.value = await tex(`photo_${detaille ? 4096 : 2560}.webp`);
+    $('#bPhoto').classList.remove('att');
+  }
+  volet(etat.volet);
+}
+$('#bPhoto').onclick = () => photo(!etat.photo);
+V.onpointerdown = e => {
+  V.setPointerCapture(e.pointerId);
+  e.preventDefault();
+};
+V.onpointermove = e => V.hasPointerCapture(e.pointerId) && volet(e.clientX / innerWidth);
+V.onkeydown = e => {
+  const d = {ArrowLeft: -0.03, ArrowRight: 0.03}[e.key];
+  if (d) {
+    volet(etat.volet + d);
+    e.preventDefault();
+    e.stopPropagation();
+  }
 };
 let derRue = 0;
 function nomRue(t) {
@@ -881,10 +888,8 @@ function boucle(t) {
     });
   } else ptl.forEach(p => (p.intensity = 0));
   nomRue(t);
-  if (etat.fil) {
-    const c = R.domElement;
-    filtre.rendre(etat.fil, c.width, c.height, pr);
-  } else R.render(S, cam);
+  U.volet.value = etat.photo && U.photo.value ? etat.volet * R.domElement.width : 1e6;
+  R.render(S, cam);
   moy += (dt * 1000 - moy) * 0.05;
   if (++nI > 90 && moy > 38 && pr > 0.8) {
     pr = Math.max(0.8, pr * 0.85);
@@ -912,13 +917,10 @@ charge()
     if (P.get('vue') == '1') mode('vue', false);
     if (P.has('hab')) habille(+P.get('hab'));
     if (P.get('prov') == '1') $('#bProv').click();
-    if (P.get('filtre'))
-      filtrer(
-        Math.max(
-          0,
-          FILTRES.findIndex(f => f.k == P.get('filtre')),
-        ),
-      );
+    if (P.has('photo')) {
+      etat.volet = +P.get('photo') / 100 || 0.5;
+      photo(true);
+    }
     heure();
     document.body.classList.add('pret');
     $('#nF').textContent = J.stats.releves;
@@ -938,8 +940,8 @@ charge()
       mode,
       heure,
       habille,
-      filtrer,
-      filtre,
+      photo,
+      volet,
       pose(x, y, c, s, h) {
         cam.position.set(x, y, h ?? hPied(x, y) + oeil);
         cap = c;
