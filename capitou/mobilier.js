@@ -268,6 +268,15 @@ export const NOMS = {
   totem: 'Enseigne de la pharmacie',
   jeune_arbre: 'Jeune arbre tuteuré',
   arbre: 'Arbre',
+  // volumes d'un relevé : le nom vient de leur taille
+  volume: 'Objet',
+  jardiniere: 'Jardinière ou bac',
+  muret: 'Muret',
+  conteneur: 'Conteneur',
+  poteau: 'Poteau ou mât',
+  haie: 'Haie ou massif',
+  table: 'Table ou terrasse',
+  autre: 'Objet à préciser',
 };
 export const PAN = {
   B1: 'sens interdit',
@@ -588,6 +597,21 @@ export function construit(L, sol) {
           D.boite(-0.18, s * 0.75, 0.4, 0.05, 0.06, 0.5, '#2f3a33');
         }
         break;
+      case 'volume': {
+        // relevé d'un maillage : la taille et la couleur mesurées, dans une forme simple
+        const {l, w, h, c, g} = o;
+        if (g == 'potelet' || g == 'corbeille' || g == 'poteau') D.cone(0, 0, 0, h, Math.max(l, w) / 2, Math.max(l, w) / 2.2, 10, c);
+        else if (g == 'banc') {
+          D.boite(0, 0, 0.4, l, h > 0.62 ? 0.42 : w, 0.07, c);
+          for (const s of [-1, 1]) D.boite(s * (l / 2 - 0.2), 0, 0, 0.08, Math.min(w, 0.42) * 0.8, 0.4, '#4b4b4a');
+          if (h > 0.62) D.boite(0, w / 2 - 0.05, 0.47, l, 0.05, h - 0.47, c);
+        } else if (g == 'haie') D.boite(0, 0, 0, l, w, h, '#4c6b3a');
+        else if (g == 'jardiniere') {
+          D.boite(0, 0, 0, l, w, h * 0.7, c);
+          D.boite(0, 0, h * 0.7, l * 0.88, w * 0.8, h * 0.3, '#56743f');
+        } else D.boite(0, 0, 0, l, w, h, c);
+        break;
+      }
       case 'totem': {
         // enseigne de pharmacie : panneau d'orientation et croix
         const f = '#26463c';

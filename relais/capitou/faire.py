@@ -11,7 +11,7 @@ import os,shutil,subprocess,sys,time
 ICI=os.path.dirname(os.path.abspath(__file__));SITE=os.path.join(ICI,'..','..','capitou','donnees')
 ETAPES=[('prendre','commune, routes, noms de rues'),('relief','relief LiDAR HD, photo aérienne de l\'IGN'),('thr','photo aérienne à 5 cm'),('couverture','inventaire des photos de rue'),('photos','photos de rue du secteur'),
  ('murs','bâtiments, et murs vus par une photo'),('bati','murs, toits en pans, cheminées'),('pose','calage des photos sur la ligne des toits'),('pose2','calage, deuxième passe'),('ajuste2','calage d\'ensemble'),('resection','calage des photos en désaccord'),
- ('facades','choix des photos par mur'),('hd','photos en pleine définition'),('solphoto','sol vu par les photos'),('sol','chaussées, trottoirs, place'),('textures','façades redressées et fondues'),('rendre','façades dessinées'),
+ ('facades','choix des photos par mur'),('hd','photos en pleine définition'),('solphoto','sol vu par les photos'),('sol','chaussées, trottoirs, place'),('textures','façades redressées et fondues'),('rendre','qualité des photos et teinte des enduits'),
  ('panneaux','panneaux, par croisement des détections'),('mobilier','mobilier et arbres'),('toits','toits d\'après la photo à 5 cm'),('ombre','photo aérienne sans ses ombres'),('sols','enrobé et marquages'),('export','fichiers de la page')]
 SCRIPT=dict(murs='murs_vus.py');ARG=dict(toits=['planche'])
 def main():

@@ -28,7 +28,7 @@ l'IGN, la Région Sud et Panoramax.
 | `prendre`, `relief`, `thr`, `couverture`, `photos` | télécharger |
 | `murs`, `bati` | murs, toits en pans, cheminées |
 | `pose`, `pose2`, `ajuste2`, `resection` | caler les photos de rue sur la ligne des toits, puis entre elles |
-| `facades`, `hd`, `textures`, `rendre` | redresser, fondre et nettoyer les façades |
+| `facades`, `hd`, `textures`, `rendre` | redresser et fondre les photos de façades, juger leur qualité, lire la teinte des enduits |
 | `solphoto`, `sol` | mosaïque du sol, chaussées, trottoirs, place, bordures |
 | `panneaux`, `mobilier` | panneaux, mobilier, arbres |
 | `toits`, `ombre`, `sols` | ce qui vient de la photo aérienne : toits, ombres retirées, enrobé et marquages |

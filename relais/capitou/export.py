@@ -39,22 +39,20 @@ def tuile_(ib):
     b=F.BAT[ib];q=b['pol'].buffer(-.3);x0,y0,x1,y1=b['pol'].bounds;a=ortho[max(0,int((240-y1)*5)):int((240-y0)*5)+1,max(0,int((x0+240)*5)):int((x1+240)*5)+1];yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]];ms=shapely.contains_xy(q if not q.is_empty else b['pol'],x0+(xx+.5)/5,y1-(yy+.5)/5);col=np.median(a[ms],0) if ms.sum()>5 else np.array([110,120,150]);pente=max(np.hypot(*c[:2]) for c in b['plans']);r=col[2]/max(col[0],1);return 1 if (pente>.13 and r>1.12) or r>1.45 else 0
 TUI=[tuile_(ib) for ib in range(len(F.BAT))]
 CMUR={(ib,im):(QM.get((ib,im)) if (ib,im) in QM else corrige(OK[(ib,im)][2]) if (ib,im) in OK else COUL[ib]) for ib,b in enumerate(F.BAT) for im in range(len(b['murs']))}
-# planches
+# planches de photos : la photo de rue redressée, sur les murs qui en ont une bonne
 P=rectpack.newPacker(rotation=False,sort_algo=rectpack.SORT_LSIDE);T=2048;pad=3;IM={}
 for c,(d,ok,cib,q,dans) in OK.items():
-    ppm=X[c][0];raw=X[c][1];f=corrige(cib)/np.maximum(cib,1);m_=F.BAT[c[0]]['murs'][c[1]];z_=float(np.max(m_['haut']))+.1-(np.arange(raw.shape[0])+.5)/ppm-m_['zsol'];pl_=X[c][5];raw=TX.retouche(c,raw,np.ones(raw.shape[:2],'u1'),np.zeros(raw.shape[:2],'u1'),pl_[0] if pl_ is not None else cib,z_,ppm)[0]
-    if np.abs(f-1).max()>.02:d=np.clip(d*f[None,None],0,255).astype('u1')
-    H,W=d.shape[:2];e=min(1.,(T-2*pad)/W,(T-2*pad)/H);w,h=max(4,int(W*e)),max(4,int(H*e));IM[c]=(cv2.resize(d,(w,h),interpolation=cv2.INTER_AREA),cv2.resize(raw,(w,h),interpolation=cv2.INTER_AREA));P.add_rect(w+2*pad,h+2*pad,rid=c)
+    ppm=X[c][0];raw=X[c][1];m_=F.BAT[c[0]]['murs'][c[1]];z_=float(np.max(m_['haut']))+.1-(np.arange(raw.shape[0])+.5)/ppm-m_['zsol'];pl_=X[c][5];raw=TX.retouche(c,raw,np.ones(raw.shape[:2],'u1'),np.zeros(raw.shape[:2],'u1'),pl_[0] if pl_ is not None else cib,z_,ppm)[0]
+    H,W=d.shape[:2];e=min(1.,(T-2*pad)/W,(T-2*pad)/H);w,h=max(4,int(W*e)),max(4,int(H*e));IM[c]=cv2.resize(raw,(w,h),interpolation=cv2.INTER_AREA);P.add_rect(w+2*pad,h+2*pad,rid=c)
 for _ in range(14):P.add_bin(T,T)
-P.pack();pages=[(np.full((T,T,3),200,'u1'),np.full((T,T,3),200,'u1')) for _ in range(len(P))];UV={}
+P.pack();pages=[np.full((T,T,3),200,'u1') for _ in range(len(P))];UV={}
 for ip,x,y,w,h,c in P.rect_list():
-    for k in(0,1):pages[ip][k][y:y+h,x:x+w]=cv2.copyMakeBorder(IM[c][k],pad,pad,pad,pad,cv2.BORDER_REPLICATE)
+    pages[ip][y:y+h,x:x+w]=cv2.copyMakeBorder(IM[c],pad,pad,pad,pad,cv2.BORDER_REPLICATE)
     UV[c]=(ip,(x+pad)/T,(y+pad)/T,(x+w-pad)/T,(y+h-pad)/T)
 print('planches',len(pages),'placees',len(UV),'/',len(OK));t=0
-for i,(a,b) in enumerate(pages):
-    for n,im in(('d',a),('p',b)):
-        for s,q in((T,80),(T//2,78)):
-            fn=f"{OUT}/f{n}{i}_{s}.webp";cv2.imwrite(fn,cv2.resize(im,(s,s),interpolation=cv2.INTER_AREA) if s!=T else im,[cv2.IMWRITE_WEBP_QUALITY,q]);t+=os.path.getsize(fn)
+for i,im in enumerate(pages):
+    for s,q in((T,80),(T//2,78)):
+        fn=f"{OUT}/fp{i}_{s}.webp";cv2.imwrite(fn,cv2.resize(im,(s,s),interpolation=cv2.INTER_AREA) if s!=T else im,[cv2.IMWRITE_WEBP_QUALITY,q]);t+=os.path.getsize(fn)
 print('poids planches %.1f Mo'%(t/1e6))
 def maille_toit(ib):
     """Toit d'un bâtiment : sommets, triangles et bords libres. Là où deux pans sont à des hauteurs différentes, un petit mur vertical les relie."""
@@ -147,7 +145,7 @@ for ib,b in enumerate(F.BAT):
 for pg,g in G.items():
     k='m%d'%pg if pg>=0 else 'mr';met(k+'_p',cm(g['p']),'<i2');met(k+'_u',np.round(np.array(g['u'])*100),'<i2');met(k+'_a',np.round(np.array(g['a'])*np.array([10,10,1,1])),'<i2');met(k+'_c',np.clip(g['c'],0,255),'<u1');met(k+'_t',np.round(np.array(g['t'])*65535).clip(0,65535),'<u2');met(k+'_i',g['i'],'<u4');met(k+'_b',g['b'],'<u2');met(k+'_h',np.round(np.array(g['h'])*100).clip(0,65535),'<u2')
 # façades en volume : modèle paramétrique, et bandes d'une autre teinte découpées sous la ligne du toit
-MD,BD=RV.modele(ELEM,CMUR,F.BAT);json.dump(MD,open(OUT+'/facades.json','w',encoding='utf8'),separators=(',',':'),ensure_ascii=False);print('facades.json %.0f ko'%(os.path.getsize(OUT+'/facades.json')/1e3),'murs',len(MD['murs']),'bandes',BD['n']//4)
+MD,BD=RV.modele(ELEM,CMUR,F.BAT,set(UV));json.dump(MD,open(OUT+'/facades.json','w',encoding='utf8'),separators=(',',':'),ensure_ascii=False);print('facades.json %.0f ko'%(os.path.getsize(OUT+'/facades.json')/1e3),'murs',len(MD['murs']),'bandes',BD['n']//4)
 for k_,t_,f_ in(('p','<i2',lambda a:cm(a)),('u','<i2',lambda a:np.round(np.array(a)*100)),('a','<i2',lambda a:np.round(np.array(a)*np.array([10,10,1,1]))),('c','<u1',lambda a:np.clip(a,0,255)),('i','<u4',lambda a:a),('h','<u2',lambda a:np.round(np.array(a)*100).clip(0,65535))):met('b_'+k_,f_(BD[k_]),t_)
 # toits, rives et sous-faces
 p,cc,ix,bb,n=[],[],[],[],0;rp,ri,rc,rn=[],[],[],0

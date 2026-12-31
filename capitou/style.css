@@ -225,7 +225,8 @@ footer > * {
   display: none;
   position: fixed;
   left: max(18px, env(safe-area-inset-left));
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 112px);
+  bottom: calc(var(--bas, 124px) + 12px); /* --bas : haut de ce qui est ouvert en bas de l'écran, tenu à jour par principal.js */
+  transition: bottom 0.18s;
   width: 112px;
   height: 112px;
   border-radius: 50%;
@@ -252,7 +253,7 @@ footer > * {
   position: fixed;
   left: 50%;
   transform: translateX(-50%);
-  bottom: calc(max(12px, env(safe-area-inset-bottom)) + 236px);
+  bottom: calc(var(--bas, 124px) + 136px);
   background: rgba(30, 42, 51, 0.82);
   color: #fff;
   padding: 9px 15px;
@@ -270,8 +271,18 @@ body:not(.pret) #aide {
 }
 @media (pointer: fine) {
   #aide {
-    bottom: 122px;
+    bottom: calc(var(--bas, 108px) + 14px);
   }
+}
+body[data-mode='vue'] #aide {
+  bottom: calc(var(--bas, 124px) + 14px);
+}
+.fort {
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 9px;
+  background: var(--rouille);
+  color: #fff;
 }
 #fiche,
 #infos {
@@ -421,6 +432,10 @@ footer {
   margin-left: -22px;
   cursor: ew-resize;
   touch-action: none;
+  pointer-events: none;
+}
+#volet i {
+  pointer-events: auto;
 }
 #volet::before {
   content: '';

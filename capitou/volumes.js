@@ -170,18 +170,21 @@ export function facades(F) {
     mailles = new Map(),
     pal = F.pal.map(lin),
     textes = [];
-  const maille = (x, y) => {
-    const k = Math.floor(x / MAILLE) + ',' + Math.floor(y / MAILLE);
+  const sous = [new T.Group(), new T.Group()]; // murs sans photo ; murs qui en ont une, masqués quand on la montre
+  groupe.add(...sous);
+  groupe.userData.photo = sous[1];
+  const maille = (x, y, ph) => {
+    const k = Math.floor(x / MAILLE) + ',' + Math.floor(y / MAILLE) + ',' + ph;
     let m = mailles.get(k);
-    if (!m) mailles.set(k, (m = {b: [], o: [], g: []}));
+    if (!m) mailles.set(k, (m = {b: [], o: [], g: [], ph}));
     return m;
   };
   let nb = 0;
-  for (const [ib, lu, ax, ay, ux, uy, zs, L, cm, E] of F.murs) {
+  for (const [ib, lu, ax, ay, ux, uy, zs, L, cm, E, ph = 0] of F.murs) {
     const nx = uy,
       ny = -ux,
       mur = pal[cm],
-      M = maille(ax + (ux * L) / 2, ay + (uy * L) / 2);
+      M = maille(ax + (ux * L) / 2, ay + (uy * L) / 2, ph);
     const P = (x, z, d) => [ax + ux * x + nx * d, ay + uy * x + ny * d, zs + z];
     // boîte : centre, tailles (le long du mur, en saillie, en hauteur), inclinaison autour du mur, couleur, style
     const boite = (x, z, d, l, p, h, c, st = 0, inc = 0, sd = 0) => {
@@ -271,8 +274,8 @@ export function facades(F) {
       else if (t == 'M') for (let i = 0; i < 5; i++) boite(x, z + (h * (i + 0.5)) / 5, 0.12 + (4 - i) * 0.14, l, 0.24 + (4 - i) * 0.28, h / 5, c, 3);
       else if (t == 'E') {
         boite(x, z + h / 2, 0.045, l, 0.07, h, c, 0);
-        if (st) textes.push({t: st, c: F.pal[ki], q: [P(x - l / 2, z, 0.086), P(x + l / 2, z, 0.086)], l, h, b: c});
-      } else if (t == 'V') textes.push({t: st, c: F.pal[ki], q: [P(x - l / 2, z, (mi || 130) / 100), P(x + l / 2, z, (mi || 130) / 100)], l, h, b: c}); // texte sur le lambrequin d'un store
+        if (st) textes.push({ph, t: st, c: F.pal[ki], q: [P(x - l / 2, z, 0.086), P(x + l / 2, z, 0.086)], l, h, b: c});
+      } else if (t == 'V') textes.push({ph, t: st, c: F.pal[ki], q: [P(x - l / 2, z, (mi || 130) / 100), P(x + l / 2, z, (mi || 130) / 100)], l, h, b: c}); // texte sur le lambrequin d'un store
     }
   }
   const sph = (l, r) => {
@@ -302,12 +305,12 @@ export function facades(F) {
     l.forEach((e, i) => a.set(e[1], i * 3));
     o.instanceColor = new T.InstancedBufferAttribute(a, 3);
   };
-  const pose = (o, l, r) => {
+  const pose = (o, l, r, ph) => {
     matrice(o, l);
     o.boundingSphere = sph(l, r);
     o.matrixAutoUpdate = false;
     o.receiveShadow = true;
-    groupe.add(o);
+    sous[ph].add(o);
     return o;
   };
   let n = {b: 0, o: 0, g: 0};
@@ -318,29 +321,29 @@ export function facades(F) {
       attr(g, 'iK', M.o, 2);
       attr(g, 'iC', M.o, 3);
       attr(g, 'iM', M.o, 4);
-      pose(new T.InstancedMesh(g, mb, M.o.length), M.o, 3);
+      pose(new T.InstancedMesh(g, mb, M.o.length), M.o, 3, M.ph);
       n.o += M.o.length;
     }
     if (M.b.length) {
       const g = cube.clone();
       attr(g, 'iT', M.b, 2);
-      const o = pose(new T.InstancedMesh(g, mc, M.b.length), M.b, 5);
+      const o = pose(new T.InstancedMesh(g, mc, M.b.length), M.b, 5, M.ph);
       teinte(o, M.b);
       o.castShadow = true;
       n.b += M.b.length;
     }
     if (M.g.length) {
-      const o = pose(new T.InstancedMesh(plan, mg, M.g.length), M.g, 5);
+      const o = pose(new T.InstancedMesh(plan, mg, M.g.length), M.g, 5, M.ph);
       teinte(o, M.g);
       o.renderOrder = 3;
       n.g += M.g.length;
     }
   }
-  if (textes.length) groupe.add(enseignes(textes));
-  groupe.userData = {...n, baies: nb};
+  if (textes.length) enseignes(textes).forEach((o, ph) => o && sous[ph].add(o));
+  Object.assign(groupe.userData, n, {baies: nb});
   return groupe;
 }
-// ---- enseignes : une seule image pour tous les textes
+// ---- enseignes : une seule image pour tous les textes, et deux lots, comme les façades
 function enseignes(L) {
   const R = 64,
     W = 1024,
@@ -349,10 +352,7 @@ function enseignes(L) {
   t.width = W;
   t.height = H;
   const g = t.getContext('2d'),
-    p = [],
-    u = [],
-    ix = [],
-    no = [];
+    lots = [0, 1].map(() => ({p: [], u: [], ix: [], no: []}));
   g.fillStyle = '#fff';
   g.fillRect(0, 0, W, H);
   g.textAlign = 'center';
@@ -369,7 +369,8 @@ function enseignes(L) {
     do g.font = police.replace('#', s--);
     while (g.measureText(e.t).width > larg * 0.92 && s > 12);
     g.fillText(e.t, larg / 2, y + R / 2 + 2);
-    const k = p.length / 3,
+    const {p, u, ix, no} = lots[e.ph],
+      k = p.length / 3,
       [a, b] = e.q,
       u1 = larg / W,
       v0 = 1 - (y + R - 1) / H,
@@ -384,14 +385,17 @@ function enseignes(L) {
   const x = new T.CanvasTexture(t);
   x.colorSpace = T.SRGBColorSpace;
   x.anisotropy = 8;
-  const q = new T.BufferGeometry();
-  q.setAttribute('position', new T.Float32BufferAttribute(p, 3));
-  q.setAttribute('uv', new T.Float32BufferAttribute(u, 2));
-  q.setAttribute('normal', new T.Float32BufferAttribute(no, 3));
-  q.setIndex(ix);
-  const m = new T.MeshStandardMaterial({map: x, emissiveMap: x, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.8}),
-    o = new T.Mesh(q, m);
-  o.receiveShadow = true;
-  o.userData.enseignes = m;
-  return o;
+  const m = new T.MeshStandardMaterial({map: x, emissiveMap: x, emissive: '#ffffff', emissiveIntensity: 0, roughness: 0.8});
+  return lots.map(({p, u, ix, no}) => {
+    if (!ix.length) return null;
+    const q = new T.BufferGeometry();
+    q.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+    q.setAttribute('uv', new T.Float32BufferAttribute(u, 2));
+    q.setAttribute('normal', new T.Float32BufferAttribute(no, 3));
+    q.setIndex(ix);
+    const o = new T.Mesh(q, m);
+    o.receiveShadow = true;
+    o.userData.enseignes = m;
+    return o;
+  });
 }
