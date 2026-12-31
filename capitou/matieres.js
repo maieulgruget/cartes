@@ -6,9 +6,11 @@ export const U = {
   prov: {value: 0},
   nuit: {value: 0},
   lampes: {value: 1},
-  orthoD: {value: null}, // photo aérienne adoucie, pour les jardins
+  orthoD: {value: null}, // couleurs du sol, d'après la photo aérienne
+  marques: {value: null}, // marquages au sol et pavage neuf
   toits: {value: null}, // planche des toits, d'après l'ortho THR
   photo: {value: null}, // la photo elle-même, pour comparer
+  objets: {value: 1}, // mobilier et arbres visibles aussi du côté photo
   volet: {value: 1e6}, // colonne de l'écran à partir de laquelle on voit la photo
   soleil: {value: new T.Vector3(0, 0, 1)},
   cielH: {value: new T.Color('#d3e3ee')},
@@ -59,12 +61,12 @@ function greffe(m, vs, vm, fs, fm, extra = {}) {
   m.onBeforeCompile = s => {
     Object.assign(
       s.uniforms,
-      {uMode: U.mode, uProv: U.prov, uNuit: U.nuit, uLampes: U.lampes, uOrthoD: U.orthoD, uToits: U.toits, uPhoto: U.photo, uVolet: U.volet},
+      {uMode: U.mode, uProv: U.prov, uNuit: U.nuit, uLampes: U.lampes, uOrthoD: U.orthoD, uMarques: U.marques, uToits: U.toits, uPhoto: U.photo, uVolet: U.volet},
       extra,
     );
     s.vertexShader = vs + '\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vm);
     s.fragmentShader =
-      'uniform float uMode,uProv,uNuit,uLampes,uVolet;uniform sampler2D uOrthoD,uToits,uPhoto;\n' +
+      'uniform float uMode,uProv,uNuit,uLampes,uVolet;uniform sampler2D uOrthoD,uMarques,uToits,uPhoto;\n' +
       BRUIT +
       fs +
       '\n' +
@@ -122,7 +124,7 @@ export function toit() {
 }
 export function sol(type) {
   const m = greffe(
-    base({flatShading: false, side: T.DoubleSide}),
+    base({flatShading: type == 5, side: T.DoubleSide}),
     `varying vec3 vW;` + (type == 6 ? `attribute float aJ;varying float vJ;` : ''),
     `vW=(modelMatrix*vec4(position,1.)).xyz;` + (type == 6 ? 'vJ=aJ;' : ''),
     `varying vec3 vW;` + (type == 6 ? 'varying float vJ;' : ''),
@@ -131,9 +133,10 @@ export function sol(type) {
    [
      // pavés de porphyre
      `vec2 q=mat2(.978,.208,-.208,.978)*p;float a=1.-smoothstep(.02,.09,f);float r=floor(q.y/.16);float x=q.x/.24+.5*mod(r,2.)+h1(r)*.4;vec2 k=vec2(floor(x),r);float h=h2(k);vec3 t=mix(vec3(.43,.395,.38),vec3(.56,.52,.49),h);t=mix(t,vec3(.55,.465,.40),step(.80,h2(k+7.)));t=mix(vec3(.50,.462,.44),t,a);vec2 g=abs(vec2(fract(x)-.5,fract(q.y/.16)-.5));float j=max(smoothstep(.445,.48,g.x),smoothstep(.41,.47,g.y));t=mix(t,vec3(.66,.62,.57),j*a*.8);c=lin(t*(.92+.16*gr));`,
-     `float n=vn(p*22.)*.5+vn(p*61.)*.5;c=lin(vec3(.335,.332,.342)*(.86+.2*gr+.14*(n-.5)*(1.-smoothstep(.02,.12,f))));`,
-     `vec2 q=mat2(.978,.208,-.208,.978)*p;float a=1.-smoothstep(.02,.1,f);float r=floor(q.y/.24);float x=q.x/.38+.5*mod(r,2.);vec2 k=vec2(floor(x),r);float h=h2(k);vec3 t=mix(vec3(.735,.715,.68),vec3(.80,.785,.755),mix(.5,h,a));vec2 g=abs(vec2(fract(x)-.5,fract(q.y/.24)-.5));float j=max(smoothstep(.465,.49,g.x),smoothstep(.45,.485,g.y));c=lin(mix(t,vec3(.57,.555,.53),j*a*.75)*(.93+.12*gr));`,
-     `float n=vn(p*30.)*.6+vn(p*85.)*.4;c=lin(vec3(.80,.735,.62)*(.88+.18*gr+.16*(n-.5)*(1.-smoothstep(.01,.08,f))));`,
+     // enrobé : nuances et marquages lus sur la photo aérienne
+     `float n=vn(p*22.)*.5+vn(p*61.)*.5;c=texture2D(uOrthoD,uv).rgb*(.9+.16*gr+.16*(n-.5)*(1.-smoothstep(.02,.12,f)));{vec2 m=texture2D(uMarques,uv).rg;float l=clamp(f*7.,.06,.5),u=.86+.2*vn(p*7.)*(1.-smoothstep(.03,.2,f));c=mix(c,lin(vec3(.92,.91,.89))*(.9+.14*gr),smoothstep(.5-l,.5+l,m.r)*u);c=mix(c,lin(vec3(.90,.72,.26))*(.9+.14*gr),smoothstep(.5-l,.5+l,m.g)*u);}`,
+     `vec2 q=mat2(.978,.208,-.208,.978)*p;float a=1.-smoothstep(.02,.1,f);float r=floor(q.y/.24);float x=q.x/.38+.5*mod(r,2.);vec2 k=vec2(floor(x),r);float h=h2(k);vec3 t=mix(vec3(.735,.715,.68),vec3(.80,.785,.755),mix(.5,h,a));vec2 g=abs(vec2(fract(x)-.5,fract(q.y/.24)-.5));float j=max(smoothstep(.465,.49,g.x),smoothstep(.45,.485,g.y));t=lin(mix(t,vec3(.57,.555,.53),j*a*.75)*(.93+.12*gr));float neuf=texture2D(uMarques,uv).b;if(neuf<.99){vec3 d=texture2D(uOrthoD,uv).rgb;float v=d.g-.5*(d.r+d.b);d=mix(d*1.04,lin(vec3(.50,.58,.36)*(.8+.35*gr)),smoothstep(.004,.03,v)*.6);d*=.93+.14*vn(p*9.)*(1.-smoothstep(.05,.3,f));t=mix(d,t,smoothstep(.4,.6,neuf));}c=t;`,
+     `float n=vn(p*30.)*.6+vn(p*85.)*.4;c=mix(lin(vec3(.80,.735,.62)),texture2D(uOrthoD,uv).rgb*1.02,.72)*(.9+.16*gr+.2*(n-.5)*(1.-smoothstep(.01,.08,f)));`,
      `vec3 d=texture2D(uOrthoD,uv).rgb;float v=d.g-.5*(d.r+d.b);c=mix(d*1.04,lin(vec3(.50,.58,.36)*(.8+.35*gr)),smoothstep(.004,.03,v)*.6);c*=.93+.14*vn(p*9.)*(1.-smoothstep(.05,.3,f));`,
      `c=lin(vec3(.78,.77,.75)*(.94+.1*gr));`,
      `c=lin(mix(vec3(.93,.92,.90),vec3(.90,.74,.30),vJ)*(.9+.14*gr));`,
@@ -152,16 +155,17 @@ export function sol(type) {
 export function simple(double) {
   return new T.MeshStandardMaterial({vertexColors: true, roughness: 0.92, flatShading: true, side: double ? T.DoubleSide : T.FrontSide});
 }
-/** retire un objet (arbre, mobilier) du côté photo du volet */
+/** du côté photo du volet, un objet (arbre, mobilier) n'apparaît que si on le demande */
 export function voile(m) {
   const f = m.onBeforeCompile,
     cle = f.toString();
   m.onBeforeCompile = (s, r) => {
     f.call(m, s, r);
     s.uniforms.uVolet = U.volet;
+    s.uniforms.uObjets = U.objets;
     s.fragmentShader =
-      'uniform float uVolet;\n' +
-      s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(gl_FragCoord.x>uVolet)discard;');
+      'uniform float uVolet,uObjets;\n' +
+      s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(gl_FragCoord.x>uVolet&&uObjets<.5)discard;');
   };
   m.customProgramCacheKey = () => 'voile' + cle;
 }

@@ -125,8 +125,8 @@ export function plante(L, leger) {
     tr = [];
   const par = {};
   for (const a of L) {
-    const e = a.t == 'jeune_arbre' ? 'jeune' : a.e;
-    (par[e] = par[e] || []).push(a.t == 'jeune_arbre' ? {...a, h: 4.6, r: 1.15} : a);
+    const e = a.t == 'jeune_arbre' || a.t == 'bac' ? 'jeune' : a.e;
+    (par[e] = par[e] || []).push(a.t == 'jeune_arbre' ? {...a, h: 4.6, r: 1.15} : a.t == 'bac' ? {...a, e: 'jeune', h: 4.2, r: 1.2, z: a.z + a.h - 0.1} : a);
   }
   for (const e in par) {
     const d = E[e] || E.feuillu,
@@ -154,7 +154,10 @@ export function plante(L, leger) {
       o.rotation.z = (a.x * 7.3 + a.y * 3.1) % 6.28;
       o.updateMatrix();
       I.setMatrixAt(i, o.matrix);
-      I.setColorAt(i, col.set(d.c[Math.floor(Math.abs(a.x * 13.7 + a.y * 5.3)) % d.c.length]).multiplyScalar(0.74 + 0.22 * (Math.abs(a.x * 3.3 + a.y * 9.1) % 1)));
+      I.setColorAt(
+        i,
+        col.set(a.c || d.c[Math.floor(Math.abs(a.x * 13.7 + a.y * 5.3)) % d.c.length]).multiplyScalar(0.74 + (a.c ? 0.12 : 0.22) * (Math.abs(a.x * 3.3 + a.y * 9.1) % 1)),
+      );
       if (d.tr > 0) {
         q.pose(a.x, a.y, a.z);
         const R = e == 'platane' ? 0.05 * a.h * 0.55 : Math.min(0.2, 0.03 * a.h) * 0.8,

@@ -1,0 +1,187 @@
+# Mobilier du Capitou, tel qu'il est en décembre 2026 : type, x, y (mètres, repère du modèle), puis réglages.
+# a : azimut de la face ou du bras, en degrés ; z : altitude si l'objet n'est pas posé sur le terrain ; src : d'où vient la position.
+# Potelets : balayage du sol dans toutes les photos de rue à la fois (potelets.py), puis contrôle à l'œil de chacun.
+# Le reste : pied ou axe de l'objet pointé dans deux à quatre photos, position au croisement des rayons.
+
+# potelets d'acier
+potelet -46.10 113.87
+potelet -46.00 112.45
+potelet -45.85 111.00
+potelet -45.80 109.50
+potelet -45.70 108.10
+potelet -47.20 122.70
+potelet -47.65 58.55
+potelet -11.72 -28.74
+potelet -11.58 -32.88
+potelet -10.20 -28.65
+potelet -10.04 -32.98
+potelet 4.12 -32.16
+potelet 4.36 -27.32
+potelet 5.89 -27.48
+potelet -101.61 -4.11
+potelet -100.16 -4.65
+potelet -72.70 -0.31
+potelet -72.01 1.23
+potelet -70.43 2.68
+potelet -69.86 14.76
+potelet -69.80 13.16
+potelet -69.00 11.79
+potelet -69.70 16.57
+potelet -69.16 18.52
+potelet -69.06 20.11
+potelet -68.58 22.00
+potelet -68.00 23.83
+potelet -67.48 25.64
+potelet -66.98 27.60
+potelet -66.58 29.82
+potelet -65.90 31.50
+potelet -65.56 33.31
+potelet -65.12 35.23
+potelet -64.56 37.20
+potelet -64.25 38.84
+potelet -63.84 41.18
+potelet -63.10 43.44
+potelet 6.92 43.93
+potelet 7.87 42.46
+potelet -62.41 45.66
+potelet -61.61 47.29
+potelet -61.32 63.19
+potelet -60.84 65.40
+potelet -60.76 48.58
+potelet -60.36 67.56
+potelet -59.94 69.86
+potelet -59.64 50.14
+potelet -58.27 51.59
+potelet -55.70 54.17
+potelet -53.66 54.44
+potelet -52.84 56.44
+potelet -51.80 74.92
+potelet -51.42 71.24
+potelet -51.14 57.43
+potelet -50.59 69.54
+potelet -49.57 58.02
+potelet -49.45 68.12
+potelet -43.71 59.16
+potelet -41.40 59.18
+potelet -40.41 65.01
+potelet -39.81 64.20
+potelet -39.80 59.00
+potelet -38.28 63.71
+potelet 8.24 49.35
+potelet 10.21 49.38
+potelet -107.02 98.68
+potelet -61.71 75.48
+potelet -59.96 75.48
+potelet -58.67 76.55
+potelet -58.12 78.34
+potelet -57.78 79.98
+potelet -57.53 93.72
+potelet -57.32 81.96
+potelet -56.92 83.53
+potelet -56.91 88.44
+potelet -56.52 85.86
+potelet -55.48 94.78
+potelet -51.40 76.84
+potelet -50.99 78.46
+potelet -50.60 80.44
+potelet -50.17 82.44
+potelet -49.71 84.42
+potelet -49.19 86.36
+potelet -48.81 88.34
+potelet -48.46 90.28
+
+# poteaux à boule
+potelet -1.56 -3.53 m=boule
+potelet -1.27 -2.31 m=boule
+potelet 6.17 -1.75 m=boule
+potelet 5.61 -3.85 m=boule
+potelet 5.40 -5.11 m=boule
+
+# éclairage
+lampadaire -7.70 -26.10 m=simple a=0
+lampadaire -56.98 52.36 m=double a=100
+lampadaire -51.00 72.70 m=double a=75
+lampadaire 1.40 24.40 m=double a=10
+lampadaire -67.70 24.00 m=double a=10
+lampadaire -62.50 -58.80 m=simple a=90
+lampadaire -137.30 75.70 m=solaire a=0
+lampadaire -43.30 107.36 m=simple a=215
+lampadaire -71.13 2.27 m=simple a=331
+lampadaire 9.08 51.04 m=simple a=158
+lampadaire 18.04 35.83 m=moderne a=19
+lampadaire 14.02 22.02 m=disque a=226
+lampadaire -14.64 15.64 m=ancien a=62
+mat -5.48 -4.81 h=8.5
+mat 14.90 27.96 h=5.4 m=camera
+
+# lanternes d'applique : murs lus sur les façades
+applique -83.3 45.3 nx=0 ny=1 src=lecture
+applique -60.4 88.7 nx=.95 ny=.3 src=lecture
+applique -79.2 97.4 nx=.2 ny=-1 src=lecture
+applique -73.2 57.4 nx=.2 ny=1 src=lecture
+applique -73.6 36.4 nx=.97 ny=-.2 src=lecture
+
+# objets singuliers
+corbeille -67.00 17.25
+corbeille 15.63 29.93 m=metal
+monument -64.60 32.30 a=105 src=lecture
+kiosque -61.90 14.70 z=14.25
+presse -0.45 36.60 a=59
+fontaine -39.70 77.77
+miroir -104.75 -12.71 a=354
+abribus 15.80 33.10 a=281
+abribus -3.60 6.40 a=101
+totem 10.34 52.19 a=190
+
+# bancs : vus sur la photo aérienne de 2024, toujours là en décembre 2026
+banc -60.10 33.50 a=100 src=aerienne
+banc -60.70 30.50 a=100 src=aerienne
+banc -61.90 19.00 a=219 z=14.25 src=aerienne
+banc -57.50 14.30 a=225 z=14.25 src=aerienne
+banc -65.00 19.30 a=98 z=14.25 src=aerienne
+
+# arbres plantés avec la nouvelle place
+jeune_arbre -44.43 66.37
+jeune_arbre -39.80 66.00
+jeune_arbre -63.70 36.60
+jeune_arbre -41.50 56.50
+jeune_arbre -60.40 46.90
+jeune_arbre -53.37 54.78
+bac -46.04 74.03 a=20 l=2.4 p=2.4 h=.22
+bac -36.30 71.36 a=20 l=2.1 p=1.9 h=.58
+bac -33.52 80.64 a=20 l=2.1 p=1.4 h=.58
+
+# arbres taillés et petits érables autour de la place : lus un par un sur la photo aérienne de 2024 (le LiDAR les confondait)
+arbre -53.8 47.3 h=4.4 r=1.5 e=if src=aerienne
+arbre -51.3 49.1 h=4.4 r=1.3 e=if src=aerienne
+arbre -48.8 50.8 h=4.4 r=1.4 e=if src=aerienne
+arbre -45.7 51.8 h=4.4 r=1.4 e=if src=aerienne
+arbre -43.1 52.2 h=4.4 r=1.2 e=if src=aerienne
+arbre -40.4 52.5 h=4.4 r=1.3 e=if src=aerienne
+arbre -37.8 52.7 h=4.4 r=1.4 e=if src=aerienne
+arbre -34.8 52.4 h=4.4 r=1.2 e=if src=aerienne
+arbre -29.3 50.5 h=4.4 r=1.3 e=if src=aerienne
+arbre -26.5 48.9 h=4.4 r=1.4 e=if src=aerienne
+arbre -22.6 45.7 h=4.4 r=1.2 e=if src=aerienne
+arbre -19.4 41.6 h=4.4 r=1.6 e=if src=aerienne
+arbre -17.4 37.4 h=4.4 r=1.5 e=if src=aerienne
+arbre -16.8 34.6 h=4.4 r=1.4 e=if src=aerienne
+arbre -16.8 31.6 h=1.7 r=1.0 e=buisson src=aerienne
+arbre -15.7 29.5 h=3.4 r=1.1 e=feuillu src=aerienne
+arbre -17.3 28.2 h=3.4 r=1.3 e=feuillu src=aerienne
+arbre -16.8 24.1 h=4.4 r=1.6 e=if src=aerienne
+arbre -16.7 17.8 h=4.4 r=1.3 e=if src=aerienne
+arbre -18.1 14.8 h=4.4 r=1.3 e=if src=aerienne
+arbre -20.2 12.7 h=4.4 r=1.4 e=if src=aerienne
+arbre -23.2 13.0 h=3.4 r=0.9 e=feuillu src=aerienne
+arbre -25.8 11.9 h=4.4 r=1.2 e=if src=aerienne
+arbre -28.8 12.1 h=4.4 r=1.2 e=if src=aerienne
+arbre -32.1 12.2 h=4.4 r=1.2 e=if src=aerienne
+arbre -38.1 11.6 h=4.4 r=1.2 e=if src=aerienne
+arbre -41.0 11.3 h=4.4 r=1.3 e=if src=aerienne
+arbre -44.1 11.1 h=4.4 r=1.3 e=if src=aerienne
+arbre -46.9 11.1 h=4.4 r=1.35 e=if src=aerienne
+arbre -58.4 37.9 h=3.4 r=1.2 e=feuillu src=aerienne
+arbre -58.3 35.2 h=1.7 r=1.1 e=buisson src=aerienne
+arbre -60.6 27.7 h=1.7 r=0.8 e=buisson src=aerienne
+arbre -61.5 25.3 h=3.4 r=1.2 e=feuillu src=aerienne

@@ -12,8 +12,9 @@ Trois habillages des façades :
 - **Photo** : la photo redressée telle quelle.
 
 Un volet compare la maquette à la photo aérienne : « Afficher », puis « Photo 2024 », et on fait glisser la limite. D'un côté la
-maquette, de l'autre l'ortho THR de la Région Sud posée sur le sol et les toits, sans arbres ni mobilier. Les murs restent ceux de la
-maquette.
+maquette, de l'autre l'ortho THR de la Région Sud posée sur le sol et les toits. Les arbres et le mobilier de la maquette s'y posent
+aussi ; « Objets sur la photo » les retire. Les murs restent ceux de la maquette. La place a été refaite entre la photo (2024) et la
+maquette (décembre 2026) : c'est là que les deux côtés diffèrent.
 
 Adresse d'une vue : `?lieu=` (`avenue`, `place`, `monument`, `ruelle`, `cafe`, `eglise`, `pain`, `sud`), `&heure=20.5`, `&hab=1`
 (dessiné) ou `2` (photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé), `&photo=50`
@@ -29,12 +30,17 @@ Adresse d'une vue : `?lieu=` (`avenue`, `place`, `monument`, `ruelle`, `cafe`, `
    photo à l'autre.
 3. **Façades.** Chaque mur vu d'assez près est redressé dans son plan, avec un quadrillage au mètre. Les éléments sont relevés à
    l'œil dans `../relais/capitou/releve.txt`, une ligne par mur.
-4. **Mobilier.** Panneaux : détections publiées par Panoramax, placées en croisant les photos. Potelets et lampadaires : croisement
-   de photos. Le reste : lecture sur photo. Arbres : un par un dans le LiDAR, puis contrôlés sur la photo aérienne,
-   qui en a écarté 244 : balcons et bords de toit pris pour
-   de la végétation, contrôlés à l'œil sur un échantillon.
-5. **Sol.** Chaussées, trottoirs et place : limites lues sur une mosaïque des photos de rue ; ailleurs, BD TOPO et cadastre.
-   Jardins : photo aérienne adoucie.
+4. **Mobilier.** Chaque objet est placé en croisant plusieurs photos de rue, dans `../relais/capitou/mobilier_releve.txt`. Potelets :
+   chaque point du sol est essayé comme pied d'un potelet dans toutes les photos à la fois. Cette recherche en retrouve deux sur trois,
+   avec beaucoup d'intrus ; le tri et le reste sont faits à l'œil. Lampadaires, abribus, fontaine, kiosques : pied ou axe pointé dans
+   deux à quatre photos. Bancs : photo aérienne. Panneaux : détections publiées par Panoramax, croisées puis contrôlées.
+5. **Arbres.** Un par un dans le LiDAR, puis contrôlés sur la photo aérienne : 244 faux arbres écartés (balcons et bords de toit), et
+   33 arbres taillés ou petits érables relevés à la main autour de la place, que le LiDAR confondait. La teinte de chaque houppier
+   vient de la photo, sauf pour les arbres nus en hiver.
+6. **Sol.** Autour de la place, les bordures sont relevées sur une mosaïque des photos de rue et calées sur le pied des potelets ;
+   ailleurs, BD TOPO et cadastre. Les couleurs s'inspirent de la photo aérienne sans la coller : ses ombres sont retrouvées par le
+   relief et la hauteur du soleil, puis éclaircies ; sur l'enrobé, les voitures sont effacées et les marquages redessinés à leur
+   place. Là où le quartier a été refait depuis 2024, ce sont les photos de rue de 2026 qui font foi.
 
 Coordonnées de la scène : Lambert-93 moins (1 018 260, 6 280 820), x vers l'est, y vers le nord, altitudes IGN69.
 
@@ -43,7 +49,7 @@ Coordonnées de la scène : Lambert-93 moins (1 018 260, 6 280 820), x vers l'es
 Le bouton « Afficher », puis « Lu ou inventé ? », le montre mur par mur.
 
 - **Lu** : volumes, toits et cheminées ; aspect des toits ; 175 façades relevées sur 144 photos (1 268 éléments) ; 147 façades
-  habillées d'une photo ; 128 objets de mobilier ; la place et la taille de 1 023 arbres.
+  habillées d'une photo ; 157 objets de mobilier ; la place, la taille et souvent la teinte de 1 043 arbres ; les marquages au sol.
 - **Inventé** : les profondeurs (creux des fenêtres, avancée des balcons : valeurs courantes), toutes les façades sans photo, le
   feuillage et l'espèce des arbres, le dessin des lampadaires, du kiosque et du monument, les intérieurs derrière les vitrines.
 
@@ -54,8 +60,12 @@ photos est la première limite de la maquette.
 
 - Toits : écart médian de 2 cm au LiDAR, 9 cm pour un bâtiment sur dix. C'est l'écart au LiDAR qui a servi à les ajuster, pas une
   mesure indépendante.
-- Photo aérienne et LiDAR : autour de la place, la demi-douzaine de cheminées regardées tombe sur celles de la photo. Mesuré par pâté de maisons, l'écart
-  entre le bord des toits et la photo est de l'ordre de 30 cm, sans direction constante : aucun recalage n'a été fait.
+- Photo aérienne et LiDAR : autour de la place, la demi-douzaine de cheminées regardées tombe sur celles de la photo. Mesuré par
+  pâté de maisons, l'écart entre le bord des toits et la photo est de l'ordre de 30 cm, sans direction constante : aucun recalage
+  n'a été fait.
+- Mobilier : reporté objet par objet dans les photos de rue. Les rayons d'un même objet se croisent le plus souvent à moins de 20 cm ;
+  les neuf potelets du bord de la placette ressortent à intervalles de 1,7 à 2,1 m. Dans la première version, un potelet sur deux
+  était à plus de 90 cm de sa place, et les deux abribus à 2 et 3 m. Quelques panneaux loin des photos n'ont pas pu être contrôlés.
 - 84 façades redressées ont été écartées à l'œil comme texture : photo décalée, voiture ou passant devant, nom d'une personne.
 - Façades « en volume » : contrôlées à l'écran contre les photos, sans mesure sur place.
 
@@ -66,10 +76,10 @@ photos de rue de novembre et décembre 2026 : la place a été refaite entre-tem
 OpenStreetMap n'a pas été utilisé. Essayée dans Chrome, à la taille d'un téléphone et d'un écran d'ordinateur ; la fluidité sur un
 vrai téléphone reste à vérifier.
 
-## Corriger une façade
+## Corriger une façade ou un objet
 
-Modifier sa ligne dans `relais/capitou/releve.txt` (le format est rappelé en tête du fichier), puis relancer l'export : voir
-`relais/capitou/LISEZMOI.md`.
+Modifier sa ligne dans `relais/capitou/releve.txt` (façades) ou `relais/capitou/mobilier_releve.txt` (mobilier) ; le format est rappelé
+en tête de chaque fichier. Puis relancer les étapes concernées : voir `relais/capitou/LISEZMOI.md`.
 
 ## Sources et licences
 
