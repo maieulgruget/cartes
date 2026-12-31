@@ -94,6 +94,7 @@ function baies() {
      if(vS.z>.015){vec2 ps=hp+vS.xy/vS.z*prof;float g=min(xl-abs(ps.x),h-ps.y);gOmb=smoothstep(-.006-f.x,.006+f.x,g);}else gOmb=0.;
      if(ty>8.5&&ty<9.5){float b=max(bande(mod(q.x+xl,.125),.0625,.009,f.x),max(bande(q.y,h*.12,.010,f.y),max(bande(q.y,h*.5,.010,f.y),bande(q.y,h*.88,.010,f.y))));float mo=1.-smoothstep(.02,.07,f.x);b=mix(.16,b,mo);c=mix(c,lin(vec3(.20,.20,.21)),b);}
     }
+    if(vF<.5){c=platre()*mix(.66,1.,smoothstep(.0,.40,dot(c,vec3(.33))));lueur*=.6;}   // inventé
     if(uProv>.5){float g=dot(c,vec3(.3,.55,.15));c=mix(lin(vec3(.80,.62,.34)),lin(vec3(.13,.42,.60)),vF)*(.35+1.1*sqrt(g));}
     diffuseColor.rgb=c;}`,
         )
@@ -136,6 +137,7 @@ function boites() {
    else if(st<6.5&&st>5.5){if(face){vec2 p=vL.xz-vec2(vTa.x*.34,vTa.z*.5);float r=length(p)/(vTa.z*.42);c=mix(c,c*.42,step(r,1.)*(.55+.45*step(.5,fract(r*5.))));c=mix(c,c*.8,step(.70,vL.x/vTa.x)*step(.5,fract(vL.z/.05)));}}
    else if(st<7.5&&st>6.5){float s=fract(vL.x/.2);c*=.62+.55*sin(s*3.1416);}
    else if(st<8.5&&st>7.5){float n=vn(vL.xz*17.+vL.y*9.)*.6+vn(vL.xz*43.)*.4;c*=.55+.8*n;}
+   if(vT.w<.5)c=platre()*mix(.84,1.02,smoothstep(.0,.45,dot(c,vec3(.33))));
    if(uProv>.5){float g=dot(c,vec3(.3,.55,.15));c=mix(lin(vec3(.80,.62,.34)),lin(vec3(.13,.42,.60)),vT.w)*(.35+1.1*sqrt(g));}
    diffuseColor.rgb=c;}`,
       );
@@ -199,7 +201,7 @@ export function facades(F) {
         dx = b[0] - a[0],
         dy = b[1] - a[1],
         l = Math.hypot(dx, dy);
-      M.g.push([[dx, dy, 0, 0, 0, h, dy / l, -dx / l, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + h / 2], c]);
+      M.g.push([[dx, dy, 0, 0, 0, h, dy / l, -dx / l, 0, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, a[2] + h / 2], lu ? c : [0.6, 0.59, 0.57]]);
     };
     for (const [t, xi, zi, li, hi, ci, st, ki, mi] of E) {
       const x = xi / 100,

@@ -48,8 +48,6 @@ def arbres():
         rr=float(np.median(r))
         if rr<.8 and h>4:continue
         if any(np.hypot(x-p[0],y-p[1])<.62*max(rr,p[3])+.35 for p in pris if abs(p[0]-x)<9 and abs(p[1]-y)<9):continue
-        P=shapely.Point(x,y)
-        if geo['chaussee'].buffer(-.7).contains(P) and h<4.5:continue           # véhicules
         pris.append((x,y,h,rr))
     return pris
 TR=arbres();import cv2;o=cv2.imread('data/ortho.jpg');hsv=cv2.cvtColor(cv2.GaussianBlur(o,(5,5),0),cv2.COLOR_BGR2HSV);lab=cv2.cvtColor(cv2.GaussianBlur(o,(5,5),0),cv2.COLOR_BGR2LAB);pl=shapely.Point(-38,33).buffer(1);place=geo['place'].buffer(7);n=0
@@ -62,14 +60,16 @@ def faux_arbre(x,y,h,r):
     if v<.2 and L>30 and d>4:NUS.add((round(x,2),round(y,2)))
     return v<.30 and ((d<3.2 and r<3.2 and top>b['h']+b['sol']-2.8) or (d<3.4 and r<1.9 and b['h']>9) or (d<1.8 and r<1.7))
 LUS=np.array([(o_['x'],o_['y'],o_['r']) for o_ in OBJ if o_['t']=='arbre']);PARTIS=[(-8.6,49.3)]          # partis avec les travaux
+RUE=geo['chaussee'].buffer(-.7);shapely.prepare(RUE);vehicules=0
 for x,y,h,r in TR:
+    if h<4.5 and RUE.contains(shapely.Point(x,y)) and vert_hiver(x,y,r)[0]<.35:vehicules+=1;continue          # bas, sur l'enrobé, et pas vert
     if faux_arbre(x,y,h,r):faux+=1;continue
     if any(np.hypot(x-a,y-b)<1.5 for a,b in PARTIS):continue
     if h<7 and (np.hypot(LUS[:,0]-x,LUS[:,1]-y)<LUS[:,2]+.6*r+.4).any():continue                       # déjà lu, mieux, sur la photo
     a,b=int((240-y)*5),int((x+240)*5);c=o[max(0,a-3):a+4,max(0,b-3):b+4].reshape(-1,3).mean(0);g=c[1]-.5*(c[0]+c[2])
     if g<3 and h<3.4 and not (place.contains(shapely.Point(x,y)) and not geo['place'].buffer(-2.6).contains(shapely.Point(x,y))):continue   # ni vert ni haut : véhicule, mobilier, muret
     pt=shapely.Point(x,y);dans=place.contains(pt);esp='if' if dans and h<4.6 and r<2.3 and geo['place'].buffer(-2.2).contains(pt)==False else 'platane' if dans and h>=4.6 else 'buisson' if h<2.6 else 'sombre' if c.mean()<72 and h>6 else 'feuillu';OBJ.append(dict(t='arbre',x=round(x,2),y=round(y,2),h=round(h,1),r=round(max(.7,r),1),e=esp,src='LiDAR HD 2022',**(dict(nu=1) if (round(x,2),round(y,2)) in NUS else {})));n+=1
-print('faux arbres retirés',faux,'· arbres nus sur la photo',len(NUS))
+print('véhicules retirés',vehicules,'· faux arbres retirés',faux,'· arbres nus sur la photo',len(NUS))
 if not any(o['t']=='arbre' and np.hypot(o['x']+65,o['y']-26.6)<2.6 for o in OBJ):A('arbre',-65.0,26.6,lu,h=5.2,r=2.3,e='sombre')
 # pas d'arbre dans un objet relevé, ni deux ifs l'un dans l'autre
 gros=[o for o in OBJ if o['t'] in('kiosque','presse','monument','abribus','fontaine','bac','jeune_arbre')];OBJ=[o for o in OBJ if not(o['t']=='arbre' and any(np.hypot(o['x']-g['x'],o['y']-g['y'])<2.4 for g in gros))]

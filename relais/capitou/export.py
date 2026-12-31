@@ -4,7 +4,7 @@ import textures as TX
 import releve as RV
 from shapely.geometry import Point
 from scipy import ndimage as nd
-OUT='site/donnees';os.makedirs(OUT,exist_ok=True)
+OUT=os.environ.get('SORTIE','site/donnees');os.makedirs(OUT,exist_ok=True)
 import glob
 for f_ in glob.glob(OUT+'/f[dp]*.webp'):os.remove(f_)      # pas de planche périmée
 X=pickle.load(open('data/facades.pkl','rb'));RD=pickle.load(open('data/rendus.pkl','rb'));S=pickle.load(open('data/sol.pkl','rb'));LIS=S['lis'];ortho=cv2.imread('data/ortho.jpg')
@@ -54,39 +54,8 @@ for i,im in enumerate(pages):
     for s,q in((T,80),(T//2,78)):
         fn=f"{OUT}/fp{i}_{s}.webp";cv2.imwrite(fn,cv2.resize(im,(s,s),interpolation=cv2.INTER_AREA) if s!=T else im,[cv2.IMWRITE_WEBP_QUALITY,q]);t+=os.path.getsize(fn)
 print('poids planches %.1f Mo'%(t/1e6))
-def maille_toit(ib):
-    """Toit d'un bâtiment : sommets, triangles et bords libres. Là où deux pans sont à des hauteurs différentes, un petit mur vertical les relie."""
-    b=F.BAT[ib];base,Tt,lc=b['toit'];x0,y0,x1,y1=b['pol'].bounds;nv=len(base)
-    q3=base[Tt];na=np.cross(q3[:,1]-q3[:,0],q3[:,2]-q3[:,0]);pen=np.hypot(na[:,0],na[:,1])/np.maximum(np.abs(na[:,2]),1e-6)
-    zr=q3[:,:,2].max(1)-q3[:,:,2].min(1)
-    if ((pen>2.2)&(zr>2.4)).any() and len(b['plans'])>1 and b.get('zmax',99)>50:
-        LO,HI=F.Q.nd.minimum_filter(F.Q.mns[(I0_:=max(0,int((240-y1)/.5)-4)):int((240-y0)/.5)+5,(J0_:=max(0,int((x0+240)/.5)-4)):int((x1+240)/.5)+5],3),F.Q.nd.maximum_filter(F.Q.mns[I0_:int((240-y0)/.5)+5,J0_:int((x1+240)/.5)+5],3)
-        serre=lambda x_,y_,z_:float(np.clip(z_,LO[min(LO.shape[0]-1,max(0,int((240-y_)/.5)-I0_)),min(LO.shape[1]-1,max(0,int((x_+240)/.5)-J0_))]-.15,HI[min(LO.shape[0]-1,max(0,int((240-y_)/.5)-I0_)),min(LO.shape[1]-1,max(0,int((x_+240)/.5)-J0_))]+.15))
-        # en lisière, le MNS voisin est celui de la rue : on borne d'après l'intérieur du bâtiment
-        q9=b['pol'].buffer(-.9);PI=base[:,:2].copy()
-        if not q9.is_empty:
-            pt_=shapely.points(PI);ho=~shapely.contains(q9,pt_);PI[ho]=np.array([np.array(l.coords)[1] for l in shapely.shortest_line(pt_[ho],q9)]) if ho.any() else PI[ho]
-        C_=b['plans'];ce=q3.mean(1);zb_=F.Q.mns[((240-ce[:,1])/.5).astype(int).clip(0,959),((ce[:,0]+240)/.5).astype(int).clip(0,959)];zp=ce[:,0:1]*C_[:,0]+ce[:,1:2]*C_[:,1]+C_[:,2];la=np.abs(zp-zb_[:,None]).argmin(1);nb=[];nt=[];ar={}
-        for t,tri in enumerate(Tt):
-            c=C_[la[t]];o=len(nb)
-            for v in tri:nb.append((base[v,0],base[v,1],serre(PI[v,0],PI[v,1],float(c[0]*base[v,0]+c[1]*base[v,1]+c[2]))))
-            nt.append((o,o+1,o+2))
-            for i_,j_ in((0,1),(1,2),(2,0)):ar.setdefault(tuple(sorted((int(tri[i_]),int(tri[j_])))),[]).append((o+i_,o+j_,int(tri[i_])))
-        nv=len(nb)
-        for (u_,v_),L_ in ar.items():
-            if len(L_)!=2:continue
-            (a0,a1,af),(b0,b1,bf)=L_
-            if af!=bf:b0,b1=b1,b0
-            if abs(nb[a0][2]-nb[b0][2])<.12 and abs(nb[a1][2]-nb[b1][2])<.12:continue
-            o=len(nb);nb+=[nb[a0],nb[a1],nb[b1],nb[b0]];nt+=[(o,o+1,o+2),(o,o+2,o+3)]
-        base=np.array(nb);Tt=np.array(nt)
-    # bords : côtés d'un seul triangle, dans le sens direct
-    ar={}
-    for t in Tt:
-        for i_,j_ in((0,1),(1,2),(2,0)):
-            A,B_=base[t[i_]],base[t[j_]];ar.setdefault(tuple(sorted((tuple(np.round(A[:2],3)),tuple(np.round(B_[:2],3))))),[]).append((t[i_],t[j_]))
-    return base,Tt,[(base[L_[0][0]],base[L_[0][1]]) for L_ in ar.values() if len(L_)==1],nv
-TOIT=[maille_toit(ib) for ib in range(len(F.BAT))]
+import pans
+TOIT=[pans.maille(b,F.Q.mns.astype('f8')) for b in F.BAT]
 def z_toit(ib,x,y):
     """Hauteur du toit à la verticale d'un point (le pan le plus haut s'il y en a plusieurs)."""
     base,Tt=TOIT[ib][:2];q=base[Tt];A,B_,C_=q[:,0],q[:,1],q[:,2];d=(B_[:,0]-A[:,0])*(C_[:,1]-A[:,1])-(B_[:,1]-A[:,1])*(C_[:,0]-A[:,0]);k=np.abs(d)>1e-6;A,B_,C_,d=A[k],B_[k],C_[k],d[k]
@@ -191,16 +160,31 @@ rem(ob,shapely.unary_union([b['pol'] for b in F.BAT]).buffer(.28),1);rem(tc,ch,1
 # lointain : relief 3 km et volumes simples
 ml=np.load('data/mnt_loin.npy');s=ml[::4,::4].copy();met('l',cm(np.maximum(s,-1)/ 1.6),'<i2');IDX['l'].update(w=int(s.shape[1]),pas=20.,x0=-1500+2.5,y0=1500-2.5,k=1.6)
 ol=cv2.imread('data/ortho_loin.jpg');cv2.imwrite(OUT+'/loin.webp',cv2.resize(cv2.bilateralFilter(ol,7,40,5),(2048,2048),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,72]);
-# sol : une seule image de couleurs, tirée de la photo sans ses ombres, puis simplifiée ; enrobé débarrassé des voitures ; pavage neuf là où le quartier a été refait
-import sols as SO
-Z_=np.load('data/sols.npz');MT=SO.masque(S['geo']['trottoir']);RF=SO.masque(SO.REFAIT);CH=SO.masque(S['geo']['chaussee'],.34);NEUF=MT&RF;sm=cv2.pyrMeanShiftFiltering(cv2.resize(cv2.imread('data/thr_clair.png'),(2200,2200),interpolation=cv2.INTER_AREA),5,14,maxLevel=1).astype('f4');r2=lambda a:cv2.resize(a.astype('f4'),(2200,2200),interpolation=cv2.INTER_AREA)[...,None]
+# sol : une image de couleurs, tirée de la photo sans ses ombres et lissée nature par nature (voitures, ombres et houppiers écartés) ; une image des natures ; marquages et pavage neuf
+import sols as SO,classes as CL
+Z_=np.load('data/sols.npz');MT=SO.masque(S['geo']['trottoir']);RF=SO.masque(SO.REFAIT);CH=SO.masque(S['geo']['chaussee'],.34);NEUF=MT&RF;q5=lambda a:cv2.resize(a.astype('f4'),(2200,2200),interpolation=cv2.INTER_AREA);r2=lambda a:q5(a)[...,None]
+C_=np.load('data/classes.npz')['c'];TC=cv2.resize(cv2.imread('data/thr_clair.png'),(2200,2200),interpolation=cv2.INTER_AREA).astype('f4');LB=cv2.cvtColor(TC/255,cv2.COLOR_BGR2LAB)
+hv=cv2.resize((np.load('data/mns.npy')-np.load('data/mnt.npy'))[40:920,40:920],(2200,2200),interpolation=cv2.INTER_LINEAR);BA=q5(SO.masque(shapely.unary_union([b['pol'] for b in F.BAT]),.15))>.1;libre=(hv<1.6)&~BA
+g_=lambda a,s_:cv2.GaussianBlur(a,(0,0),s_*5);moy_=lambda w,s_:(g_(TC*w[...,None],s_)/np.maximum(g_(w,s_),1e-4)[...,None],g_(w,s_))
+def nappe(k,ecart,fins):
+    """couleur d'une nature de sol : moyenne locale des pixels qui lui ressemblent, de la plus fine à la plus large"""
+    w=((C_==k)&libre).astype('f4');w=cv2.erode(w,np.ones((3,3)))
+    for s_ in(5.,2.5):
+        m,_=moy_(w,s_);w=w*((np.abs(LB-cv2.cvtColor(np.clip(m,0,255)/255,cv2.COLOR_BGR2LAB))/np.array([1.,.55,.7])<ecart).all(-1));w=cv2.morphologyEx(w,cv2.MORPH_OPEN,np.ones((3,3)))
+    out=np.zeros_like(TC);r=np.ones(w.shape,'f4')
+    for s_ in fins:
+        m,d=moy_(w,s_);a=np.clip((d-.25)/.2,0,1)*r if s_!=fins[-1] else r;out+=m*a[...,None];r=r-a
+    return out+r[...,None]*(TC[w>0].mean(0) if (w>0).any() else 128)*(d<1e-3)[...,None]
+bois=np.array([88,117,125],'f4')+0*TC;gris=lambda c:np.array([87,85,86],'f4')*((cv2.cvtColor(np.clip(c,0,255)/255,cv2.COLOR_BGR2LAB)[...,:1]/45).clip(.9,1.5)**.8);clair=nappe(CL.CLAIR,11,(.3,1.,3.,12.));rf_=g_(q5(RF),.5)[...,None]*.7;clair=clair*(1-rf_)+rf_*np.array([163,178,188],'f4');NAP=[nappe(CL.HERBE,13,(.35,1.,3.,12.)),gris(nappe(CL.ENROBE,9,(.35,1.,3.,12.))),clair,bois,nappe(CL.EAU,14,(.6,2.,20.))]
+UN=[g_((C_==k).astype('f4'),.12) for k in range(5)];st_=np.maximum(sum(UN),1e-4);sm=sum(n*(u/st_)[...,None] for n,u in zip(NAP,UN))
 # place de terre battue : ses nuances, sans la terrasse, les tables ni l'ombre des branches
-PL=cv2.resize(SO.masque(S['geo']['place'],.6).astype('u1'),(2200,2200),interpolation=cv2.INTER_AREA)>0;lb_=cv2.cvtColor(sm.clip(0,255).astype('f4')/255,cv2.COLOR_BGR2LAB);md=np.median(lb_[PL],0)
+PL=q5(SO.masque(S['geo']['place'],.6))>0;lb_=LB;md=np.median(lb_[PL],0)
 for r_ in(14.,9.,7.):ok_=PL&(np.abs(lb_-md)/np.array([1.,.55,.8])<r_).all(-1);md=np.median(lb_[ok_],0)
-ok_=nd.binary_erosion(nd.binary_opening(ok_,np.ones((3,3))),np.ones((3,3))).astype('f4');fl_=lambda s_:(cv2.GaussianBlur(sm*ok_[...,None],(0,0),s_),cv2.GaussianBlur(ok_,(0,0),s_));f1,g1=fl_(1.6);f2,g2=fl_(12);ps=np.where((g1>.5)[...,None],f1/np.maximum(g1,1e-3)[...,None],f2/np.maximum(g2,1e-3)[...,None]);sm=np.where(PL[...,None],cv2.GaussianBlur(ps.astype('f4'),(0,0),1.),sm)
-a_=r2(NEUF);sm=sm*(1-a_)+a_*np.array([184,191,196],'f4');a_=r2(CH);sm=sm*(1-a_)+a_*np.array([87,85,86],'f4')*(Z_['t'].astype('f4')/100)[1::2,1::2,None];cv2.imwrite(OUT+'/ortho_d.webp',sm.clip(0,255).astype('u1'),[cv2.IMWRITE_WEBP_QUALITY,78])
-q_=lambda a:(np.round(cv2.GaussianBlur(a.astype('f4'),(0,0),.55)*15)*17).clip(0,255).astype('u1');mq=np.dstack([NEUF.astype('u1')*255,q_(Z_['ja']),q_(Z_['bl'])])
+ok_=nd.binary_erosion(nd.binary_opening(ok_,np.ones((3,3))),np.ones((3,3))).astype('f4');fl_=lambda s_:(cv2.GaussianBlur(TC*ok_[...,None],(0,0),s_),cv2.GaussianBlur(ok_,(0,0),s_));f1,g1=fl_(1.6);f2,g2=fl_(12);ps=np.where((g1>.5)[...,None],f1/np.maximum(g1,1e-3)[...,None],f2/np.maximum(g2,1e-3)[...,None]);sm=np.where(PL[...,None],cv2.GaussianBlur(ps.astype('f4'),(0,0),1.),sm)
+a_=r2(NEUF);sm=sm*(1-a_)+a_*np.array([184,191,196],'f4');a_=r2(CH);sm=sm*(1-a_)+a_*np.array([87,85,86],'f4')*(Z_['t'].astype('f4')/100)[1::2,1::2,None];cv2.imwrite(OUT+'/ortho_d.webp',sm.clip(0,255).astype('u1'),[cv2.IMWRITE_WEBP_QUALITY,80])
 from PIL import Image
+NA=np.dstack([g_((C_==k).astype('f4'),.3) for k in(CL.HERBE,CL.ENROBE,CL.BOIS)]);NA[...,0]*=1-r2(NEUF)[...,0];NA=(np.round(cv2.resize(NA,(2048,2048),interpolation=cv2.INTER_AREA)*7)*36.4).clip(0,255).astype('u1');Image.fromarray(NA).save(OUT+'/nature.webp',lossless=True,quality=100,method=5);print('nature du sol %.2f Mo'%(os.path.getsize(OUT+'/nature.webp')/1e6))
+q_=lambda a:(np.round(cv2.GaussianBlur(a.astype('f4'),(0,0),.55)*15)*17).clip(0,255).astype('u1');mq=np.dstack([NEUF.astype('u1')*255,q_(Z_['ja']),q_(Z_['bl'])])
 for t_ in(4096,2048):Image.fromarray((np.round(cv2.resize(mq,(t_,t_),interpolation=cv2.INTER_AREA)/17.)*17).astype('u1')[:,:,::-1]).save(f'{OUT}/marques_{t_}.webp',lossless=True,quality=100,method=5);print('marques',t_,'%.2f Mo'%(os.path.getsize(f'{OUT}/marques_{t_}.webp')/1e6),'sol %.2f Mo'%(os.path.getsize(OUT+'/ortho_d.webp')/1e6))
 S_=cv2.imread('data/toits.png');G_=cv2.imread('data/thr_440.png')
 for n_,im_,t_,q_ in(('toits',S_,4096,80),('toits',S_,2048,80),('photo',G_,4096,72),('photo',G_,2560,74)):fn=f'{OUT}/{n_}_{t_}.webp';cv2.imwrite(fn,im_ if im_.shape[0]==t_ else cv2.resize(im_,(t_,t_),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,q_]);print(n_,t_,'%.2f Mo'%(os.path.getsize(fn)/1e6))
