@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Contrôle du relevé</title>
+<style>
+:root{--papier:#f4f1ea;--carte:#fcfbf7;--encre:#1e2a36;--doux:#5b6672;--trait:#d8d2c4;--accent:#a8472b;--sur:#1f7a4d;--doute:#c77700}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;display:grid;grid-template-rows:auto 1fr;background:var(--papier);color:var(--encre);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Arial,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{border:1px solid var(--trait);background:var(--carte);border-radius:8px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--encre)}
+button[aria-pressed=true],button[aria-selected=true]{background:var(--encre);border-color:var(--encre);color:#fff}
+button.fort{background:var(--accent);border-color:var(--accent);color:#fff}
+:focus-visible{outline:3px solid #2f7fd0;outline-offset:2px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 16px;border-bottom:1px solid var(--trait);background:var(--carte)}
+h1{font:600 18px/1.2 Georgia,serif;margin:0}
+header p{margin:0;color:var(--doux);font-size:13px}
+header .onglets{display:flex;gap:6px;margin-left:auto}
+main{min-height:0;display:grid}
+section{min-height:0;display:grid;grid-template-columns:230px 1fr 290px}
+#liste,#droite,#oliste{overflow:auto;padding:12px}
+#liste{border-right:1px solid var(--trait)}
+#droite,#oliste{border-left:1px solid var(--trait);background:var(--carte)}
+#liste label{display:flex;gap:7px;align-items:center;font-size:13px;margin-bottom:8px}
+#liste button{display:flex;justify-content:space-between;gap:8px;width:100%;margin-bottom:4px;text-align:left}
+.pt{color:var(--doute);font-weight:600;font-size:13px}
+button[aria-pressed=true] .pt{color:#ffd28a}
+.ok{color:var(--sur);font-size:13px}
+button[aria-pressed=true] .ok{color:#b8efcf}
+#scene{position:relative;min-width:0;display:grid;grid-template-rows:auto 1fr auto;padding:12px 16px;gap:8px}
+#titre{margin:0;font-weight:600}
+#cadre{min-height:0;display:grid;place-items:center}
+#mur{max-width:100%;max-height:100%;width:100%;height:100%;touch-action:none;user-select:none}
+.b{fill:transparent;stroke:var(--sur);stroke-width:2px;vector-effect:non-scaling-stroke;cursor:move}
+.b.doute{stroke:#ffb020;stroke-dasharray:6 4}
+.b.choisi{stroke:#fff;stroke-width:3px;fill:rgba(255,255,255,.12)}
+.dd{stroke:var(--sur);stroke-width:1px;vector-effect:non-scaling-stroke;pointer-events:none}
+.p{fill:#fff;stroke:#1e2a36;stroke-width:1px;vector-effect:non-scaling-stroke}
+.t{font:600 1px system-ui;fill:#fff;paint-order:stroke;stroke:#1e2a36;stroke-width:.2px;pointer-events:none}
+#aide{margin:0;color:var(--doux);font-size:13px}
+.genres{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0 12px}
+.genres button{padding:5px 6px;font-size:13px}
+.champs{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;align-items:center;margin-bottom:12px}
+.champs input{width:100%;padding:4px 7px;border:1px solid var(--trait);border-radius:6px;background:#fff}
+.champs input[type=color]{height:30px;padding:2px}
+h2{font-size:14px;margin:14px 0 6px}
+#droite h2:first-child{margin-top:0}
+#plan{width:100%;height:200px;background:var(--papier);border-radius:8px}
+#plan polygon{fill:#d9cfbd;stroke:#fff;stroke-width:.6}
+#plan line{stroke:var(--accent);stroke-width:5;stroke-linecap:round}
+.rang{display:flex;gap:6px;flex-wrap:wrap}
+#sol{grid-template-columns:1fr 330px}
+#vue{position:relative;overflow:hidden;min-width:0}
+#vue canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.obj{border:1px solid var(--trait);border-radius:8px;padding:8px;margin-bottom:6px;background:#fff}
+.obj.choisi{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.obj select{width:100%;margin:4px 0}
+.obj p{margin:0;font-size:13px;color:var(--doux)}
+#bilan{display:block;overflow:auto;padding:20px;max-width:70ch}
+#bilan li{margin-bottom:5px}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--encre);color:#fff;border-radius:8px;padding:9px 15px}
+@media(max-width:900px){section{grid-template-columns:1fr;grid-template-rows:120px minmax(260px,1fr) auto}#liste{border:0;border-bottom:1px solid var(--trait)}#droite{border:0;border-top:1px solid var(--trait);max-height:38vh}#sol{grid-template-columns:1fr;grid-template-rows:1fr 38vh}#plan{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Contrôle du relevé</h1><p id="source"></p></div>
+  <div class="onglets" role="tablist">
+    <button role="tab" id="oMurs" aria-selected="true" aria-controls="murs">Façades</button>
+    <button role="tab" id="oSol" aria-selected="false" aria-controls="sol">Mobilier</button>
+    <button role="tab" id="oBilan" aria-selected="false" aria-controls="bilan">Bilan</button>
+  </div>
+  <button class="fort" id="sauve">Enregistrer le relevé corrigé</button>
+</header>
+<main>
+  <section id="murs" role="tabpanel" aria-labelledby="oMurs">
+    <div id="liste"></div>
+    <div id="scene">
+      <p id="titre"></p>
+      <div id="cadre"><svg id="mur" preserveAspectRatio="xMidYMid meet"></svg></div>
+      <p id="aide">Toucher un cadre pour le choisir, le déplacer ou l’étirer. Tirer sur le mur nu pour en ajouter un. Suppr l’efface, Ctrl Z revient en arrière, les flèches changent de mur.</p>
+    </div>
+    <div id="droite">
+      <div id="detail"></div>
+      <h2>Où est ce mur ?</h2>
+      <svg id="plan" aria-label="Plan du quartier, mur affiché en rouge"></svg>
+    </div>
+  </section>
+  <section id="sol" role="tabpanel" aria-labelledby="oSol" hidden>
+    <div id="vue"><canvas></canvas></div>
+    <div id="oliste"></div>
+  </section>
+  <section id="bilan" role="tabpanel" aria-labelledby="oBilan" hidden></section>
+</main>
+<p id="msg" role="status" hidden></p>
+<script>
+const D = /*DONNEES*/null;
+const R = D.releve, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
+const NOM = {o: 'Volets ouverts', f: 'Volets fermés', n: 'Fenêtre', q: 'Porte vitrée', p: 'Porte', G: 'Garage', W: 'Vitrine', B: 'Balcon', S: 'Store'};
+const GENRE = {voiture: 'voiture', deux_roues: 'deux-roues', banc: 'banc', jardiniere: 'jardinière ou bac', muret: 'muret', corbeille: 'corbeille ou poubelle', conteneur: 'conteneur', potelet: 'potelet ou borne', poteau: 'poteau, mât ou tronc', haie: 'haie ou massif', table: 'table ou terrasse', autre: 'à préciser'};
+const r2 = v => Math.round(v * 100) / 100, cm = v => Math.round(v * 100), fr = (v, n = 1) => v.toFixed(n).replace('.', ',');
+let iM = 0, iE = -1, passe = [], modifie = false;
+const el = (n, a = {}, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.append(e); return e; };
+const dit = (t, s = 3500) => { const m = $('#msg'); m.textContent = t; m.hidden = false; clearTimeout(dit.t); dit.t = setTimeout(() => (m.hidden = true), s); };
+// ---- garder les corrections d'une ouverture à l'autre, quand le navigateur le permet
+const CLE = 'releve ' + R.fichier + ' ' + R.fait_le;
+const garde = () => { modifie = true; try { localStorage.setItem(CLE, JSON.stringify({murs: R.murs.map(m => m.e), objets: R.objets})); } catch {} };
+try { const v = JSON.parse(localStorage.getItem(CLE)); if (v && v.murs.length == R.murs.length) { R.murs.forEach((m, i) => (m.e = v.murs[i])); R.objets = v.objets; dit('Corrections précédentes retrouvées.'); } } catch {}
+addEventListener('beforeunload', e => modifie && e.preventDefault());
+// ---- cadre d'un élément, en mètres : gauche, droite, bas, haut
+const cadre = e => e.t == 'B' ? [e.x - e.l / 2, e.x + e.l / 2, e.z - .16, e.z + 1.02] : e.t == 'S' ? [e.x - e.l / 2, e.x + e.l / 2, e.z - .42 * e.h - .2, e.z] : [e.x - (e.t == 'o' ? e.l : e.l / 2), e.x + (e.t == 'o' ? e.l : e.l / 2), e.z, e.z + e.h];
+function pose(e, a, b, c, d) { e.x = r2((a + b) / 2); e.l = r2(e.t == 'o' ? (b - a) / 2 : b - a); if (e.t == 'B') e.z = r2(c + .16); else if (e.t == 'S') e.z = r2(d); else { e.z = r2(c); e.h = r2(d - c); } }
+const note = () => { passe.push([iM, JSON.stringify(R.murs[iM].e)]); if (passe.length > 80) passe.shift(); };
+const fini = () => { garde(); dessine(); detail(); ligne(iM); compte(); };
+// ---- liste des murs
+let seuls = false;
+const doutes = m => m.e.filter(e => !e.ok).length;
+function texteLigne(m) { const d = doutes(m); return `<span>Bâtiment ${m.n.replace('.', ', mur ')}</span>${d ? `<span class="pt">${d} à voir</span>` : `<span class="ok">${m.e.length}</span>`}`; }
+function ligne(i) { const b = $(`#liste button[data-i="${i}"]`); if (b) b.innerHTML = texteLigne(R.murs[i]); }
+function liste() {
+  const L = $('#liste'); L.innerHTML = `<label><input type="checkbox" ${seuls ? 'checked' : ''}> Seulement les murs à voir</label>`; L.querySelector('input').onchange = e => { seuls = e.target.checked; liste(); };
+  R.murs.forEach((m, i) => { if (seuls && !doutes(m)) return; const b = document.createElement('button'); b.type = 'button'; b.dataset.i = i; b.innerHTML = texteLigne(m); b.ariaPressed = i == iM; b.onclick = () => va(i); L.append(b); });
+}
+function va(i) { iM = Math.max(0, Math.min(R.murs.length - 1, i)); iE = -1; document.querySelectorAll('#liste button').forEach(b => (b.ariaPressed = b.dataset.i == iM)); $(`#liste button[data-i="${iM}"]`)?.scrollIntoView({block: 'nearest'}); dessine(); detail(); plan(); }
+// ---- le mur et ses cadres
+const S = $('#mur');
+function dessine() {
+  const m = R.murs[iM]; S.innerHTML = ''; if (!m) return; const H = m.top + m.bas; S.setAttribute('viewBox', `0 0 ${m.L} ${H}`); el('image', {href: 'data:image/jpeg;base64,' + D.images[m.n], x: 0, y: 0, width: m.L, height: H, preserveAspectRatio: 'none'}, S);
+  const ech = Math.max(m.L / Math.max(S.clientWidth, 1), H / Math.max(S.clientHeight, 1));
+  m.e.forEach((e, i) => { const [a, b, c, d] = cadre(e), g = el('g', {}, S), q = el('rect', {class: 'b' + (e.ok ? '' : ' doute') + (i == iE ? ' choisi' : ''), x: a, y: m.top - d, width: b - a, height: d - c, 'data-i': i}, g);
+    if (e.t == 'o') for (const x of [e.x - e.l / 2, e.x + e.l / 2]) el('line', {class: 'dd', x1: x, x2: x, y1: m.top - d, y2: m.top - c}, g);
+    const t = el('text', {class: 't', x: a + 4 * ech, y: m.top - d + 13 * ech, style: `font-size:${12 * ech}px;stroke-width:${3 * ech}px`}, g); t.textContent = NOM[e.t] + (e.ok ? '' : ' ?');
+    if (i == iE) for (const [x, z, k] of [[a, d, 'ah'], [b, d, 'bh'], [a, c, 'ab'], [b, c, 'bb']]) el('rect', {class: 'p', x: x - 6 * ech, y: m.top - z - 6 * ech, width: 12 * ech, height: 12 * ech, 'data-k': k, style: `cursor:${k == 'ah' || k == 'bb' ? 'nwse' : 'nesw'}-resize`}, g); });
+  $('#titre').textContent = `Bâtiment ${m.n.replace('.', ', mur ')} : ${fr(m.L)} m de long, ${m.e.length} élément${m.e.length > 1 ? 's' : ''}` + (doutes(m) ? `, ${doutes(m)} à vérifier` : '');
+}
+const lieu = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(S.getScreenCTM().inverse()); return [p.x, R.murs[iM].top - p.y]; };
+let tir = null;
+S.onpointerdown = e => {
+  const [x, z] = lieu(e), k = e.target.dataset?.k, i = e.target.dataset?.i; S.setPointerCapture(e.pointerId);
+  if (k) tir = {k, c: cadre(R.murs[iM].e[iE]), x, z}; else if (i != null) { iE = +i; tir = {k: 'tout', c: cadre(R.murs[iM].e[iE]), x, z}; dessine(); detail(); } else { iE = -1; tir = {k: 'neuf', x, z}; dessine(); detail(); }
+};
+S.onpointermove = e => {
+  if (!tir) return; const [x, z] = lieu(e), dx = x - tir.x, dz = z - tir.z, m = R.murs[iM]; if (!tir.va && Math.hypot(dx, dz) < .06) return;
+  if (!tir.va) { tir.va = true; note(); if (tir.k == 'neuf') { m.e.push({t: 'n', x: tir.x, z: tir.z, l: .1, h: .1, c: '808080', n: 1, r: 0, ok: true}); iE = m.e.length - 1; tir.c = [tir.x, tir.x, tir.z, tir.z]; } }
+  let [a, b, c, d] = tir.c; if (tir.k == 'tout') { a += dx; b += dx; c += dz; d += dz; } else if (tir.k == 'neuf') { a = Math.min(x, tir.x); b = Math.max(x, tir.x); c = Math.min(z, tir.z); d = Math.max(z, tir.z); } else { if (tir.k[0] == 'a') a = Math.min(a + dx, b - .15); else b = Math.max(b + dx, a + .15); if (tir.k[1] == 'h') d = Math.max(d + dz, c + .15); else c = Math.min(c + dz, d - .15); }
+  pose(m.e[iE], a, b, c, d); m.e[iE].ok = true; dessine();
+};
+S.onpointerup = () => { const t = tir; tir = null; if (t?.va) { const m = R.murs[iM], e = m.e[iE]; if (t.k == 'neuf') { const [a, b, c, d] = cadre(e); if (b - a < .25 || d - c < .25) { m.e.pop(); iE = -1; } else if (d - c > 1.85) e.t = c < .6 ? 'p' : 'q'; } fini(); } };
+// ---- réglages de l'élément choisi
+function detail() {
+  const m = R.murs[iM], Q = $('#detail'), e = m?.e[iE];
+  if (!e) { Q.innerHTML = `<h2>Mur entier</h2><div class="champs"><label for="enduit">Enduit</label><input id="enduit" type="color" value="#${m ? m.q : '888888'}"></div><div class="rang"><button id="tout" type="button">Tout accepter</button><button id="vide" type="button">Retirer les doutes</button></div>`;
+    $('#enduit').onchange = v => { m.q = v.target.value.slice(1); garde(); }; $('#tout').onclick = () => { note(); m.e.forEach(e => (e.ok = true)); fini(); }; $('#vide').onclick = () => { note(); m.e = m.e.filter(e => e.ok); fini(); }; return; }
+  Q.innerHTML = `<h2>${NOM[e.t]}</h2><p style="margin:0 0 8px;color:var(--doux);font-size:13px">Confiance ${Math.round(e.n * 100)} %${e.r < -.03 ? `, en creux de ${cm(-e.r)} cm` : e.r > .3 ? `, en saillie de ${cm(e.r)} cm` : ''}</p><div class="genres">${Object.keys(NOM).map(k => `<button type="button" data-g="${k}" aria-pressed="${k == e.t}">${NOM[k]}</button>`).join('')}</div>
+  <div class="champs"><label for="fl">Largeur (cm)</label><input id="fl" type="number" min="10" value="${cm(e.l)}"><label for="fh">${e.t == 'B' || e.t == 'S' ? 'Avancée' : 'Hauteur'} (cm)</label><input id="fh" type="number" min="0" value="${cm(e.h)}"><label for="fz">Bas, au-dessus du sol (cm)</label><input id="fz" type="number" value="${cm(e.z)}"><label for="fc">Couleur</label><input id="fc" type="color" value="#${e.c}"></div>
+  <div class="rang">${e.ok ? '' : '<button class="fort" id="oui" type="button">C’est juste</button>'}<button id="non" type="button">Effacer</button></div>`;
+  Q.querySelectorAll('[data-g]').forEach(b => (b.onclick = () => { note(); const c = cadre(e); e.t = b.dataset.g; if (e.t == 'B' || e.t == 'S') e.h = e.h > 2 || e.h < .2 ? .9 : e.h; else e.h = c[3] - c[2]; pose(e, ...c); e.ok = true; fini(); }));
+  const lie = (id, k) => ($(id).onchange = v => { note(); e[k] = +v.target.value / 100; e.ok = true; fini(); }); lie('#fl', 'l'); lie('#fh', 'h'); lie('#fz', 'z'); $('#fc').onchange = v => { note(); e.c = v.target.value.slice(1); fini(); };
+  if (!e.ok) $('#oui').onclick = () => { note(); e.ok = true; fini(); }; $('#non').onclick = efface;
+}
+function efface() { if (iE < 0) return; note(); R.murs[iM].e.splice(iE, 1); iE = -1; fini(); }
+addEventListener('keydown', e => {
+  if (/INPUT|SELECT/.test(e.target.tagName) || $('#murs').hidden) return;
+  if (e.key == 'Delete' || e.key == 'Backspace') { efface(); e.preventDefault(); } else if (e.key == 'ArrowRight' || e.key == 'ArrowDown') { va(iM + 1); e.preventDefault(); } else if (e.key == 'ArrowLeft' || e.key == 'ArrowUp') { va(iM - 1); e.preventDefault(); }
+  else if ((e.ctrlKey || e.metaKey) && e.key == 'z') { const p = passe.pop(); if (p) { R.murs[p[0]].e = JSON.parse(p[1]); if (p[0] != iM) va(p[0]); iE = -1; fini(); } e.preventDefault(); }
+});
+// ---- plan de situation
+function plan() {
+  const m = R.murs[iM], P = $('#plan'); if (!m) return; if (!P.childElementCount) { const g = el('g', {}, P); for (const p of D.emprises) el('polygon', {points: p.map(q => q[0] + ',' + -q[1]).join(' ')}, g); el('line', {}, P); }
+  const x = m.a[0] + m.u[0] * m.L / 2, y = -(m.a[1] + m.u[1] * m.L / 2), l = P.querySelector('line'); P.setAttribute('viewBox', `${x - 60} ${y - 43} 120 86`); for (const [k, v] of Object.entries({x1: m.a[0], y1: -m.a[1], x2: m.a[0] + m.u[0] * m.L, y2: -(m.a[1] + m.u[1] * m.L)})) l.setAttribute(k, v); l.style.strokeWidth = 2.4;
+}
+// ---- mobilier vu de dessus
+const T = $('#vue canvas'), G = T.getContext('2d'), I = new Image(); let V = null, iO = -1; const O = D.plan;
+I.onload = () => { V = null; vue(); }; if (O) I.src = 'data:image/jpeg;base64,' + O.image;
+const ecran = (x, y) => [(x - V.x) * V.k + T.width / 2, (V.y - y) * V.k + T.height / 2];
+function vue() {
+  const q = devicePixelRatio, b = $('#vue').getBoundingClientRect(); if (!b.width || !O) return; if (T.width != Math.round(b.width * q) || T.height != Math.round(b.height * q)) { T.width = Math.round(b.width * q); T.height = Math.round(b.height * q); }
+  if (!V) V = {x: O.x0 + O.l / 2, y: O.y1 - O.h / 2, k: Math.min(T.width / O.l, T.height / O.h)}; G.fillStyle = '#e7e2d6'; G.fillRect(0, 0, T.width, T.height); const [x, y] = ecran(O.x0, O.y1); if (I.complete) G.drawImage(I, x, y, O.l * V.k, O.h * V.k);
+  R.objets.forEach((o, i) => { const [a, c] = ecran(o.x, o.y); G.save(); G.translate(a, c); G.rotate(-o.a * Math.PI / 180); G.lineWidth = (i == iO ? 4 : 2) * q; G.strokeStyle = i == iO ? '#fff' : o.deja ? '#5b8def' : o.ok ? '#25c077' : '#ffb020'; const l = Math.max(o.l * V.k, 9 * q), w = Math.max(o.w * V.k, 9 * q); G.strokeRect(-l / 2, -w / 2, l, w); G.restore(); });
+}
+const mapOrd = e => { const b = T.getBoundingClientRect(), q = devicePixelRatio; return [((e.clientX - b.left) * q - T.width / 2) / V.k + V.x, V.y - ((e.clientY - b.top) * q - T.height / 2) / V.k]; };
+let gl = null; T.onpointerdown = e => { T.setPointerCapture(e.pointerId); gl = {x: e.clientX, y: e.clientY, v: {...V}}; };
+T.onpointermove = e => { if (!gl) return; const q = devicePixelRatio; V.x = gl.v.x - (e.clientX - gl.x) * q / V.k; V.y = gl.v.y + (e.clientY - gl.y) * q / V.k; vue(); };
+T.onpointerup = e => { const g = gl; gl = null; if (g && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 5) { const [x, y] = mapOrd(e); let d = Math.max(1, 14 * devicePixelRatio / V.k), k = -1; R.objets.forEach((o, i) => { const q = Math.hypot(o.x - x, o.y - y) - o.w / 2; if (q < d) { d = q; k = i; } }); prend(k); } };
+T.onwheel = e => { const a = mapOrd(e); V.k *= Math.exp(-e.deltaY * .0015); const b = mapOrd(e); V.x += a[0] - b[0]; V.y += a[1] - b[1]; vue(); e.preventDefault(); };
+function prend(i) { iO = i; document.querySelectorAll('.obj').forEach(o => o.classList.toggle('choisi', o.dataset.i == i)); $(`.obj[data-i="${i}"]`)?.scrollIntoView({block: 'nearest'}); vue(); }
+function objets() {
+  const L = $('#oliste'); L.innerHTML = '<p style="margin:0 0 10px;color:var(--doux);font-size:13px">Vert : retenu. Orange : à vérifier. Bleu : déjà dans la maquette. Le nom est proposé d’après la taille : à corriger.</p>';
+  R.objets.forEach((o, i) => { const d = document.createElement('div'); d.className = 'obj'; d.dataset.i = i; d.innerHTML = `<p>${o.deja ? 'Déjà posé : ' + o.deja.replace('_', ' ') + '. ' : ''}${fr(o.l)} × ${fr(o.w)} × ${fr(o.h)} m</p><select aria-label="Genre">${Object.entries(GENRE).map(([k, v]) => `<option value="${k}"${k == o.g ? ' selected' : ''}>${v}</option>`).join('')}</select><div class="rang"><button type="button" data-q="ok" aria-pressed="${!!o.ok}">Garder</button><button type="button" data-q="non" aria-pressed="${!o.ok}">Écarter</button></div>`;
+    d.onclick = () => { prend(i); if (V.k < 25 * devicePixelRatio) V.k = 25 * devicePixelRatio; V.x = o.x; V.y = o.y; vue(); }; d.querySelector('select').onchange = e => { o.g = e.target.value; o.ok = true; garde(); objets(); prend(i); compte(); }; d.querySelectorAll('[data-q]').forEach(b => (b.onclick = e => { e.stopPropagation(); o.ok = b.dataset.q == 'ok'; garde(); objets(); prend(i); compte(); })); L.append(d); });
+}
+// ---- onglets, bilan, enregistrement
+const ONG = {oMurs: 'murs', oSol: 'sol', oBilan: 'bilan'};
+for (const k in ONG) $('#' + k).onclick = () => { for (const q in ONG) { $('#' + q).ariaSelected = q == k; $('#' + ONG[q]).hidden = q != k; } if (k == 'oSol') { objets(); vue(); } if (k == 'oMurs') dessine(); };
+function compte() { const n = R.murs.reduce((s, m) => s + m.e.filter(e => e.ok).length, 0), d = R.murs.reduce((s, m) => s + doutes(m), 0), o = R.objets.filter(o => o.ok).length; $('#source').textContent = `${R.fichier}, ${R.fait_le} : ${R.murs.length} murs, ${n} éléments retenus, ${d} à vérifier, ${o} objets retenus`; }
+$('#bilan').innerHTML = `<h2>Bilan</h2><ul>${R.bilan.map(t => '<li>' + t.replace(/</g, '&lt;') + '</li>').join('')}</ul>`;
+$('#sauve').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(R)], {type: 'application/json'})); a.download = 'releve_corrige.json'; a.click(); modifie = false; dit('Relevé enregistré dans les téléchargements : releve_corrige.json', 6000); };
+addEventListener('resize', () => { dessine(); vue(); });
+if (!O) $('#oSol').hidden = true;
+liste(); va(0); compte();
+</script>
+</body>
+</html>

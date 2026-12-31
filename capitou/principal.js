@@ -4,6 +4,7 @@ import {U, mur, toit, sol, simple, voile} from './matieres.js';
 import {construit, NOMS, PAN} from './mobilier.js';
 import {plante, vent} from './arbres.js';
 import {facades} from './volumes.js';
+import {verifie, fusionne, repeint, objets} from './releve.js';
 
 const $ = s => document.querySelector(s),
   tactile = matchMedia('(pointer:coarse)').matches,
@@ -78,7 +79,7 @@ async function binaire() {
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 const TY = {'<i2': Int16Array, '<u2': Uint16Array, '<u1': Uint8Array, '<u4': Uint32Array};
-let J, BUF, rues, volumes, enseigne;
+let J, BUF, rues, FA, volumes, bandes, enseigne, relu;
 const lit = n => {
     const d = J.index[n];
     return new TY[d.t](BUF, d.o, d.n);
@@ -119,8 +120,47 @@ const bit = (n, x, y) => {
   return (lit(n)[j * (w / 8) + (i >> 3)] >> (7 - (i & 7))) & 1;
 };
 const hPied = (x, y) => hSol(x, y) + (bit('ch', x, y) ? 0 : 0.13);
+// ---- façades en volume et mobilier : montés au chargement, remontés quand on ouvre un relevé
+const jette = g => {
+  S.remove(g);
+  g.traverse(o => {
+    if (!o.geometry || o == bandes) return;
+    o.geometry.dispose();
+    [o.material].flat().forEach(m => {
+      m.map?.dispose();
+      m.dispose();
+    });
+  });
+};
+function batit(F) {
+  const v = volumes ? volumes.visible : true;
+  if (volumes) jette(volumes);
+  volumes = facades(F);
+  volumes.add(bandes);
+  volumes.visible = v;
+  enseigne = null;
+  volumes.traverse(o => {
+    if (o.userData.enseignes) enseigne = o.userData.enseignes;
+  });
+  S.add(volumes);
+}
+const cote = g => g.traverse(o => [o.material].flat().forEach(m => m && !m.userData.voile && ((m.userData.voile = true), voile(m))));
+let poses = [];
+function meuble(plus) {
+  if (mobil) jette(mobil);
+  poses = [...J.mobilier, ...plus];
+  const r = construit(
+    poses.filter(o => o.t != 'arbre'),
+    hPied,
+  );
+  mobil = r.groupe;
+  mobil.visible = etat.mob;
+  lampes = r.lampes;
+  verre = r.verre;
+  cote(mobil);
+  S.add(mobil);
+}
 async function charge() {
-  let FA;
   [J, BUF, rues, FA] = await Promise.all([
     lire('scene.json')
       .then(r => r.json())
@@ -162,12 +202,8 @@ async function charge() {
   };
   for (let i = 0; i < J.pages; i++) if (J.index['m' + i + '_p']) murs.push(murg('m' + i, pages[i]));
   murs.push(murg('mr', null));
-  volumes = facades(FA);
-  volumes.add(murg('b', null));
-  S.add(volumes);
-  volumes.traverse(o => {
-    if (o.userData.enseignes) enseigne = o.userData.enseignes;
-  });
+  bandes = murg('b', null);
+  batit(FA);
   {
     const g = new T.BufferGeometry();
     g.setAttribute('position', at('t_p'));
@@ -245,21 +281,13 @@ async function charge() {
       reveille();
     });
   }
-  const L = J.mobilier;
-  const r = construit(
-    L.filter(o => o.t != 'arbre'),
-    hPied,
-  );
-  mobil = r.groupe;
-  lampes = r.lampes;
-  verre = r.verre;
-  S.add(mobil);
+  meuble([]);
   feuil = plante(
-    L.filter(o => ['arbre', 'jeune_arbre', 'bac'].includes(o.t)),
+    J.mobilier.filter(o => ['arbre', 'jeune_arbre', 'bac'].includes(o.t)),
     leger,
   );
   S.add(feuil);
-  for (const g of [mobil, feuil]) g.traverse(o => [o.material].flat().forEach(m => m && !m.userData.voile && ((m.userData.voile = true), voile(m))));
+  cote(feuil);
   eclairage();
   pas(1);
 }
@@ -636,7 +664,7 @@ function touche(x, y) {
     b = null;
   if (etat.mob && (!cotePhoto || U.objets.value)) {
     const q = d.x * d.x + d.y * d.y;
-    for (const a of J.mobilier) {
+    for (const a of poses) {
       if (a.t == 'arbre' && !etat.arb) continue;
       const dx = a.x - o.x,
         dy = a.y - o.y,
@@ -644,8 +672,8 @@ function touche(x, y) {
       if (t < 0.3 || t > bd) continue;
       const e = Math.hypot(o.x + d.x * t - a.x, o.y + d.y * t - a.y),
         z = o.z + d.z * t - a.z,
-        r = a.t == 'arbre' ? a.r * 0.85 : Math.max(RY[a.t] || 0.28, t * 0.012),
-        H = a.t == 'arbre' ? a.h : HT[a.t];
+        r = a.t == 'arbre' ? a.r * 0.85 : Math.max(a.l / 2 || RY[a.t] || 0.28, t * 0.012),
+        H = a.t == 'arbre' || a.t == 'volume' ? a.h : HT[a.t];
       if (e < r && z > -0.2 && z < H + 0.2 && (a.t != 'arbre' || z > a.h * 0.25)) {
         b = a;
         bd = t;
@@ -686,7 +714,8 @@ function ficheObjet(o) {
     c = `<p>Environ ${String(o.h).replace('.', ',')} m de haut, ${String((o.r * 2).toFixed(0))} m de large.</p><p class="n">${o.nu ? 'Sans feuilles sur la photo aérienne d’hiver : arbre à feuillage caduc. ' : ''}L’espèce n’est pas connue : le feuillage est dessiné.</p>`;
   if (['kiosque', 'monument', 'presse', 'fontaine', 'bac', 'abribus', 'lampadaire', 'banc', 'totem'].includes(o.t))
     c = '<p class="n">Forme simplifiée d’après les photos.</p>';
-  montre(NOMS[o.t] || o.t, c + `<p class="s">Position : ${E(o.src)}</p>`);
+  if (o.t == 'volume') c = `<p>${[o.l, o.w, o.h].map(v => v.toFixed(1).replace('.', ',')).join(' × ')} m</p><p class="n">Nom proposé d’après la taille.</p>`;
+  montre(NOMS[o.g] || NOMS[o.t] || o.t, c + `<p class="s">Position : ${E(o.src)}</p>`);
 }
 function ficheBat(i, lu, t) {
   const b = J.bati[i],
@@ -755,6 +784,41 @@ bascule('#bArb', v => {
   feuil.visible = v;
   R.shadowMap.needsUpdate = true;
 });
+// ---- relevé tiré d'un maillage : lu sur l'appareil, rien n'est envoyé
+$('#bReleve').onclick = () => {
+  if (!relu) return $('#fReleve').click();
+  relu();
+  relu = null;
+  batit(FA);
+  meuble([]);
+  $('#bReleve').textContent = 'Ouvrir un relevé…';
+  heure();
+  R.shadowMap.needsUpdate = true;
+  ferme();
+};
+$('#fReleve').onchange = async e => {
+  const f = e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  try {
+    const r = verifie(JSON.parse(await f.text())),
+      q = fusionne(FA, r),
+      o = objets(r);
+    relu = repeint([...murs, bandes], r);
+    batit(q.F);
+    meuble(o);
+    $('#bReleve').textContent = 'Retirer le relevé';
+    if (etat.hab) habille(0);
+    heure();
+    R.shadowMap.needsUpdate = true;
+    montre(
+      'Relevé ouvert',
+      `<p>${E(r.fichier)}, relevé le ${jour(r.fait_le)} : ${r.murs.length} façades, ${q.elements} éléments, ${o.length} objets.</p><p class="n">Le fichier reste sur cet appareil. Les murs absents du relevé gardent les façades de la maquette.</p>`,
+    );
+  } catch (x) {
+    montre('Relevé illisible', `<p>${E(x instanceof SyntaxError ? 'Ce fichier n’est pas un relevé.' : x.message)}</p>`);
+  }
+};
 bascule('#bLampes', v => {
   etat.lampes = v;
   heure();

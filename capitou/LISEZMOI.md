@@ -16,6 +16,9 @@ maquette, de l'autre l'ortho THR de la Région Sud posée sur le sol et les toit
 aussi ; « Objets sur la photo » les retire. Les murs restent ceux de la maquette. La place a été refaite entre la photo (2024) et la
 maquette (décembre 2026) : c'est là que les deux côtés diffèrent.
 
+« Ouvrir un relevé », dans « Afficher », remplace les façades par celles lues dans un maillage photogrammétrique (relevé par drone, par
+exemple). Le fichier vient de `../relais/maillage/` ; le navigateur le lit sur place, il n'est envoyé nulle part.
+
 Adresse d'une vue : `?lieu=` (`avenue`, `place`, `monument`, `ruelle`, `cafe`, `eglise`, `pain`, `sud`), `&heure=20.5`, `&hab=1`
 (dessiné) ou `2` (photo), `&vue=1` (vue d'ensemble), `&prov=1` (lu ou inventé), `&photo=50`
 (volet de comparaison, à 50 % de l'écran).
@@ -68,6 +71,11 @@ photos est la première limite de la maquette.
   était à plus de 90 cm de sa place, et les deux abribus à 2 et 3 m. Quelques panneaux loin des photos n'ont pas pu être contrôlés.
 - 84 façades redressées ont été écartées à l'œil comme texture : photo décalée, voiture ou passant devant, nom d'une personne.
 - Façades « en volume » : contrôlées à l'écran contre les photos, sans mesure sur place.
+
+## Avec un maillage photogrammétrique
+
+Les photos de rue ne voient qu'un mur sur dix. Un relevé par drone en voit bien plus. `../relais/maillage/relever.py` y lit les façades et
+le mobilier, sur l'ordinateur de celui qui a le fichier, et en tire un relevé que cette page sait ouvrir, un modèle 3D et un tableau.
 
 ## Limites
 
