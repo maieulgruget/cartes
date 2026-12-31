@@ -5,14 +5,15 @@
   python3 relais/capitou/faire.py DOSSIER mobilier export  après une correction de mobilier_releve.txt
   python3 relais/capitou/faire.py DOSSIER toits export   seulement ces étapes
 
-Demande numpy, scipy, opencv-python, shapely, pyproj, rectpack, mapbox-earcut et matplotlib. Méthode et limites : LISEZMOI.md.
+Demande numpy, scipy, opencv-python, shapely, pyproj, rectpack, mapbox-earcut, scikit-learn et matplotlib. Méthode et limites : LISEZMOI.md.
 """
 import os,shutil,subprocess,sys,time
 ICI=os.path.dirname(os.path.abspath(__file__));SITE=os.path.join(ICI,'..','..','capitou','donnees')
 ETAPES=[('prendre','commune, routes, noms de rues'),('relief','relief LiDAR HD, photo aérienne de l\'IGN'),('thr','photo aérienne à 5 cm'),('couverture','inventaire des photos de rue'),('photos','photos de rue du secteur'),
  ('murs','bâtiments, et murs vus par une photo'),('bati','murs, toits en pans, cheminées'),('pose','calage des photos sur la ligne des toits'),('pose2','calage, deuxième passe'),('ajuste2','calage d\'ensemble'),('resection','calage des photos en désaccord'),
- ('facades','choix des photos par mur'),('hd','photos en pleine définition'),('solphoto','sol vu par les photos'),('sol','chaussées, trottoirs, place'),('textures','façades redressées et fondues'),('rendre','qualité des photos et teinte des enduits'),
- ('panneaux','panneaux, par croisement des détections'),('mobilier','mobilier et arbres'),('toits','toits d\'après la photo à 5 cm'),('ombre','photo aérienne sans ses ombres'),('sols','enrobé et marquages'),('export','fichiers de la page')]
+ ('facades','choix des photos par mur'),('hd','photos en pleine définition'),('solphoto','sol vu par les photos'),('textures','façades redressées et fondues'),('rendre','qualité des photos et teinte des enduits'),
+ ('toits','toits d\'après la photo à 5 cm'),('ombre','photo aérienne sans ses ombres'),('classes','nature du sol : herbe, enrobé, terre'),('sol','chaussées, trottoirs, place'),
+ ('panneaux','panneaux, par croisement des détections'),('mobilier','mobilier et arbres'),('sols','enrobé et marquages'),('export','fichiers de la page')]
 SCRIPT=dict(murs='murs_vus.py');ARG=dict(toits=['planche'])
 def main():
     if len(sys.argv)<2:sys.exit(__doc__)

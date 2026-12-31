@@ -2,6 +2,7 @@ import * as T from "./lib/three.module.js";
 import {U, mur, toit, sol, simple, voile} from './matieres.js';
 import {construit, NOMS, PAN} from './mobilier.js';
 import {plante, vent} from './arbres.js';
+import {Pelouse} from './herbe.js';
 import {facades} from './volumes.js';
 import {verifie, fusionne, repeint, objets} from './releve.js';
 import {Survol} from './survol.js';
@@ -79,7 +80,7 @@ async function binaire() {
   return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 const TY = {'<i2': Int16Array, '<u2': Uint16Array, '<u1': Uint8Array, '<u4': Uint32Array};
-let J, BUF, rues, FA, volumes, bandes, enseigne, relu;
+let J, BUF, rues, FA, volumes, bandes, enseigne, relu, pelouse;
 const lit = n => {
     const d = J.index[n];
     return new TY[d.t](BUF, d.o, d.n);
@@ -119,6 +120,66 @@ const bit = (n, x, y) => {
   if (i < 0 || j < 0 || i >= w || j >= w) return n == 'ob';
   return (lit(n)[j * (w / 8) + (i >> 3)] >> (7 - (i & 7))) & 1;
 };
+/** copie d'une image lisible par le processeur, au pas de 50 cm */
+const W = 880,
+  pixels = image => {
+    const c = document.createElement('canvas');
+    c.width = c.height = W;
+    const x = c.getContext('2d', {willReadFrequently: true});
+    x.drawImage(image, 0, 0, W, W);
+    return x.getImageData(0, 0, W, W).data;
+  },
+  lu = (d, k, x, y) => {
+    const i = Math.max(0, Math.min(W - 1.001, (x + 220) * 2 - 0.5)),
+      j = Math.max(0, Math.min(W - 1.001, (220 - y) * 2 - 0.5)),
+      i0 = Math.floor(i),
+      j0 = Math.floor(j),
+      u = i - i0,
+      v = j - j0,
+      p = (a, b) => d[(b * W + a) * 4 + k];
+    return (p(i0, j0) * (1 - u) + p(i0 + 1, j0) * u) * (1 - v) + (p(i0, j0 + 1) * (1 - u) + p(i0 + 1, j0 + 1) * u) * v;
+  };
+const grain = (x, y) => {
+    const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+    return s - Math.floor(s);
+  },
+  bruit = (x, y) => {
+    const i = Math.floor(x),
+      j = Math.floor(y);
+    let u = x - i,
+      v = y - j;
+    u *= u * (3 - 2 * u);
+    v *= v * (3 - 2 * v);
+    return (grain(i, j) * (1 - u) + grain(i + 1, j) * u) * (1 - v) + (grain(i, j + 1) * (1 - u) + grain(i + 1, j + 1) * u) * v;
+  };
+const borde = (x, y) =>
+  [
+    [0, 0],
+    [0.32, 0],
+    [-0.32, 0],
+    [0, 0.32],
+    [0, -0.32],
+  ].some(([a, b]) => bit('ch', x + a, y + b)) || bit('ob', x, y);
+/** où l'herbe pousse, et de quelle teinte : les mêmes règles que pour le sol, dans matieres.js */
+function semis(nature, couleurs) {
+  const n = pixels(nature.image),
+    c = pixels(couleurs.image);
+  return {
+    leger,
+    haut: hPied,
+    pousse: (x, y) => (borde(x, y) ? 0 : lu(n, 0, x, y) / 255 + (lu(n, 2, x, y) / 255) * 0.3 + 0.36 * (bruit(x * 2.3, y * 2.3) - 0.5)),
+    teinte: (x, y) => {
+      const d = [0, 1, 2].map(k => Math.pow(lu(c, k, x, y) / 255, 2.2)),
+        gr = bruit(x * 0.35, y * 0.35) * 0.5 + bruit(x * 1.3, y * 1.3) * 0.3 + bruit(x * 4, y * 4) * 0.2,
+        lum = v => v[0] * 0.3 + v[1] * 0.55 + v[2] * 0.15,
+        g = lum(d),
+        t = [0.1769, 0.2526, 0.0657].map(v => v * (0.64 + 0.72 * gr)),
+        l = lum(t) / Math.max(g, 0.02),
+        f = Math.max(0.75, Math.min(1.2, 0.75 + g * 1.6));
+      return t.map((v, k) => 255 * Math.sqrt(Math.min(1, (v * 0.6 + d[k] * l * 0.4) * f)));
+    },
+  };
+}
 const hPied = (x, y) => hSol(x, y) + (bit('ch', x, y) ? 0 : 0.13);
 // ---- façades en volume et mobilier : montés au chargement, remontés quand on ouvre un relevé
 const jette = g => {
@@ -170,8 +231,16 @@ async function charge() {
     lire('facades.json').then(r => r.json()),
   ]);
   total = 4;
-  const [od, tt, mq] = await Promise.all([tex('ortho_d.webp'), tex(`toits_${detaille ? 4096 : 2048}.webp`), tex(`marques_${detaille ? 4096 : 2048}.webp`, false)]);
+  const [od, na, tt, mq] = await Promise.all([
+    tex('ortho_d.webp'),
+    tex('nature.webp', false),
+    tex(`toits_${detaille ? 4096 : 2048}.webp`),
+    tex(`marques_${detaille ? 4096 : 2048}.webp`, false),
+  ]);
   pas(1);
+  U.nature.value = na;
+  pelouse = new Pelouse(semis(na, od));
+  S.add(pelouse.groupe);
   U.orthoD.value = od;
   U.toits.value = tt;
   U.marques.value = mq;
@@ -254,7 +323,7 @@ async function charge() {
     return m;
   };
   plat('r', true).castShadow = true;
-  plat('v', false, 0.05);
+  estompe(plat('v', false, 0.05).material, 0.62);
   ['pave', 'enrobe', 'trottoir', 'place', 'jardin', 'bordure', 'passages'].forEach((n, i) => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', at(`s_${n}_p`));
@@ -289,7 +358,7 @@ async function charge() {
     g.setAttribute('uv', new T.BufferAttribute(u, 2));
     g.setIndex(ix);
     g.computeVertexNormals();
-    const m = new T.Mesh(g, new T.MeshStandardMaterial({color: '#cfd0c8', roughness: 1}));
+    const m = new T.Mesh(g, estompe(new T.MeshStandardMaterial({color: '#cfd0c8', roughness: 1}), 0.72));
     S.add(m);
     tex('loin.webp').then(t => {
       m.material.map = t;
@@ -305,8 +374,24 @@ async function charge() {
   );
   S.add(feuil);
   cote(feuil);
+  voile(pelouse.m);
   eclairage();
   pas(1);
+}
+/** les alentours : un peu voilés à pied, presque effacés de haut, pour que le quartier se détache */
+function estompe(m, part) {
+  m.onBeforeCompile = s => {
+    s.uniforms.uVue = U.vue;
+    s.fragmentShader =
+      'uniform float uVue;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{vec3 c=diffuseColor.rgb;float g=dot(c,vec3(.3,.55,.15));c=mix(c,vec3(g),.12)*(1.+.9*exp(-g*9.))+.012;diffuseColor.rgb=mix(c,mix(vec3(.80,.785,.74),c,.25),uVue*${part.toFixed(2)}/.72);}`,
+      );
+  };
+  m.customProgramCacheKey = () => 'estompe' + part;
+  return m;
 }
 // ---- éclairage public : halos au sol et lampes ponctuelles proches
 function eclairage() {
@@ -388,14 +473,14 @@ function heure() {
   dir.copy(s);
   if (e < 1.5) dir.set(-0.45, -0.35, 0.82).normalize();
   soleil.color.copy(mel('#fff6e8', '#ffb271', bas));
-  soleil.intensity = e > -1 ? 2.75 * lis(-1, 9, e) + 0.02 : 0.0;
+  lum.soleil = e > -1 ? 2.75 * lis(-1, 9, e) + 0.02 : 0.0;
   if (e < 1.5) {
     soleil.color.set('#8fa8d6');
-    soleil.intensity = 0.3;
+    lum.soleil = 0.3;
   }
   ciel.color.copy(mel('#2a3654', '#d5e6f7', j));
   ciel.groundColor.copy(mel('#1b1d29', '#cfc6b8', j));
-  ciel.intensity = 0.62 + 1.5 * j;
+  lum.ciel = 0.62 + 1.5 * j;
   contre.intensity = 0.75 * j;
   contre.position.set(-dir.x * 100, -dir.y * 100, 45);
   cU.uZ.value.copy(mel('#060a18', '#4f8fd0', j)).lerp(new T.Color('#5b6fa8'), bas * j * 0.45);
@@ -417,8 +502,23 @@ function heure() {
   R.toneMappingExposure = 1.02 + 0.25 * nuit;
   $('#hTxt').textContent = String(Math.floor(etat.heure)).padStart(2, '0') + ' h ' + String(Math.round((etat.heure % 1) * 60)).padStart(2, '0');
   $('#bLampes').hidden = nuit < 0.5;
+  aspect(true);
   ombre();
   reveille();
+}
+// ---- aspect : réaliste à pied, lisible de haut. Il suit la hauteur de l'œil, sans rupture pendant la descente
+const lum = {soleil: 0, ciel: 0};
+function aspect(force) {
+  const p = cam.position,
+    v = lis(12, 30, p.z - hSol(p.x, p.y));
+  if (!force && (v == U.vue.value || (Math.abs(v - U.vue.value) < 0.002 && v > 0 && v < 1))) return;
+  U.vue.value = v;
+  const d = v * (1 - U.nuit.value);
+  soleil.intensity = lum.soleil * (1 - 0.34 * d);
+  ciel.intensity = lum.ciel * (1 + 0.44 * d);
+  S.fog.near = 200;
+  S.fog.far = 2300 - 1100 * d;
+  if (feuil.userData.aspect(v)) R.shadowMap.needsUpdate = true;
 }
 let oc = new T.Vector3(1e9);
 function ombre(force = true) {
@@ -839,12 +939,15 @@ function ferme() {
 }
 // ---- aide passagère ; la manche se tient toujours au-dessus de ce qui s'ouvre en bas de l'écran
 let finAide = 0;
-function aide(t) {
+function aide(t, puis) {
   const a = $('#aide');
   a.textContent = t;
   a.classList.remove('part');
   clearTimeout(finAide);
-  finAide = setTimeout(() => a.classList.add('part'), 7000);
+  finAide = setTimeout(() => {
+    a.classList.add('part');
+    if (puis) finAide = setTimeout(() => aide(puis), 900);
+  }, 7000);
 }
 const cale = () => {
   let h = $('footer').getBoundingClientRect().top;
@@ -884,7 +987,7 @@ function ficheBat(i, lu, t, ph) {
       ? vol
         ? `Sur ce bâtiment, ${n} élément${n > 1 ? 's' : ''} relevé${n > 1 ? 's' : ''} sur les photos de rue : place, taille et couleur. Les profondeurs sont des valeurs courantes.`
         : `Ce bâtiment est lu à ${Math.round(b.lu * 100)} % sur ${b.n} photo${b.n > 1 ? 's' : ''}, la plus récente du ${jour(b.d)}.`
-      : 'Aucune photo exploitable de ce mur : fenêtres et volets sont inventés.';
+      : 'Aucune photo exploitable de ce mur : fenêtres et volets sont inventés, sans teinte pour ne pas tromper.';
   montre(
     quoi,
     `${dit ? `<p>${dit}</p>` : ''}<p>Hauteur : ${String(b.h).replace('.', ',')} m${b.an ? ` · apparu vers ${E(b.an)}` : ''}</p>${b.ph.length ? `<p><a target="_blank" rel="noopener" href="${lien(encodeURIComponent(b.ph[0]))}">Voir une photo sur Panoramax</a></p>` : ''}<p class="s">Volume : BD TOPO et LiDAR HD, IGN${b.rnb ? ` · RNB ${E(b.rnb)}` : ''}</p>`,
@@ -1073,7 +1176,8 @@ function nomRue(t) {
 let eveil = 0,
   der = 0,
   moy = 16,
-  nI = 0;
+  nI = 0,
+  allege = false;
 let pret = false; // un téléphone peut changer la taille de la fenêtre pendant le chargement : rien ne se dessine avant la fin
 function reveille(ms = 2500) {
   if (!pret) return;
@@ -1098,6 +1202,11 @@ function boucle(t) {
     if (orb.update(dt) || c) reveille();
     ombre(false);
   }
+  aspect();
+  {
+    const p = cam.position;
+    if (pelouse.suit(p.x, p.y, U.vue.value < 0.6)) reveille();
+  }
   vent.value = t / 1000;
   dome.position.copy(cam.position);
   if (U.nuit.value > 0.3 && lampes.length) {
@@ -1116,9 +1225,16 @@ function boucle(t) {
   R.render(S, cam);
   moy += (dt * 1000 - moy) * 0.05;
   if (++nI > 90 && moy > 38 && pr > 0.8) {
-    pr = Math.max(0.8, pr * 0.85);
-    R.setPixelRatio(pr);
-    taille();
+    // l'appareil peine : d'abord moins de feuilles et de brins, puis une image moins fine
+    if (!allege) {
+      allege = true;
+      feuil.userData.allege(0.55);
+      pelouse.allege(0.5);
+    } else {
+      pr = Math.max(0.8, pr * 0.85);
+      R.setPixelRatio(pr);
+      taille();
+    }
     nI = 0;
   }
   if (t < eveil) requestAnimationFrame(boucle);
@@ -1136,6 +1252,7 @@ charge()
   .then(() => {
     pret = true;
     taille();
+    optique(68, 0.08);
     $('#heure').value = etat.heure;
     heure();
     va(P.get('lieu') && LIEUX[P.get('lieu')] ? P.get('lieu') : 'avenue');
@@ -1157,6 +1274,7 @@ charge()
         tactile
           ? 'Pouce gauche pour marcher, glissez pour regarder, pincez pour prendre de la hauteur'
           : 'Glissez pour regarder, ZQSD ou flèches pour marcher, molette vers vous pour prendre de la hauteur',
+        'Les façades couleur plâtre sont inventées : aucune photo ne les montre',
       );
     window.__ = {
       cam,

@@ -36,6 +36,7 @@ body {
   touch-action: none;
   display: block;
   cursor: grab;
+  background: #000; /* le bord des feuilles laisse un peu de transparence dans l'image : rien de clair ne doit passer dessous */
 }
 #vue:active {
   cursor: grabbing;
@@ -225,7 +226,9 @@ footer > * {
   display: none;
   position: fixed;
   left: max(18px, env(safe-area-inset-left));
-  bottom: calc(var(--bas, 124px) + 12px); /* --bas : haut de ce qui est ouvert en bas de l'écran, tenu à jour par principal.js */
+  bottom: calc(
+    var(--bas, 124px) + 12px
+  ); /* --bas : haut de ce qui est ouvert en bas de l'écran, tenu à jour par principal.js */
   transition: bottom 0.18s;
   width: 112px;
   height: 112px;

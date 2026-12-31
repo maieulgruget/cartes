@@ -26,22 +26,22 @@ ENR=[Polygon([(-36.2,62.4),(-35.9,63.7),(-35.6,65),(-34.6,65.5),(-31,64.6),(-24,
 PLACETTE=Polygon([(-52.6,72),(-49.5,87),(-48.4,93.5),(-46.8,99),(-43.8,99),(-43.5,86),(-29.5,86),(-28.5,65),(-34.5,65.3),(-40,63.5),(-50,67)])
 PLACE=Polygon([(-58.5,28),(-58,43.5),(-53,49.5),(-45,53.5),(-36,54.5),(-26,50),(-18.5,43),(-16.8,30),(-17.3,19),(-22,14.4),(-40,13),(-50,13),(-57,20)]).buffer(1.5).buffer(-1.5)
 if __name__=='__main__':
-    # autres rues : BD TOPO
+    # autres rues : l'axe et la largeur de la BD TOPO disent où chercher, la photo aérienne donne les bords
+    import classes as CL
     lues=shapely.unary_union(PAVE+ENR);autres=[]
     for r in json.load(open('data/routes_commune.json')):
         p=r['properties']
         if p['nature'] in('Sentier','Chemin','Escalier','Bac ou liaison maritime'):continue
         g=loc(r['geometry'])
-        if not g.intersects(SECT):continue
-        w=p.get('largeur_de_chaussee') or 4.;autres.append(g.buffer(max(3.2,min(w,9))/2,cap_style='round'))
-    bruit=BATU.buffer(.4);autres=shapely.unary_union(autres).difference(lues.buffer(5)).intersection(SECT);autres=shapely.unary_union([g for g in shapely.get_parts(autres) if g.area>40])
-    autres=autres.difference(Polygon([(-49.5,94),(-49.5,66),(-16,58),(-14,84),(-30,93)]));pave=shapely.unary_union(PAVE).difference(bruit);enr=shapely.unary_union(ENR+[autres.buffer(5.2).intersection(shapely.unary_union([autres,lues.buffer(5.2).intersection(autres.buffer(5.2))]))]) if 0 else shapely.unary_union(ENR+[autres])
-    # raccord entre rues lues et rues BD TOPO
-    rac=shapely.unary_union([autres,lues]).buffer(3.2).buffer(-3.2).difference(shapely.unary_union([autres,lues]));rac=shapely.unary_union([g for g in shapely.get_parts(rac) if g.distance(autres)<.1 and g.distance(lues)<.1 and g.area<160]) if not rac.is_empty else rac
-    enr=shapely.unary_union([enr,rac]).difference(pave).difference(bruit).intersection(SECT);ch=shapely.unary_union([pave,enr])
+        if g.intersects(SECT):autres.append(g.buffer(max(3.2,min(p.get('largeur_de_chaussee') or 4.,9))/2,cap_style='round'))
+    bruit=BATU.buffer(.4);autres=shapely.unary_union(autres).difference(lues.buffer(5).intersection(CL.REFAIT)).intersection(SECT);autres=shapely.unary_union([g for g in shapely.get_parts(autres) if g.area>40]).difference(Polygon([(-49.5,94),(-49.5,66),(-16,58),(-14,84),(-30,93)]))
+    pave=shapely.unary_union(PAVE).difference(bruit);autres=CL.chaussees(autres,lues,BATU).difference(shapely.unary_union([PLACE.buffer(2),PLACETTE]))
+    # raccord entre rues relevées à l'œil et rues lues sur la photo aérienne
+    tout=shapely.unary_union([autres,lues]);rac=tout.buffer(1.6).buffer(-1.6).difference(tout);rac=shapely.unary_union([g for g in shapely.get_parts(rac) if g.area<160 and g.distance(autres)<.1 and g.distance(lues)<.1])
+    enr=shapely.unary_union([*ENR,autres,rac]).buffer(.02).difference(pave).difference(bruit).intersection(SECT);enr=shapely.unary_union([g for g in shapely.get_parts(enr) if g.area>4]);ch=shapely.unary_union([pave,enr])
     pub=SECT.difference(PAR.buffer(-.05)).difference(BATU);place=PLACE.difference(ch).difference(BATU)
     tro=shapely.unary_union([pub,ch.buffer(1.6),PLACE.buffer(5),PLACETTE]).difference(ch).difference(place).difference(BATU.buffer(.02));tro=tro.intersection(shapely.unary_union([ch.buffer(9),PLACE.buffer(9),PLACETTE])).buffer(-.15).buffer(.15)
-    jard=SECT.difference(shapely.unary_union([ch,tro,place,BATU]))
+    jard=SECT.difference(shapely.unary_union([ch,tro,place,BATU]));sous=jard.buffer(.35).difference(shapely.unary_union([ch.buffer(.02),BATU]))
     nd_=lambda x,y,g:nd.map_coordinates(g,[(240-np.asarray(y))/.5-.5,(np.asarray(x)+240)/.5-.5],order=1,mode='nearest');lis=nd.gaussian_filter(mnt,1.6)
     def maille(G,dens,bord,dz):
         V,F=[],[];n0=0
@@ -51,7 +51,7 @@ if __name__=='__main__':
             if len(P)<3:continue
             T=Delaunay(P).simplices;c=P[T].mean(1);T=T[shapely.contains_xy(g.buffer(.003),c[:,0],c[:,1])];u,w=P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]];ar=u[:,0]*w[:,1]-u[:,1]*w[:,0];T=np.where(ar[:,None]<0,T[:,::-1],T)[np.abs(ar)>1e-5];V.append(np.c_[P,nd_(P[:,0],P[:,1],lis)+dz]);F.append(T+n0);n0+=len(P)
         return np.concatenate(V).astype('f4'),np.concatenate(F).astype('u4')
-    M=dict(pave=maille(pave,1.6,.8,.0),enrobe=maille(enr,2.,1.,.0),trottoir=maille(tro,1.6,.8,.13),place=maille(place,2.,1.,.13),jardin=maille(jard,2.5,1.4,.06))
+    M=dict(pave=maille(pave,1.6,.8,.0),enrobe=maille(enr,2.,1.,.0),trottoir=maille(tro,1.6,.8,.13),place=maille(place.buffer(.3).difference(shapely.unary_union([ch.buffer(.02),BATU])),2.,1.,.121),jardin=maille(sous,2.5,1.4,.112))
     # bordures : là où la chaussée touche un trottoir
     S=[];tb=tro.buffer(.05)
     for g in shapely.get_parts(ch):
