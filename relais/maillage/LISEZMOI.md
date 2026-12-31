@@ -15,7 +15,8 @@ Ailleurs :
     python relever.py mon_maillage.slpk
 
 Formats lus : SLPK (maillage intégré I3S, avec DracoPy s'il est compressé), OBJ, PLY et GLB (avec trimesh), LAS et LAZ (avec laspy). Le script
-dit quel module installer s'il en manque un. Compter de cinq à vingt minutes pour un quartier.
+dit quel module installer s'il en manque un. Textures en JPEG, PNG ou DDS ; un SLPK qui n'a que des textures KTX2 n'est pas lu en couleur.
+Compter de cinq à vingt minutes pour un quartier.
 
 - `--epsg 2154` : système de coordonnées, si le fichier ne le dit pas.
 - `--decalage X Y Z` : pour un OBJ en coordonnées locales. Un fichier « offset » posé à côté est lu tout seul.

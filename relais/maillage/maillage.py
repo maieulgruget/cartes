@@ -74,7 +74,9 @@ def tampon(b, d, entete):
 def draco(b):
     try: import DracoPy
     except ImportError: sys.exit("Ce SLPK ne contient que des géométries compressées. Installer le module qui les lit : pip install DracoPy")
-    m = DracoPy.decode(b); f = np.asarray(m.faces).reshape(-1); r = dict(position=np.asarray(m.points)[f])
+    def echelle(n):                                 # en degrés, les positions compressées portent leur échelle dans les métadonnées
+        k = b.find(n); return struct.unpack_from('<d', b, k + len(n) + 1)[0] if k >= 0 and b[k + len(n)] == 8 else 1.
+    m = DracoPy.decode(b); f = np.asarray(m.faces).reshape(-1); r = dict(position=np.asarray(m.points, 'f8')[f] * np.array([echelle(b'i3s-scale_x'), echelle(b'i3s-scale_y'), 1.]))
     if getattr(m, 'tex_coord', None) is not None and len(m.tex_coord): r['uv0'] = np.asarray(m.tex_coord)[f]
     if getattr(m, 'colors', None) is not None and len(m.colors): r['color'] = np.asarray(m.colors)[f]
     return r
