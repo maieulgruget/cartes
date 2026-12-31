@@ -130,10 +130,11 @@ async function charge() {
     lire('facades.json').then(r => r.json()),
   ]);
   total = 4;
-  const [od, tt] = await Promise.all([tex('ortho_d.webp'), tex(`toits_${detaille ? 4096 : 2048}.webp`)]);
+  const [od, tt, mq] = await Promise.all([tex('ortho_d.webp'), tex(`toits_${detaille ? 4096 : 2048}.webp`), tex(`marques_${detaille ? 4096 : 2048}.webp`, false)]);
   pas(1);
   U.orthoD.value = od;
   U.toits.value = tt;
+  U.marques.value = mq;
   const vide = new T.DataTexture(new Uint8Array([200, 190, 175, 255]), 1, 1);
   vide.needsUpdate = true;
   for (let i = 0; i < J.pages; i++) pages.push({uPD: {value: vide}, uPP: {value: vide}});
@@ -254,7 +255,7 @@ async function charge() {
   verre = r.verre;
   S.add(mobil);
   feuil = plante(
-    L.filter(o => o.t == 'arbre' || o.t == 'jeune_arbre'),
+    L.filter(o => ['arbre', 'jeune_arbre', 'bac'].includes(o.t)),
     leger,
   );
   S.add(feuil);
@@ -611,23 +612,21 @@ const ray = new T.Raycaster(),
     corbeille: 1,
     monument: 4.7,
     kiosque: 5.5,
-    colonne: 4,
+    presse: 4,
+    fontaine: 2.1,
+    bac: 4,
     miroir: 3.3,
     abribus: 2.6,
     banc: 1,
-    totem: 3.1,
+    totem: 4.7,
     jeune_arbre: 4,
     arbre: 1,
   },
-  RY = {kiosque: 2.6, colonne: 1.6, monument: 1.1, abribus: 2, applique: 0.8, lampadaire: 0.45, banc: 0.9};
+  RY = {kiosque: 2.6, presse: 2, fontaine: 0.9, bac: 1.2, monument: 1.1, abribus: 2, applique: 0.8, lampadaire: 0.45, banc: 0.9};
 const jour = d => (d ? d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4) : '');
 const lien = i => `https://api.panoramax.xyz/?focus=pic&pic=${i}`;
 function touche(x, y) {
-  if (etat.photo && x / innerWidth > etat.volet)
-    return montre(
-      'Photo aérienne',
-      '<p>Ortho THR des Alpes-Maritimes, 5 cm par pixel, prises de vue de 2024. Les murs restent ceux de la maquette.</p><p class="s">Source : Région Sud, Datasud</p>',
-    );
+  const cotePhoto = etat.photo && x / innerWidth > etat.volet;
   const m = new T.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2);
   ray.setFromCamera(m, cam);
   const o = ray.ray.origin,
@@ -635,7 +634,7 @@ function touche(x, y) {
     h = ray.intersectObjects([...murs, toits], false)[0];
   let bd = h ? h.distance + 0.4 : 400,
     b = null;
-  if (etat.mob) {
+  if (etat.mob && (!cotePhoto || U.objets.value)) {
     const q = d.x * d.x + d.y * d.y;
     for (const a of J.mobilier) {
       if (a.t == 'arbre' && !etat.arb) continue;
@@ -654,6 +653,11 @@ function touche(x, y) {
     }
   }
   if (b) ficheObjet(b);
+  else if (cotePhoto)
+    montre(
+      'Photo aérienne',
+      '<p>Ortho THR des Alpes-Maritimes, 5 cm par pixel, prises de vue de 2024. Les murs restent ceux de la maquette. La place a été refaite depuis : c’est là que les deux côtés diffèrent.</p><p class="s">Source : Région Sud, Datasud</p>',
+    );
   else if (h) {
     const u = h.object.userData,
       i = u.b[h.face.a];
@@ -680,7 +684,8 @@ function ficheObjet(o) {
   }
   if (o.t == 'arbre')
     c = `<p>Environ ${String(o.h).replace('.', ',')} m de haut, ${String((o.r * 2).toFixed(0))} m de large.</p><p class="n">${o.nu ? 'Sans feuilles sur la photo aérienne d’hiver : arbre à feuillage caduc. ' : ''}L’espèce n’est pas connue : le feuillage est dessiné.</p>`;
-  if (['kiosque', 'monument', 'colonne', 'abribus', 'lampadaire', 'banc', 'totem'].includes(o.t)) c = '<p class="n">Forme simplifiée d’après les photos.</p>';
+  if (['kiosque', 'monument', 'presse', 'fontaine', 'bac', 'abribus', 'lampadaire', 'banc', 'totem'].includes(o.t))
+    c = '<p class="n">Forme simplifiée d’après les photos.</p>';
   montre(NOMS[o.t] || o.t, c + `<p class="s">Position : ${E(o.src)}</p>`);
 }
 function ficheBat(i, lu, t) {
@@ -790,6 +795,7 @@ async function photo(v) {
   etat.photo = v;
   V.hidden = !v;
   $('#bPhoto').ariaPressed = v;
+  $('#bObj').hidden = !v;
   if (v && !U.photo.value) {
     $('#bPhoto').classList.add('att');
     U.photo.value = await tex(`photo_${detaille ? 4096 : 2560}.webp`);
@@ -798,6 +804,11 @@ async function photo(v) {
   volet(etat.volet);
 }
 $('#bPhoto').onclick = () => photo(!etat.photo);
+$('#bObj').onclick = () => {
+  U.objets.value = 1 - U.objets.value;
+  $('#bObj').ariaPressed = !!U.objets.value;
+  reveille();
+};
 V.onpointerdown = e => {
   V.setPointerCapture(e.pointerId);
   e.preventDefault();

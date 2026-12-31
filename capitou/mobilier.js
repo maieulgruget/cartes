@@ -259,11 +259,13 @@ export const NOMS = {
   corbeille: 'Corbeille',
   monument: 'Monument',
   kiosque: 'Kiosque en fer forgé',
-  colonne: 'Kiosque d’affichage',
+  presse: 'Kiosque à journaux',
+  fontaine: 'Fontaine',
+  bac: 'Jardinière',
   miroir: 'Miroir de sécurité',
   abribus: 'Abribus',
   banc: 'Banc',
-  totem: 'Totem',
+  totem: 'Enseigne de la pharmacie',
   jeune_arbre: 'Jeune arbre tuteuré',
   arbre: 'Arbre',
 };
@@ -324,6 +326,12 @@ export function construit(L, sol) {
     for (const q of [D, K, V, W]) q.pose(x, y, z, a);
     switch (o.t) {
       case 'potelet': {
+        if (o.m == 'boule') {
+          D.cone(0, 0, 0, 1.02, 0.045, 0.045, 8, '#6b3f33');
+          D.cone(0, 0, 1.02, 1.09, 0.045, 0.07, 8, BLA);
+          D.cone(0, 0, 1.09, 1.18, 0.07, 0.03, 8, BLA);
+          break;
+        }
         const r = (Math.abs(Math.sin(x * 12.9 + y * 78.2)) * 43758) % 1;
         for (const q of [D, K]) q.pose(x, y, z, r * 0.5 - 0.45);
         K.boite(0, 0, 0, 0.13, 0.11, r < 0.55 ? 0.9 : 1.0, COR);
@@ -336,6 +344,25 @@ export function construit(L, sol) {
           D.boite(0, 0, 5, 1.0, 0.55, 0.05, '#22262c');
           V.boite(0.35, 0, 4.93, 0.4, 0.2, 0.05, '#f7f3e4');
           lampes.push([x, y, z + 4.9]);
+          break;
+        }
+        if (o.m == 'disque') {
+          D.cone(0, 0, 0, 4.7, 0.07, 0.05, 8, '#6b4a3c');
+          D.barre([0, 0, 4.1], [0.42, 0, 4.4], 0.022, '#6b4a3c');
+          V.cone(0.42, 0, 4.18, 4.4, 0.1, 0.13, 8, '#f7f0dc');
+          D.cone(0.42, 0, 4.4, 4.5, 0.42, 0.12, 14, '#5a4036');
+          lampes.push([...monde(D, 0.42, 0), z + 4.25]);
+          break;
+        }
+        if (o.m == 'ancien') {
+          D.cone(0, 0, 0, 0.9, 0.13, 0.07, 8, '#2f3a33');
+          D.cone(0, 0, 0.9, 5, 0.06, 0.045, 8, '#2f3a33');
+          for (const s of [1, -1]) {
+            D.barre([0, 0, 4.3], [s * 0.55, 0, 4.62], 0.022, '#2f3a33');
+            D.barre([0, 0, 5.05], [s * 0.55, 0, 4.62], 0.016, '#2f3a33', 4);
+            lanterne(s * 0.55, 0, 3.98);
+            lampes.push([...monde(D, s * 0.55, 0), z + 4.2]);
+          }
           break;
         }
         if (o.m == 'moderne') {
@@ -372,6 +399,12 @@ export function construit(L, sol) {
         break;
       }
       case 'mat':
+        if (o.m == 'camera') {
+          D.cone(0, 0, 0, o.h, 0.09, 0.075, 10, '#8f9496');
+          D.boite(0.2, 0, o.h - 1.5, 0.3, 0.42, 0.62, '#a9adae');
+          D.boite(0.28, 0, o.h - 0.35, 0.42, 0.1, 0.1, '#e6e6e2');
+          break;
+        }
         D.cone(0, 0, 0, o.h, 0.16, 0.1, 8, '#4a4440');
         for (const s of [-1, 1]) {
           D.boite(s * 0.3, 0, o.h - 0.7, 0.34, 0.26, 0.3, '#33302e');
@@ -379,6 +412,11 @@ export function construit(L, sol) {
         D.barre([-0.3, 0, o.h - 0.6], [0.3, 0, o.h - 0.6], 0.03, FER);
         break;
       case 'corbeille':
+        if (o.m == 'metal') {
+          D.cone(0, 0, 0.05, 0.95, 0.25, 0.25, 14, '#9aa0a2');
+          D.cone(0, 0, 0.93, 0.96, 0.2, 0.2, 14, '#26282a');
+          break;
+        }
         K.cone(0, 0, 0.02, 0.86, 0.2, 0.27, 12, COR);
         D.cone(0, 0, 0.8, 0.86, 0.245, 0.25, 12, '#1f1c1a');
         break;
@@ -443,20 +481,90 @@ export function construit(L, sol) {
         D.cone(0.12, 0, 6.0, 6.35, 0.1, 0.02, 6, '#4b3a30');
         break;
       }
-      case 'colonne':
-        D.cone(0, 0, 0, 0.35, 1.55, 1.5, 8, '#2b2a29');
-        W.cone(0, 0, 0.35, 2.65, 1.4, 1.4, 8, '#c9d3d8', 0, 0);
-        D.cone(0, 0, 2.65, 2.95, 1.45, 1.75, 8, '#26302b');
-        D.cone(0, 0, 2.95, 3.1, 1.75, 1.7, 8, '#1f2723');
-        D.cone(0, 0, 3.1, 3.75, 1.05, 0.35, 8, '#26302b');
-        D.cone(0, 0, 3.75, 4.3, 0.1, 0.01, 6, '#26302b');
+      case 'presse': {
+        // kiosque à journaux : octogone allongé, affiches sur les pans, dôme
+        const l = 2.4,
+          p = 1.25,
+          c = 0.8,
+          P = [
+            [l - c, -p],
+            [l, -p + c],
+            [l, p - c],
+            [l - c, p],
+            [c - l, p],
+            [-l, p - c],
+            [-l, c - p],
+            [c - l, -p],
+          ],
+          tour = (q, z0, z1, s0, s1, k) => {
+            const t = C(k);
+            for (let i = 0; i < 8; i++) {
+              const [a, b] = P[i],
+                [e, f] = P[(i + 1) % 8];
+              q.quad([a * s0, b * s0, z0], [e * s0, f * s0, z0], [e * s1, f * s1, z1], [a * s1, b * s1, z1], t);
+            }
+          },
+          dessus = (z1, s1, k) => {
+            const t = C(k);
+            for (let i = 0; i < 8; i++) D.tri([P[i][0] * s1, P[i][1] * s1, z1], [P[(i + 1) % 8][0] * s1, P[(i + 1) % 8][1] * s1, z1], [0, 0, z1], t);
+          };
+        tour(D, 0, 0.7, 1, 1, '#3d4a35');
+        tour(D, 0.7, 2.65, 0.985, 0.985, '#2b322b');
+        tour(D, 2.65, 2.8, 0.99, 1.09, '#242a24');
+        tour(D, 2.8, 3.05, 1.09, 1.09, '#2b322b');
+        dessus(3.05, 1.09, '#4a4f48');
+        D.cone(0, 0, 3.05, 3.4, 0.95, 0.82, 10, '#2b322b');
+        D.cone(0, 0, 3.4, 3.72, 0.82, 0.45, 10, '#30382f');
+        D.cone(0, 0, 3.72, 3.86, 0.45, 0.06, 10, '#30382f');
+        D.barre([0, 0, 3.85], [0, 0, 4.35], 0.02, '#30382f', 4);
+        const T_ = ['#7d4a46', '#b9b4a6', '#51646f', '#94805a', '#c4c0b4', '#6b7562'];
         for (let i = 0; i < 8; i++) {
-          const t = ((i + 0.5) / 8) * 6.28319,
-            q = 1.33;
-          W.pose(x + Math.cos(t + a) * q, y + Math.sin(t + a) * q, z, t + a);
-          W.boite(0, 0, 0.75, 0.05, 0.72, 1.6, ['#8c3a3a', '#d9d4c5', '#3f5d73', '#c7a04a'][i % 4]);
+          const [a, b] = P[i],
+            [e, f] = P[(i + 1) % 8],
+            L_ = Math.hypot(e - a, f - b),
+            n = L_ > 2 ? 3 : 1,
+            u = [(e - a) / L_, (f - b) / L_],
+            v = [u[1], -u[0]];
+          for (let k = 0; k < n; k++) {
+            const t = ((k + 0.5) / n) * L_,
+              w = (L_ / n) * 0.41,
+              q = (s, h) => [a + u[0] * (t + s * w) + v[0] * 0.025, b + u[1] * (t + s * w) + v[1] * 0.025, h],
+              K_ = C(T_[(i * 3 + k * 2) % 6]);
+            W.quad(q(-1, 0.85), q(1, 0.85), q(1, 2.5), q(-1, 2.5), K_);
+          }
         }
         break;
+      }
+      case 'fontaine':
+        D.cone(0, 0, 0, 0.1, 0.95, 0.95, 8, '#bdb39c');
+        D.cone(0, 0, 0.1, 0.52, 0.78, 0.84, 8, PIE);
+        W.cone(0, 0, 0.42, 0.53, 0.7, 0.7, 8, '#7fa3ad');
+        D.boite(0, 0, 0.1, 0.42, 0.42, 1.5, '#dccba9');
+        D.boite(0, 0, 1.6, 0.56, 0.56, 0.1, '#cdb98f');
+        D.cone(0, 0, 1.7, 1.86, 0.16, 0.1, 8, '#dccba9');
+        D.cone(0, 0, 1.86, 2.0, 0.1, 0.17, 8, '#dccba9');
+        D.cone(0, 0, 2.0, 2.14, 0.17, 0.05, 8, '#dccba9');
+        for (const s of [-1, 1]) D.barre([s * 0.2, 0, 1.0], [s * 0.42, 0, 0.94], 0.025, '#5b5750', 5);
+        break;
+      case 'bac': {
+        // jardinière de pierre brune et son arbre
+        const e = 0.16,
+          k = '#8a4a33';
+        for (const s of [-1, 1]) {
+          D.boite(s * (o.l / 2 - e / 2), 0, 0, e, o.p, o.h, k);
+          D.boite(0, s * (o.p / 2 - e / 2), 0, o.l, e, o.h, k);
+          D.boite(s * (o.l / 2 - e / 2), 0, o.h, e + 0.06, o.p + 0.06, 0.05, '#cfc6b2');
+          D.boite(0, s * (o.p / 2 - e / 2), o.h, o.l + 0.06, e + 0.06, 0.05, '#cfc6b2');
+        }
+        D.boite(0, 0, 0, o.l - e, o.p - e, o.h - 0.06, '#4d4338');
+        for (let i = 0; i < 16; i++) {
+          const u = ((i * 0.618) % 1) - 0.5,
+            v = ((i * 0.382 + 0.17) % 1) - 0.5,
+            r = 0.16 + 0.1 * ((i * 0.77) % 1);
+          D.cone(u * (o.l - 0.7), v * (o.p - 0.7), o.h - 0.08, o.h + 0.2 + r, r, r * 0.35, 6, ['#6d8350', '#7f9162', '#8b9a7a'][i % 3]);
+        }
+        break;
+      }
       case 'miroir':
         D.cone(0, 0, 0, 3.3, 0.035, 0.035, 6, '#8c8f90');
         D.boite(0, 0, 2.55, 0.06, 0.86, 0.7, '#e8e4da');
@@ -480,10 +588,19 @@ export function construit(L, sol) {
           D.boite(-0.18, s * 0.75, 0.4, 0.05, 0.06, 0.5, '#2f3a33');
         }
         break;
-      case 'totem':
-        D.boite(0, 0, 0, 0.18, 0.18, 3.1, '#4a4d4a');
-        V.boite(0, 0, 2.1, 0.2, 0.55, 0.9, '#5cc27a');
+      case 'totem': {
+        // enseigne de pharmacie : panneau d'orientation et croix
+        const f = '#26463c';
+        D.boite(0, 0, 0, 0.14, 0.14, 1.3, '#6f7674');
+        D.boite(0, 0, 1.3, 0.16, 0.5, 2.3, f);
+        W.boite(0.085, 0, 1.4, 0.01, 0.42, 2.05, '#2f6152');
+        D.boite(0.09, 0, 3.1, 0.012, 0.36, 0.24, BLA);
+        D.boite(0, 0, 3.65, 0.16, 0.34, 1.0, '#1f3a31');
+        D.boite(0, 0, 3.98, 0.16, 1.0, 0.34, '#1f3a31');
+        V.boite(0, 0, 3.75, 0.17, 0.14, 0.8, '#5cc27a');
+        V.boite(0, 0, 4.08, 0.17, 0.8, 0.14, '#5cc27a');
         break;
+      }
       case 'jeune_arbre':
         for (const s of [-1, 1]) {
           D.cone(s * 0.32, 0, 0, 1.55, 0.035, 0.035, 6, '#8b6b45');
