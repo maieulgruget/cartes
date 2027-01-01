@@ -98,7 +98,7 @@ def main():
     if i['bon'] < .35: dit('  Attention : le maillage ressemble peu au relief de référence. Vérifier son système de coordonnées avant de se fier à la suite.')
     F, I, vus = retient(m, M, set(a.murs.split(',')) if a.murs else None, N, t0); O, plan = ([], None) if a.sans_mobilier or a.murs else mobilier(m, d, M)
     if not F and not O: sys.exit('Aucune façade lisible dans ce maillage.')
-    nb = sum(len(w['e']) for w in F); ns = sum(e['ok'] for w in F for e in w['e']); R = dict(format='releve-maillage 1', lieu='capitou', fichier=os.path.basename(f), fait_le=datetime.date.today().isoformat(), decalage=[round(float(v), 3) for v in c], murs=F, objets=O, bilan=[
+    nb = sum(len(w['e']) for w in F); ns = sum(e['ok'] for w in F for e in w['e']); R = dict(format='releve-maillage 1', lieu='capitou', modele=m['modele'], fichier=os.path.basename(f), fait_le=datetime.date.today().isoformat(), decalage=[round(float(v), 3) for v in c], murs=F, objets=O, bilan=[
         f"Maillage décalé de {c[0]:+.2f} m vers l'est, {c[1]:+.2f} m vers le nord et {c[2]:+.2f} m en altitude pour coïncider avec le LiDAR HD. Écart médian de hauteur ensuite : {100 * i['median']:.0f} cm.",
         f"{len(F)} façades lues sur {vus} regardées ; les autres sont cachées, ou trop peu couvertes par le maillage.",
         f"{nb} éléments proposés, dont {ns} jugés sûrs. Essayé sur des photos de rue de murs jamais vus, le lecteur trouvait environ deux ouvertures sur trois, et une sur cinq était fausse.",
