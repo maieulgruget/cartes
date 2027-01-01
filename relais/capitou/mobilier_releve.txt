@@ -114,12 +114,11 @@ lampadaire -14.64 15.64 m=ancien a=62
 mat -5.48 -4.81 h=8.5
 mat 14.90 27.96 h=5.4 m=camera
 
-# lanternes d'applique : murs lus sur les façades
-applique -83.3 45.3 nx=0 ny=1 src=lecture
-applique -60.4 88.7 nx=.95 ny=.3 src=lecture
-applique -79.2 97.4 nx=.2 ny=-1 src=lecture
-applique -73.2 57.4 nx=.2 ny=1 src=lecture
-applique -73.6 36.4 nx=.97 ny=-.2 src=lecture
+# lanternes d'applique : pied du bras sur le mur, nx ny vers la rue, h hauteur de l'attache, l portée du bras
+applique -81.31 45.46 nx=-0.24 ny=-0.97 h=6.2 l=1.8
+applique -60.52 89.15 nx=0.98 ny=-0.19 h=4.6
+applique -70.68 96.74 nx=-0.22 ny=-0.97 h=4.5 l=0.8
+applique -73.11 61.24 nx=-0.24 ny=-0.97 h=6.3 l=1.4
 
 # objets singuliers
 corbeille -67.00 17.25
@@ -134,11 +133,11 @@ abribus -3.60 6.40 a=101
 totem 10.34 52.19 a=190
 
 # bancs : vus sur la photo aérienne de 2024, toujours là en décembre 2026
-banc -60.10 33.50 a=100 src=aerienne
-banc -60.70 30.50 a=100 src=aerienne
-banc -61.90 19.00 a=219 z=14.25 src=aerienne
-banc -57.50 14.30 a=225 z=14.25 src=aerienne
-banc -65.00 19.30 a=98 z=14.25 src=aerienne
+banc -59.85 33.25 a=100 src=aerienne
+banc -60.45 30.25 a=100 src=aerienne
+banc -61.65 18.75 a=219 z=14.25 src=aerienne
+banc -57.25 14.05 a=225 z=14.25 src=aerienne
+banc -64.75 19.05 a=98 z=14.25 src=aerienne
 
 # arbres plantés avec la nouvelle place
 jeune_arbre -44.43 66.37
@@ -152,36 +151,36 @@ bac -36.30 71.36 a=20 l=2.1 p=1.9 h=.58
 bac -33.52 80.64 a=20 l=2.1 p=1.4 h=.58
 
 # arbres taillés et petits érables autour de la place : lus un par un sur la photo aérienne de 2024 (le LiDAR les confondait)
-arbre -53.8 47.3 h=4.4 r=1.5 e=if src=aerienne
-arbre -51.3 49.1 h=4.4 r=1.3 e=if src=aerienne
-arbre -48.8 50.8 h=4.4 r=1.4 e=if src=aerienne
-arbre -45.7 51.8 h=4.4 r=1.4 e=if src=aerienne
-arbre -43.1 52.2 h=4.4 r=1.2 e=if src=aerienne
-arbre -40.4 52.5 h=4.4 r=1.3 e=if src=aerienne
-arbre -37.8 52.7 h=4.4 r=1.4 e=if src=aerienne
-arbre -34.8 52.4 h=4.4 r=1.2 e=if src=aerienne
-arbre -29.3 50.5 h=4.4 r=1.3 e=if src=aerienne
-arbre -26.5 48.9 h=4.4 r=1.4 e=if src=aerienne
-arbre -22.6 45.7 h=4.4 r=1.2 e=if src=aerienne
-arbre -19.4 41.6 h=4.4 r=1.6 e=if src=aerienne
-arbre -17.4 37.4 h=4.4 r=1.5 e=if src=aerienne
-arbre -16.8 34.6 h=4.4 r=1.4 e=if src=aerienne
-arbre -16.8 31.6 h=1.7 r=1.0 e=buisson src=aerienne
-arbre -15.7 29.5 h=3.4 r=1.1 e=feuillu src=aerienne
-arbre -17.3 28.2 h=3.4 r=1.3 e=feuillu src=aerienne
-arbre -16.8 24.1 h=4.4 r=1.6 e=if src=aerienne
-arbre -16.7 17.8 h=4.4 r=1.3 e=if src=aerienne
-arbre -18.1 14.8 h=4.4 r=1.3 e=if src=aerienne
-arbre -20.2 12.7 h=4.4 r=1.4 e=if src=aerienne
-arbre -23.2 13.0 h=3.4 r=0.9 e=feuillu src=aerienne
-arbre -25.8 11.9 h=4.4 r=1.2 e=if src=aerienne
-arbre -28.8 12.1 h=4.4 r=1.2 e=if src=aerienne
-arbre -32.1 12.2 h=4.4 r=1.2 e=if src=aerienne
-arbre -38.1 11.6 h=4.4 r=1.2 e=if src=aerienne
-arbre -41.0 11.3 h=4.4 r=1.3 e=if src=aerienne
-arbre -44.1 11.1 h=4.4 r=1.3 e=if src=aerienne
-arbre -46.9 11.1 h=4.4 r=1.35 e=if src=aerienne
-arbre -58.4 37.9 h=3.4 r=1.2 e=feuillu src=aerienne
-arbre -58.3 35.2 h=1.7 r=1.1 e=buisson src=aerienne
-arbre -60.6 27.7 h=1.7 r=0.8 e=buisson src=aerienne
-arbre -61.5 25.3 h=3.4 r=1.2 e=feuillu src=aerienne
+arbre -53.55 47.05 h=4.4 r=1.5 e=if src=aerienne
+arbre -51.05 48.85 h=4.4 r=1.3 e=if src=aerienne
+arbre -48.55 50.55 h=4.4 r=1.4 e=if src=aerienne
+arbre -45.45 51.55 h=4.4 r=1.4 e=if src=aerienne
+arbre -42.85 51.95 h=4.4 r=1.2 e=if src=aerienne
+arbre -40.15 52.25 h=4.4 r=1.3 e=if src=aerienne
+arbre -37.55 52.45 h=4.4 r=1.4 e=if src=aerienne
+arbre -34.55 52.15 h=4.4 r=1.2 e=if src=aerienne
+arbre -29.05 50.25 h=4.4 r=1.3 e=if src=aerienne
+arbre -26.25 48.65 h=4.4 r=1.4 e=if src=aerienne
+arbre -22.35 45.45 h=4.4 r=1.2 e=if src=aerienne
+arbre -19.15 41.35 h=4.4 r=1.6 e=if src=aerienne
+arbre -17.15 37.15 h=4.4 r=1.5 e=if src=aerienne
+arbre -16.55 34.35 h=4.4 r=1.4 e=if src=aerienne
+arbre -16.55 31.35 h=1.7 r=1.0 e=buisson src=aerienne
+arbre -15.45 29.25 h=3.4 r=1.1 e=feuillu src=aerienne
+arbre -17.05 27.95 h=3.4 r=1.3 e=feuillu src=aerienne
+arbre -16.55 23.85 h=4.4 r=1.6 e=if src=aerienne
+arbre -16.45 17.55 h=4.4 r=1.3 e=if src=aerienne
+arbre -17.85 14.55 h=4.4 r=1.3 e=if src=aerienne
+arbre -19.95 12.45 h=4.4 r=1.4 e=if src=aerienne
+arbre -22.95 12.75 h=3.4 r=0.9 e=feuillu src=aerienne
+arbre -25.55 11.65 h=4.4 r=1.2 e=if src=aerienne
+arbre -28.55 11.85 h=4.4 r=1.2 e=if src=aerienne
+arbre -31.85 11.95 h=4.4 r=1.2 e=if src=aerienne
+arbre -37.85 11.35 h=4.4 r=1.2 e=if src=aerienne
+arbre -40.75 11.05 h=4.4 r=1.3 e=if src=aerienne
+arbre -43.85 10.85 h=4.4 r=1.3 e=if src=aerienne
+arbre -46.65 10.85 h=4.4 r=1.35 e=if src=aerienne
+arbre -58.15 37.65 h=3.4 r=1.2 e=feuillu src=aerienne
+arbre -58.05 34.95 h=1.7 r=1.1 e=buisson src=aerienne
+arbre -60.35 27.45 h=1.7 r=0.8 e=buisson src=aerienne
+arbre -61.25 25.05 h=3.4 r=1.2 e=feuillu src=aerienne

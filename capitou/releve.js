@@ -4,9 +4,14 @@ const cm = v => Math.round(v * 100);
 const MENUISERIE = {n: 'e9e8e3', q: 'e9e8e3', W: '4a4a48'}; // le vitrage n'a pas de couleur propre : on garde un cadre courant
 const CACHES = ['voiture', 'deux_roues']; // ce qui bouge ne fait pas partie du lieu
 
-export function verifie(R) {
+export function verifie(R, modele) {
   if (!R || !String(R.format).startsWith('releve-maillage') || !Array.isArray(R.murs)) throw new Error('Ce fichier n’est pas un relevé.');
   if (R.lieu != 'capitou') throw new Error('Ce relevé est celui d’un autre lieu.');
+  // les façades du relevé se rangent sur les murs qui ont servi à le faire : si les murs ont bougé, il faut le refaire
+  if (R.modele != modele)
+    throw new Error(
+      'Ce relevé a été fait avec une autre version de la maquette, dont les murs ont bougé depuis. Relancer le script avec le dossier relais/maillage à jour.',
+    );
   return R;
 }
 /** facades.json de la maquette, où les murs du relevé prennent la place des façades inventées */

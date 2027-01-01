@@ -131,17 +131,25 @@ def second(im,vu,pl,z):
     dif=(m1.sum(1).astype('f4')-m2.sum(1))*((z>.15)&(z<4.2));cum=np.cumsum(dif)-(dif.sum()-np.cumsum(dif));y=int(np.argmax(cum));zs=float(z[y])
     return (zs,(r,(A,B))) if .35<zs<3.9 else None
 # (u0,u1) : seule cette part du mur, en largeur, montre la façade ; le reste reprend l'enduit
-COUPE={(34,2):(0,.80),(144,5):(.505,1),(134,10):(0,.79),(137,2):(0,.76),(133,0):(0,.80),(68,5):(0,.655),(9,0):(.225,.80),(113,7):(0,.94),(30,2):(.06,1)}
+COUPE={(34,2):(0,.965),(144,5):(.462,1),(134,10):(0,.93),(137,2):(0,.912),(133,0):(0,.926),(68,5):(0,.76),(113,7):(0,.909),(30,2):(.033,1)}
 # (u0,u1,z0,z1) : vitrine ou terrasse à garder telle qu'en photo, sans l'aplatir comme un enduit à l'ombre
-BAIE={(38,1):[(0,.93,0,2.42)],(40,3):[(0,.66,0,2.12)],(56,1):[(.50,1,0,2.0)]}
-# (u0,u1,z0,z1) : voiture, passant ou objet à effacer, z en mètres au-dessus du sol ; on prolonge vers le bas la rangée située juste au-dessus
-EFFACE={(134,9):[(0,.46,0,2.7)],(109,0):[(.30,1,0,1.25)],(127,6):[(.54,.70,0,1.15),(.68,1,0,1.38)],(88,1):[(.655,.78,.50,2.03),(.555,.635,1.25,2.05)],(138,0):[(0,.53,0,2.2),(.53,.72,0,.95),(.72,1,0,2.3)],(28,5):[(.55,.67,0,1.35),(.765,1,0,1.72)],(137,3):[(.70,1,0,1.25),(.45,.72,0,.42)],(34,3):[(.10,1,0,1.25)],(43,0):[(.83,1,0,1.4)]}
+BAIE={(38,1):[(0,1,0,2.42)],(40,3):[(0,.768,0,2.12)],(56,1):[(.472,1,0,2)]}
+# (u0,u1,z0,z1) : voiture, passant, objet ou numéro de téléphone à effacer, z en mètres au-dessus du sol ; on prolonge vers le bas la rangée située juste au-dessus, ou, avec un 1 de plus, on met la teinte de l'enduit
+EFFACE={(23,3):[(0,1,0,2.1,1)],(25,0):[(.16,1,0,2.15,1),(0,.16,0,2.75,1)],(28,5):[(.6,.72,0,1.35),(.72,.86,0,1.6),(.86,.93,0,1.65),(.93,1,0,1.6)],(33,1):[(.4,.48,1.5,2.45)],(34,3):[(.42,.76,0,1.3),(.76,.93,0,.85)],(43,0):[(.43,.62,0,1.75),(.62,1,0,.55)],(88,1):[(.46,.62,0,2.05)],(109,0):[(0,1,0,1.15)],(110,2):[(.474,.604,1.9,2.12)],(127,6):[(.31,.66,0,1),(.66,1,0,.95),(0,.31,0,.3)],(134,9):[(0,.5,0,2.42),(.5,.68,0,1.5),(.68,.93,0,.9)],(137,3):[(.62,1,0,.5)],(138,0):[(0,.62,0,2.2),(.62,.7,0,1),(.7,1,0,1.72)],(241,3):[(.28,1,0,1.5),(0,.28,0,.85)],(241,4):[(0,.88,0,1.5)]}
+def comble(im,vu,cib,ppm):
+    """là où aucune photo ne voit le mur (aux pieds du photographe, aux bouts) : la teinte des alentours, sans détail"""
+    w=~vu&(im.max(-1)<9);w=cv2.morphologyEx(w.astype('u1'),cv2.MORPH_OPEN,np.ones((max(3,int(ppm*.12)),)*2,'u1'))
+    if not w.any():return im
+    w=1-cv2.dilate(w,np.ones((5,5),'u1')).astype('f4');I=im.astype('f4');F_=np.tile(np.asarray(cib,'f4'),(*im.shape[:2],1))
+    for s,part in((2.5,.5),(.6,.6)):g=cv2.GaussianBlur(w,(0,0),ppm*s);a=(np.clip(g/.2,0,1)*part)[...,None];F_=F_*(1-a)+a*cv2.GaussianBlur(I*w[...,None],(0,0),ppm*s)/np.maximum(g,1e-3)[...,None]
+    k=np.maximum(cv2.GaussianBlur(1-w,(0,0),max(1,ppm*.04)),1-w)[...,None];return (I*(1-k)+F_*k).clip(0,255).astype('u1')
 def retouche(c,d,ok,x,cib,z,ppm):
     H,W=d.shape[:2];g=np.zeros((H,W),'f4');u=(np.arange(W)+.5)/W;F_=np.tile(np.asarray(cib,'f4'),(H,W,1))
     if c in COUPE:a,b=COUPE[c];g[:,(u<a)|(u>b)]=1
-    for a,b,z0,z1 in EFFACE.get(c,()):
+    for a,b,z0,z1,*uni in EFFACE.get(c,()):
         l=np.where((z>(z0 if z0>0 else -.5))&(z<z1))[0];k=np.where((u>a)&(u<b))[0]
-        if len(l) and len(k):h=max(0,l[0]-max(2,int(.10*ppm)));F_[np.ix_(l,k)]=cv2.GaussianBlur(np.median(d[h:l[0]+1,k].astype('f4'),0)[None],(0,0),max(1,ppm*.02))[0][None];g[np.ix_(l,k)]=1
+        if uni:g[np.ix_(l,k)]=1
+        elif len(l) and len(k):h=max(0,l[0]-max(2,int(.10*ppm)));F_[np.ix_(l,k)]=cv2.GaussianBlur(np.median(d[h:l[0]+1,k].astype('f4'),0)[None],(0,0),max(1,ppm*.045))[0][None];g[np.ix_(l,k)]=1
     if not g.any():return d,ok,x
     k=cv2.GaussianBlur(g,(0,0),max(1,ppm*.03))[...,None];return (d*(1-k)+F_*k).clip(0,255).astype('u1'),ok&(g<.5),x&(g<.5)
 def rendu(c,x):

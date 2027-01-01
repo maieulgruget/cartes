@@ -50,9 +50,10 @@ def elements(c,g,E,m):
 # ---- règles pour les murs sans photo
 VOLS=['7f9d8cp','6f86a0p','6b4a38p','a3b0a5p','dedcd4l','42566cp']
 def regles(ib,im,m,b,rng):
-    L=m['L'];H=float(np.median(m['haut'])-m['zsol']);bas=float(np.min(m['haut'])-m['zsol']);pign=np.ptp(m['haut'])>.9;o=[]
-    if not m['libre'] or H<1.9 or L<1.7:return o
+    L=m['L'];H=float(np.median(m['haut'])-m['zsol']);pign=np.ptp(m['haut'])>.9;o=[];sous=lambda x,l:float(np.interp(np.linspace(x-l/2,x+l/2,9)/L,m['t'],m['haut']).min()-m['zsol'])          # haut du mur au-dessus d'une ouverture
+    if not m['libre'] or H<1.9 or L<1.7 or b.get('ajout') is not None:return o          # volume ajouté : pas d'ouverture inventée
     rb=np.random.default_rng(ib*7+3);V=VOLS[rb.integers(len(VOLS))];grand=H>11.5
+    if grand:H=float(np.percentile(m['haut'],85)-m['zsol'])
     nst=max(1,int(H/2.75+.2));hs=H/nst
     if grand:
         nb=max(1,int((L-.4)/3.3));bw=L/nb;bal=rb.random(200)>.38;solo=rb.random()<.5
@@ -60,7 +61,7 @@ def regles(ib,im,m,b,rng):
             x=(k+.5)*bw;B=bal[(k+im*5)%200] and bw>2.4
             for s in range(nst):
                 z=s*hs
-                if z+2.5>bas:continue
+                if z+2.5>sous(x,bw*.92 if B else 1.3):continue
                 if B:
                     o.append(['n',x,z+.12,min(bw*.62,2.6),2.1,'e9e8e3','','']);
                     if s:o.append(['B',x,z+.02,bw*.92,1.15,'d9d2c6' if solo else 'cfc8bd','',''])

@@ -1,5 +1,5 @@
 """Nature du sol lue sur la photo aérienne sans ombres : herbe, enrobé, sol clair (terre, gravier, dalles), sous-bois, eau. Les arbres cachent le sol : dessous, on prolonge ce qui les entoure."""
-import numpy as np,cv2,pickle,shapely
+import numpy as np,cv2,pickle,shapely,toiture as TO
 from shapely.geometry import Polygon
 from scipy import ndimage as nd
 N=4400;P=10.;R=220.          # 10 pixels par mètre, 440 m de côté
@@ -14,9 +14,9 @@ REFAIT=shapely.Polygon([(-60,131),(-44,131),(-43,105),(-44,97),(-31,93),(-27,66)
 CIMETIERE=shapely.box(-220,72,-173.5,152)     # ses allées ne sont pas des rues
 # exemples choisis à l'œil : x, y, rayon (m)
 EX=dict(
- herbe=[(-199.8,-133,14),(-131.7,-155.9,4),(-204.9,-65,4),(70,10.6,2.5),(143.3,-12,4),(145.8,23.2,4),(27.2,-70,3),(-10.6,-186,2),(-119,-22,2),(47.4,146.8,2),(-5.6,136.7,2),(-38.3,-82.7,1.5),(150,-150,8),(24,-128,4),(-105,-88,2.5),(-150,-28,1.5)],
- enrobe=[(-48.4,157,2),(-154.4,126.6,3),(80,179.6,9),(37.3,111.5,1.5),(77.7,98.9,2),(173.6,114,2),(193.7,43.4,1.5),(-56,-150.9,3),(-126.6,-118,1.5),(19.7,-153.4,2),(-197,-33.5,3),(-119,-62.6,3),(-127,45,1.5),(-157,40,2),(-150,15,1.6),(118,60,2),(-190,20.5,1.4),(-112,150,2),(37,-10,2),(-150,-170,3),(-124,21,1.2),(150.9,86.3,1.),(42,-30,4),(20,-28,2),(75,-32,2),(-30,-15,.8),(-30,-32,.8)],
- clair=[(-39.6,32,12),(-.5,204.9,5),(149.6,-42.3,3),(183.6,58.5,2),(138.2,119,2.5),(-18.2,-186.2,.7),(169.8,76.2,2),(-114,-14.6,1.5),(107,-32,1.5),(108,-100,.6),(138,2,.6),(-113,45,1.2),(158,-96,3),(-59,180,4),(-75,60,3),(-30,0,3),(-20,-45,2),(40,-50,3),(-100,135,3),(65,88,2),(5,90,3),(-5,190,3)])
+ herbe=[(-199.55,-133.25,14),(-131.45,-156.15,4),(-204.65,-65.25,4),(70.25,10.35,2.5),(143.55,-12.25,4),(146.05,22.95,4),(27.45,-70.25,3),(-10.35,-186.25,2),(-118.75,-22.25,2),(47.65,146.55,2),(-5.35,136.45,2),(-38.05,-82.95,1.5),(150.25,-150.25,8),(24.25,-128.25,4),(-104.75,-88.25,2.5),(-149.75,-28.25,1.5)],
+ enrobe=[(-48.15,156.75,2),(-154.15,126.35,3),(80.25,179.35,9),(37.55,111.25,1.5),(77.95,98.65,2),(173.85,113.75,2),(193.95,43.15,1.5),(-55.75,-151.15,3),(-126.35,-118.25,1.5),(19.95,-153.65,2),(-196.75,-33.75,3),(-118.75,-62.85,3),(-126.75,44.75,1.5),(-156.75,39.75,2),(-149.75,14.75,1.6),(118.25,59.75,2),(-189.75,20.25,1.4),(-111.75,149.75,2),(37.25,-10.25,2),(-149.75,-170.25,3),(-123.75,20.75,1.2),(151.15,86.05,1.),(42.25,-30.25,4),(20.25,-28.25,2),(75.25,-32.25,2),(-29.75,-15.25,.8),(-29.75,-32.25,.8)],
+ clair=[(-39.35,31.75,12),(-.25,204.65,5),(149.85,-42.55,3),(183.85,58.25,2),(138.45,118.75,2.5),(-17.95,-186.45,.7),(170.05,75.95,2),(-113.75,-14.85,1.5),(107.25,-32.25,1.5),(108.25,-100.25,.6),(138.25,1.75,.6),(-112.75,44.75,1.2),(158.25,-96.25,3),(-58.75,179.75,4),(-74.75,59.75,3),(-29.75,-.25,3),(-19.75,-45.25,2),(40.25,-50.25,3),(-99.75,134.75,3),(65.25,87.75,2),(5.25,89.75,3),(-4.75,189.75,3)])
 def traits_(T):
     A=cv2.cvtColor(T.astype('f4')/255,cv2.COLOR_BGR2LAB);G=[]
     for s in(.12,.4,1.,2.5):
@@ -49,7 +49,7 @@ if __name__=='__main__':
     # herbe : il faut du vert, pas seulement une teinte voisine
     A=cv2.cvtColor(cv2.GaussianBlur(T,(0,0),.5*P/2).astype('f4')/255,cv2.COLOR_BGR2LAB);vert=1/(1+np.exp((A[...,1]+2.2)/1.));q=p[...,0]*vert;p[...,1:]+=(p[...,0]-q)[...,None]*np.array([.3,.7],'f4');p[...,0]=q
     d2=lambda a:cv2.resize(a.astype('u1'),(n,n),interpolation=cv2.INTER_AREA)>0
-    BAT=pickle.load(open('data/bati_3d.pkl','rb'));bat=d2(masque(shapely.unary_union([b['pol'] for b in BAT])));mns,mnt=np.load('data/mns.npy'),np.load('data/mnt.npy');h=cv2.resize((mns-mnt)[40:920,40:920],(n,n),interpolation=cv2.INTER_LINEAR)
+    BAT=pickle.load(open('data/bati_3d.pkl','rb'));bat=d2(masque(TO.emprise(BAT)));mns,mnt=np.load('data/mns.npy'),np.load('data/mnt.npy');h=cv2.resize((mns-mnt)[40:920,40:920],(n,n),interpolation=cv2.INTER_LINEAR)
     # sous les arbres et au pied des murs, la photo ne montre pas le sol : on y croit peu, et on prolonge les alentours
     arbre=cv2.morphologyEx(((h>1.8)&~(cv2.dilate(bat.astype('u1'),np.ones((15,15)))>0)).astype('u1'),cv2.MORPH_OPEN,np.ones((7,7)))>0;pied=cv2.dilate(bat.astype('u1'),np.ones((9,9)))>0;w=np.where(arbre,.03,1.)*np.where(pied,.12,1.)*np.where((h>1.8)&~arbre,.12,1.);w[bat]=0;w=w.astype('f4')
     def pro(sg):d=cv2.GaussianBlur(w,(0,0),sg*P/2);return cv2.GaussianBlur(p*w[...,None],(0,0),sg*P/2)/np.maximum(d,1e-5)[...,None],d

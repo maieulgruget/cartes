@@ -1,8 +1,8 @@
 """Mobilier et arbres du secteur, chacun avec sa source : détection croisée, panneau Panoramax, lecture sur photo, LiDAR."""
-import json,os,pickle,numpy as np,shapely,facades as F,pose as Q
+import json,os,pickle,numpy as np,shapely,facades as F,pose as Q,toiture as TO
 from scipy import ndimage as nd
 from scipy.spatial import cKDTree
-S=pickle.load(open('data/sol.pkl','rb'));geo=S['geo'];BU=shapely.unary_union([b['pol'] for b in F.BAT]);OBJ=[]
+S=pickle.load(open('data/sol.pkl','rb'));geo=S['geo'];BU=TO.emprise(F.BAT);OBJ=[]
 A=lambda t,x,y,src,**kw:OBJ.append(dict(t=t,x=round(float(x),2),y=round(float(y),2),src=src,**kw))
 # --- objets relevés un par un : mobilier_releve.txt
 SRC=dict(croisement='croisement de photos',lecture='lecture sur photo',aerienne='photo aérienne 2024');lu=SRC['lecture'];ICI=os.path.dirname(os.path.abspath(__file__))
@@ -58,8 +58,10 @@ def vert_hiver(x,y,r):
 def faux_arbre(x,y,h,r):
     v,L=vert_hiver(x,y,r);p=shapely.Point(x,y);b=F.BAT[int(TB.nearest(p))];d=shapely.distance(p,b['pol']);top=float(Q.sol(x,y))+h
     if v<.2 and L>30 and d>4:NUS.add((round(x,2),round(y,2)))
-    return v<.30 and ((d<3.2 and r<3.2 and top>b['h']+b['sol']-2.8) or (d<3.4 and r<1.9 and b['h']>9) or (d<1.8 and r<1.7))
-LUS=np.array([(o_['x'],o_['y'],o_['r']) for o_ in OBJ if o_['t']=='arbre']);PARTIS=[(-8.6,49.3)]          # partis avec les travaux
+    # au ras d'un mur, un petit houppier est le plus souvent un balcon, un store ou un bord de toit ; on ne le garde que bien vert
+    if d<2.65 and r<2.9 and v<(.87 if b['h']>9 else .63) and not(h<2.6 and v>.45):return True
+    return v<.30 and ((d<3.2 and r<3.2 and top>b['h']+b['sol']-2.8) or (d<4. and r<1.9 and b['h']>9) or (d<1.8 and r<1.7))
+LUS=np.array([(o_['x'],o_['y'],o_['r']) for o_ in OBJ if o_['t']=='arbre']);PARTIS=[(-8.6,49.3),(-196.8,90.2),(69.8,37.2)]          # parti avec les travaux, puis une tombe et un toit de pavillon
 RUE=geo['chaussee'].buffer(-.7);shapely.prepare(RUE);vehicules=0
 for x,y,h,r in TR:
     if h<4.5 and RUE.contains(shapely.Point(x,y)) and vert_hiver(x,y,r)[0]<.35:vehicules+=1;continue          # bas, sur l'enrobé, et pas vert

@@ -1059,7 +1059,7 @@ $('#fReleve').onchange = async e => {
   e.target.value = '';
   if (!f) return;
   try {
-    const r = verifie(JSON.parse(await f.text())),
+    const r = verifie(JSON.parse(await f.text()), J.modele),
       q = fusionne(FA, r),
       o = objets(r);
     if (relu) relu();
