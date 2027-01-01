@@ -400,11 +400,13 @@ export function construit(L, sol) {
       case 'applique': {
         const t = Math.atan2(o.ny, o.nx);
         for (const q of [D, V]) q.pose(x, y, z, t);
-        D.barre([-0.05, 0, 4.35], [0.7, 0, 4.45], 0.022, FER);
-        D.barre([-0.05, 0, 3.95], [0.5, 0, 4.42], 0.014, FER, 4);
-        lanterne(0.7, 0, 3.86);
-        const p = monde(D, 0.7, 0);
-        lampes.push([p[0], p[1], z + 4.05]);
+        const l = o.l || 0.7,
+          h = o.h || 4.35;
+        D.barre([-0.05, 0, h], [l, 0, h + 0.1], 0.022, FER);
+        D.barre([-0.05, 0, h - 0.4], [l * 0.72, 0, h + 0.07], 0.014, FER, 4);
+        lanterne(l, 0, h - 0.49);
+        const p = monde(D, l, 0);
+        lampes.push([p[0], p[1], z + h - 0.3]);
         break;
       }
       case 'mat':

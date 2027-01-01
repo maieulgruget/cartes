@@ -4,11 +4,11 @@ from scipy import ndimage as nd
 R,K=222.,20                       # demi-emprise de la photo (m), pixels par mètre
 THR=cv2.imread('data/thr.png');B=pickle.load(open('data/bati_3d.pkl','rb'));mns=np.load('data/mns.npy')
 for i,b in enumerate(B):b['i']=i
-def fen(b,marge=.6):
+def fen(b,marge=.3):
     """fenêtre de la photo autour d'un bâtiment, coordonnées des pixels, masque du toit"""
-    x0,y0,x1,y1=b['pol'].bounds;j0,j1,i0,i1=int((x0-marge+R)*K),int((x1+marge+R)*K),int((R-y1-marge)*K),int((R-y0+marge)*K);j0,i0=max(j0,0),max(i0,0);j1,i1=min(j1,THR.shape[1]),min(i1,THR.shape[0])
-    yy,xx=np.mgrid[i0:i1,j0:j1];X,Y=(xx+.5)/K-R,R-(yy+.5)/K;m=np.zeros(X.shape,'u1');p=np.array(b['pol'].buffer(.3,join_style='mitre').exterior.coords);cv2.fillPoly(m,[np.c_[(p[:,0]+R)*K-j0,(R-p[:,1])*K-i0].round().astype('i4')],1)
-    for r in b['pol'].interiors:q=np.array(r.coords);cv2.fillPoly(m,[np.c_[(q[:,0]+R)*K-j0,(R-q[:,1])*K-i0].round().astype('i4')],0)
+    x0,y0,x1,y1=b['contour'].bounds;j0,j1,i0,i1=int((x0-marge+R)*K),int((x1+marge+R)*K),int((R-y1-marge)*K),int((R-y0+marge)*K);j0,i0=max(j0,0),max(i0,0);j1,i1=min(j1,THR.shape[1]),min(i1,THR.shape[0])
+    yy,xx=np.mgrid[i0:i1,j0:j1];X,Y=(xx+.5)/K-R,R-(yy+.5)/K;m=np.zeros(X.shape,'u1');p=np.array(b['contour'].exterior.coords);cv2.fillPoly(m,[np.c_[(p[:,0]+R)*K-j0,(R-p[:,1])*K-i0].round().astype('i4')],1)
+    for r in b['contour'].interiors:q=np.array(r.coords);cv2.fillPoly(m,[np.c_[(q[:,0]+R)*K-j0,(R-q[:,1])*K-i0].round().astype('i4')],0)
     return i0,j0,X,Y,m>0
 def pans(b,X,Y):
     """numéro du pan de toit sous chaque pixel"""
@@ -30,16 +30,21 @@ def eclaire(b):
     o[...,0]=o[...,0].clip(0,100);r=(cv2.cvtColor(o,cv2.COLOR_LAB2BGR)*255).clip(0,255);return i0,j0,X,Y,m,l,a,r,lab,bas
 def planche(T=4096,pad=4,dm=.05,dg=.115):
     """planche unique des toits, sans ombres et légèrement peints ; renvoie l'image et, par bâtiment, (x gauche, y haut, pas, colonne, ligne)"""
-    P=rectpack.newPacker(rotation=False);IM={};G={}
+    IM={}
     for ib,b in enumerate(B):
         i0,j0,X,Y,m,l,a,r,lab,bas=eclaire(b);r=r.clip(0,255).astype('u1');e=cv2.erode(m.astype('u1'),np.ones((5,5)))>0
-        if e.sum()<100:continue
-        _,(vi,vj)=nd.distance_transform_edt(~e,return_indices=True);r=r[vi,vj]          # au-delà du toit, on prolonge ses bords : pas de rue dans les débords
-        r=cv2.bilateralFilter(r,5,26,2.2);d=dm if b['h']<13 and max(X.shape)<34*K else dg;w,h=max(4,int(r.shape[1]/K/d)),max(4,int(r.shape[0]/K/d));IM[ib]=cv2.resize(r,(w,h),interpolation=cv2.INTER_AREA);G[ib]=(j0/K-R,R-i0/K,r.shape[1]/K/w,r.shape[0]/K/h);P.add_rect(w+2*pad,h+2*pad,rid=ib)
-    P.add_bin(T,T);P.pack();S=np.full((T,T,3),(110,130,170),'u1');O={}
+        if e.sum()<100:e=m
+        if not e.any():continue
+        _,(vi,vj)=nd.distance_transform_edt(~e,return_indices=True);IM[ib]=(cv2.bilateralFilter(r[vi,vj],5,26,2.2),i0,j0,dm if b['h']<13 and max(X.shape)<34*K else dg)          # au-delà du toit, on prolonge ses bords : pas de rue dans les débords
+    for f in 1+.03*np.arange(20):          # un peu moins fin si tout ne tient pas
+        P=rectpack.newPacker(rotation=False);G={};taille={}
+        for ib,(r,i0,j0,d) in IM.items():w,h=max(4,int(r.shape[1]/K/d/f)),max(4,int(r.shape[0]/K/d/f));taille[ib]=(w,h);G[ib]=(j0/K-R,R-i0/K,r.shape[1]/K/w,r.shape[0]/K/h);P.add_rect(w+2*pad,h+2*pad,rid=ib)
+        P.add_bin(T,T);P.pack()
+        if len(P) and len(P[0])==len(IM):break
+    S=np.full((T,T,3),(110,130,170),'u1');O={}
     for r in P[0]:
-        im=IM[r.rid];S[r.y:r.y+r.height,r.x:r.x+r.width]=cv2.copyMakeBorder(im,pad,pad,pad,pad,cv2.BORDER_REPLICATE);O[r.rid]=(*G[r.rid],r.x+pad,r.y+pad)
-    print('toits placés',len(O),'/',len(IM));return S,O
+        im=cv2.resize(IM[r.rid][0],taille[r.rid],interpolation=cv2.INTER_AREA);S[r.y:r.y+r.height,r.x:r.x+r.width]=cv2.copyMakeBorder(im,pad,pad,pad,pad,cv2.BORDER_REPLICATE);O[r.rid]=(*G[r.rid],r.x+pad,r.y+pad)
+    print('toits placés',len(O),'/',len(B),'· pixel de %.1f cm'%(dm*f*100));return S,O
 def fenetres(b):
     """fenêtres de toit et panneaux solaires : taches rectangulaires grises, bleues ou blanches sur un toit de tuiles"""
     i0,j0,X,Y,m,l,a,r,lab,bas=eclaire(b);C=b['plans']

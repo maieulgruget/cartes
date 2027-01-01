@@ -1,12 +1,12 @@
 """Ajustement d'ensemble des photos 360° : même détail au même endroit du mur (photo contre photo) + toits sur la ligne des toits du LiDAR.
-Chaque mur garde une petite liberté en profondeur : la BD TOPO n'est pas au centimètre."""
+Chaque mur garde une petite liberté en profondeur : même recalés sur le LiDAR, les murs ne sont pas au centimètre."""
 import numpy as np,json,pickle,cv2,os,sys
 from scipy.optimize import least_squares
 from scipy.sparse import coo_matrix
 from scipy.spatial import cKDTree
 import pose as Q,ajuste as A
 from concurrent.futures import ProcessPoolExecutor
-AZ=np.radians(np.arange(0,360,.5));RR=Q.RR
+AZ=np.radians(np.arange(0,360,.5));RR=Q.RR;JEU=.12      # liberté d'un mur en profondeur, en mètres
 def contour(i):
     im=cv2.resize(cv2.imread(f"sd/{i}.jpg"),(1440,720),interpolation=cv2.INTER_AREA);r,_=Q.contour(im);return r.astype('f4')
 def horizon(x,y,z):
@@ -29,7 +29,7 @@ def resout(P,ref,sig,obs,lw,nw,cont,porte,poidsh):
         HK.append(np.full(len(l[0]),k));HX.append(l[0]);HN.append(l[2]);HS.append(l[3]*np.sqrt(len(l[0]))/poidsh)
     HK,HX,HN,HS=map(np.concatenate,(HK,HX,HN,HS));nh=len(HK)
     def f(q):
-        p=ref+q[:N*6].reshape(N,6)*sig;dl=q[N*6:]*.25;R=A.rots(p);z=A.solv(p[:,0],p[:,1])+p[:,2];C=np.c_[p[:,0],p[:,1],z];ad=a+n*dl[lw][:,None]
+        p=ref+q[:N*6].reshape(N,6)*sig;dl=q[N*6:]*JEU;R=A.rots(p);z=A.solv(p[:,0],p[:,1])+p[:,2];C=np.c_[p[:,0],p[:,1],z];ad=a+n*dl[lw][:,None]
         def pr(k,r):
             d=np.einsum('nij,nj->ni',R[k],r);t=((ad-C[k,:2])*n).sum(1)/np.minimum((d[:,:2]*n).sum(1),-.05);X=C[k]+t[:,None]*d;return ((X[:,:2]-a)*u).sum(1),X[:,2]
         s1,z1=pr(i,ri);s2,z2=pr(j,rj);e=np.clip(np.r_[s1-s2,z1-z2]/.07,-300,300);w=np.sign(e)*np.sqrt(3*np.log1p(e*e/3))*pw
@@ -40,8 +40,8 @@ def resout(P,ref,sig,obs,lw,nw,cont,porte,poidsh):
         for c in range(6):rows+=[ro,ro+M];cols+=[k*6+c]*2
     rows+=[ro,ro+M];cols+=[N*6+lw]*2;rh=np.arange(nh)+2*M
     for c in range(6):rows.append(rh);cols.append(HK*6+c)
-    T=N*6+nw;rows.append(np.arange(T)+2*M+nh);cols.append(np.arange(T));rows,cols=np.concatenate(rows),np.concatenate(cols);sp=coo_matrix((np.ones(len(rows)),(rows,cols)),shape=(2*M+nh+T,T)).tocsr();q0=np.r_[((P-ref)/sig).ravel(),resout.dl/.25]
-    s=least_squares(f,q0,jac_sparsity=sp,method='trf',tr_solver='lsmr',x_scale='jac',max_nfev=25);q=s.x;p=ref+q[:N*6].reshape(N,6)*sig;resout.dl=q[N*6:]*.25;return p,deg,nh
+    T=N*6+nw;rows.append(np.arange(T)+2*M+nh);cols.append(np.arange(T));rows,cols=np.concatenate(rows),np.concatenate(cols);sp=coo_matrix((np.ones(len(rows)),(rows,cols)),shape=(2*M+nh+T,T)).tocsr();q0=np.r_[((P-ref)/sig).ravel(),resout.dl/JEU]
+    s=least_squares(f,q0,jac_sparsity=sp,method='trf',tr_solver='lsmr',x_scale='jac',max_nfev=25);q=s.x;p=ref+q[:N*6].reshape(N,6)*sig;resout.dl=q[N*6:]*JEU;return p,deg,nh
 def ecarts(P,obs,lw):
     R=A.rots(P);C=np.c_[P[:,0],P[:,1],A.solv(P[:,0],P[:,1])+P[:,2]];out=[]
     for w,(i,j,ri,rj,a,u,n) in zip(lw,obs):

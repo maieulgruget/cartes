@@ -2,7 +2,7 @@
 import json,shapely
 from shapely.geometry import shape
 from wfs import wfs
-CX,CY,R=1018260.,6280820.,150.
+CX,CY,R=1018259.75,6280820.25,150.
 c=wfs('ADMINEXPRESS-COG.LATEST:commune',"code_insee='06079'")[0];json.dump(c,open('data/commune.json','w'))
 r=wfs('BDTOPO_V3:troncon_de_route',"BBOX(geometrie,%f,%f,%f,%f,'EPSG:2154')"%shape(c['geometry']).bounds);json.dump(r,open('data/routes_commune.json','w'))
 rues={}

@@ -29,9 +29,10 @@ Dans un dossier `releve_…`, à côté du maillage :
 
 - **`controle.html`** : chaque façade vue de face, avec ce que le script y a lu. On corrige à la souris, on enregistre `releve_corrige.json`.
 - **`releve.json`** : à ouvrir dans la maquette du Capitou (« Afficher », puis « Ouvrir un relevé »). Il y remplace les façades inventées ; celles déjà
-  relevées à la main sur les photos de rue restent, plus sûres. Le fichier est lu par le navigateur, pas envoyé.
+  relevées à la main sur les photos de rue restent, plus sûres. Le fichier est lu par le navigateur, pas envoyé. Il ne s'ouvre que dans la
+  version de la maquette dont il a pris les murs : ils ont bougé en janvier 2027, un relevé plus ancien est à refaire avec ce dossier à jour.
 - **`modele.glb`** : le quartier en 3D, un objet par bâtiment, avec embrasures, volets, balcons et stores. Mètres, origine dans les
-  propriétés du fichier (Lambert-93 1 018 260, 6 280 820), altitudes IGN69.
+  propriétés du fichier (Lambert-93 1 018 259,75, 6 280 820,25), altitudes IGN69.
 - **`mobilier.csv`** : position, taille, couleur et nom proposé de chaque volume posé au sol.
 - **`facades.txt`** : le même relevé, au format de `relais/capitou/releve.txt`.
 
@@ -66,6 +67,8 @@ habillés de photos de rue, posés de travers.
 | Balcons et stores, d'après le relief | 119 balcons sur 121, 15 stores sur 22 |
 | Mobilier posé pour l'essai | 56 volumes retrouvés sur 56, 44 bien nommés |
 
+Ces chiffres datent de décembre 2026. Un maillage fabriqué sur les murs recalés en janvier 2027 est remis en place à 4 cm près.
+
 Un vrai maillage fond les petits objets : potelets, grilles et panneaux manqueront souvent. Les murs cachés par un arbre aussi. Le contrôle à
 l'œil fait partie de la méthode.
 
@@ -74,5 +77,5 @@ l'œil fait partie de la méthode.
 Le script a besoin des murs, des toits et du relief du quartier : ils sont dans `capitou.npz`, fabriqué par `reference.py` à partir des
 données de `relais/capitou/`. Pour un autre lieu, il faut refaire ce fichier. Le réseau n'a vu que des façades provençales.
 
-Maïeul Gruget, essai personnel, décembre 2026. Réalisé avec l'assistance de Claude (Anthropic). Données de référence : IGN (LiDAR HD, BD TOPO),
+Maïeul Gruget, essai personnel, décembre 2026 et janvier 2027. Réalisé avec l'assistance de Claude (Anthropic). Données de référence : IGN (LiDAR HD, BD TOPO),
 Région Sud (ortho THR), Panoramax, Licence Ouverte 2.0. Le réseau part de MobileNetV3 (poids ImageNet de timm, licence Apache 2.0).

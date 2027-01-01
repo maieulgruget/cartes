@@ -9,7 +9,7 @@ import glob
 for f_ in glob.glob(OUT+'/f[dp]*.webp'):os.remove(f_)      # pas de planche périmée
 X=pickle.load(open('data/facades.pkl','rb'));RD=pickle.load(open('data/rendus.pkl','rb'));S=pickle.load(open('data/sol.pkl','rb'));LIS=S['lis'];ortho=cv2.imread('data/ortho.jpg')
 # façades écartées à l'œil : photo décalée, voiture ou passant, enseigne au nom d'une personne, linge aux fenêtres
-REJ={(3,2),(4,3),(5,0),(5,2),(6,3),(8,1),(8,2),(14,2),(15,1),(18,2),(18,3),(19,0),(19,3),(20,2),(23,4),(27,2),(31,0),(31,1),(31,6),(31,7),(33,2),(37,2),(41,0),(42,0),(42,4),(43,1),(53,2),(54,0),(55,1),(57,1),(59,2),(59,3),(60,2),(62,2),(63,2),(67,0),(86,12),(101,0),(101,1),(101,2),(101,3),(101,4),(101,6),(102,38),(111,7),(113,3),(118,5),(119,1),(119,2),(121,3),(122,2),(123,1),(124,2),(124,3),(129,1),(129,3),(131,3),(134,11),(134,12),(134,13),(138,6),(139,5),(139,18),(139,19),(139,20),(139,21),(144,4),(144,7),(145,0),(226,0),(227,1),(227,3),(236,2),(236,3),(236,4),(241,1),(241,2),(252,12),(252,13),(252,14),(253,0),(253,1),(253,3),(253,4)}
+REJ={(3,2),(4,3),(5,0),(5,2),(6,3),(8,1),(8,2),(9,0),(14,2),(15,1),(18,2),(18,3),(19,0),(19,3),(20,2),(23,4),(27,2),(31,0),(31,1),(31,6),(31,7),(31,8),(33,2),(33,3),(37,2),(41,0),(42,0),(42,4),(43,1),(53,1),(53,2),(54,0),(55,1),(57,1),(59,2),(59,3),(60,2),(62,2),(63,2),(64,2),(67,0),(70,2),(86,12),(98,35),(101,0),(101,1),(101,2),(101,3),(101,4),(101,6),(101,7),(102,34),(102,38),(108,1),(111,7),(112,2),(113,3),(118,5),(119,1),(119,2),(121,3),(122,2),(123,1),(124,2),(124,3),(129,1),(129,3),(131,3),(134,11),(134,12),(134,13),(138,6),(138,7),(139,5),(139,18),(139,19),(139,20),(139,21),(144,4),(144,7),(145,0),(226,0),(227,3),(236,2),(236,3),(236,4),(236,5),(241,1),(241,2),(252,0),(252,13),(252,14),(253,0),(253,1),(253,3),(253,4)}
 def corrige(c):
     """BGR 0..255 -> teinte plausible d'enduit"""
     b,g,r=[v/255 for v in c];h,s,v=colorsys.rgb_to_hsv(r,g,b);h*=360
@@ -42,7 +42,7 @@ CMUR={(ib,im):(QM.get((ib,im)) if (ib,im) in QM else corrige(OK[(ib,im)][2]) if 
 # planches de photos : la photo de rue redressée, sur les murs qui en ont une bonne
 P=rectpack.newPacker(rotation=False,sort_algo=rectpack.SORT_LSIDE);T=2048;pad=3;IM={}
 for c,(d,ok,cib,q,dans) in OK.items():
-    ppm=X[c][0];raw=X[c][1];m_=F.BAT[c[0]]['murs'][c[1]];z_=float(np.max(m_['haut']))+.1-(np.arange(raw.shape[0])+.5)/ppm-m_['zsol'];pl_=X[c][5];raw=TX.retouche(c,raw,np.ones(raw.shape[:2],'u1'),np.zeros(raw.shape[:2],'u1'),pl_[0] if pl_ is not None else cib,z_,ppm)[0]
+    ppm=X[c][0];raw=X[c][1];m_=F.BAT[c[0]]['murs'][c[1]];z_=float(np.max(m_['haut']))+.1-(np.arange(raw.shape[0])+.5)/ppm-m_['zsol'];pl_=X[c][5];en_=pl_[0] if pl_ is not None else cib;raw=TX.retouche(c,TX.comble(raw,X[c][2],en_,ppm),np.ones(raw.shape[:2],'u1'),np.zeros(raw.shape[:2],'u1'),en_,z_,ppm)[0]
     H,W=d.shape[:2];e=min(1.,(T-2*pad)/W,(T-2*pad)/H);w,h=max(4,int(W*e)),max(4,int(H*e));IM[c]=cv2.resize(raw,(w,h),interpolation=cv2.INTER_AREA);P.add_rect(w+2*pad,h+2*pad,rid=c)
 for _ in range(14):P.add_bin(T,T)
 P.pack();pages=[np.full((T,T,3),200,'u1') for _ in range(len(P))];UV={}
@@ -54,15 +54,12 @@ for i,im in enumerate(pages):
     for s,q in((T,80),(T//2,78)):
         fn=f"{OUT}/fp{i}_{s}.webp";cv2.imwrite(fn,cv2.resize(im,(s,s),interpolation=cv2.INTER_AREA) if s!=T else im,[cv2.IMWRITE_WEBP_QUALITY,q]);t+=os.path.getsize(fn)
 print('poids planches %.1f Mo'%(t/1e6))
-import pans
-TOIT=[pans.maille(b,F.Q.mns.astype('f8')) for b in F.BAT]
-def z_toit(ib,x,y):
-    """Hauteur du toit à la verticale d'un point (le pan le plus haut s'il y en a plusieurs)."""
-    base,Tt=TOIT[ib][:2];q=base[Tt];A,B_,C_=q[:,0],q[:,1],q[:,2];d=(B_[:,0]-A[:,0])*(C_[:,1]-A[:,1])-(B_[:,1]-A[:,1])*(C_[:,0]-A[:,0]);k=np.abs(d)>1e-6;A,B_,C_,d=A[k],B_[k],C_[k],d[k]
-    x,y=np.atleast_1d(x)[:,None],np.atleast_1d(y)[:,None];v=((x-A[:,0])*(C_[:,1]-A[:,1])-(y-A[:,1])*(C_[:,0]-A[:,0]))/d;w=((B_[:,0]-A[:,0])*(y-A[:,1])-(B_[:,1]-A[:,1])*(x-A[:,0]))/d;e=1e-3;z=A[:,2]+v*(B_[:,2]-A[:,2])+w*(C_[:,2]-A[:,2]);z=np.where((v>-e)&(w>-e)&(v+w<1+e),z,-np.inf).max(1);return z
+import toiture as TO
+TOIT=[b['maille'] for b in F.BAT]
+z_toit=lambda ib,x,y:TO.hauteur(TOIT[ib],x,y)
 def haut_mur(ib,m):
     """Haut du mur, lu sur le toit : positions (0 à 1), hauteurs, bas ; deux points au même endroit pour un ressaut vertical."""
-    if m['L']<.4:return list(m['t']),list(m['haut']),list(m['bas'])
+    if m['L']<.4 or 'fronton' in m:return list(m['t']),list(m['haut']),list(m['bas'])
     n=m['n'];f=lambda t:z_toit(ib,m['a'][0]+(m['c'][0]-m['a'][0])*t-n[0]*.06,m['a'][1]+(m['c'][1]-m['a'][1])*t-n[1]*.06)
     t=np.linspace(0,1,max(3,int(m['L']/.35)+2));t[0],t[-1]=min(.02,.04/m['L']),1-min(.02,.04/m['L']);z=f(t);r=np.interp(t,m['t'],m['haut']);z=np.where(np.isfinite(z),z,r);bas=lambda q:float(np.interp(q,m['t'],m['bas']))
     P_=[(0.,z[0])]
@@ -122,14 +119,14 @@ TT=json.load(open('data/toits.json'));tt=[]
 def uv_toit(ib,P):
     x0,y1,dx,dy,c,l=TT[str(ib)];return np.c_[(c+(P[:,0]-x0)/dx)/4096,1-(l+(y1-P[:,1])/dy)/4096].clip(1/65535,1)
 for ib,b in enumerate(F.BAT):
-    base,Tt,lc=b['toit'];q=b['pol'].buffer(-.3);x0,y0,x1,y1=b['pol'].bounds;a=ortho[max(0,int((240-y1)*5)):int((240-y0)*5)+1,max(0,int((x0+240)*5)):int((x1+240)*5)+1];yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]];ms=shapely.contains_xy(q if not q.is_empty else b['pol'],x0+(xx+.5)/5,y1-(yy+.5)/5);col=np.median(a[ms],0) if ms.sum()>5 else np.array([110,120,150]);pente=max(np.hypot(*c[:2]) for c in b['plans']);r=col[2]/max(col[0],1);tuile=1 if (pente>.13 and r>1.12) or r>1.45 else 0
+    q=b['pol'].buffer(-.3);x0,y0,x1,y1=b['pol'].bounds;a=ortho[max(0,int((240-y1)*5)):int((240-y0)*5)+1,max(0,int((x0+240)*5)):int((x1+240)*5)+1];yy,xx=np.mgrid[0:a.shape[0],0:a.shape[1]];ms=shapely.contains_xy(q if not q.is_empty else b['pol'],x0+(xx+.5)/5,y1-(yy+.5)/5);col=np.median(a[ms],0) if ms.sum()>5 else np.array([110,120,150]);pente=max(np.hypot(*c[:2]) for c in b['plans']);r=col[2]/max(col[0],1);tuile=1 if (pente>.13 and r>1.12) or r>1.45 else 0
     if tuile:col=col*.55+np.array([92,124,186])*.45
     base,Tt,bords,nv=TOIT[ib]
     p.append(base);kc=np.tile([col[2],col[1],col[0],255*tuile],(len(base),1)).astype('f8');kc[nv:]=[COUL[ib][2]*.96,COUL[ib][1]*.96,COUL[ib][0]*.96,0];cc.append(kc);u_=uv_toit(ib,base);u_[nv:]=0;tt.append(u_);ix.append(Tt+n);bb+= [ib]*len(base);n+=len(base);mur=COUL[ib]
     for A,B_ in bords:
         d=B_[:2]-A[:2];L=np.hypot(*d)
         if L<.03:continue
-        nn=np.array([d[1],-d[0]])/L;e=.14 if tuile else .22;I0=(*(A[:2]-nn*.42),A[2]-e);I1=(*(B_[:2]-nn*.42),B_[2]-e);V=[(*A[:2],A[2]-e),(*B_[:2],B_[2]-e),tuple(B_),tuple(A),I0,I1];rp+=V;co=[col[2]*.82,col[1]*.8,col[0]*.8] if tuile else [mur[2]*.94,mur[1]*.94,mur[0]*.94];so=[mur[2]*.9,mur[1]*.88,mur[0]*.86];rc+=[co]*4+[so]*2;ri+=[rn,rn+1,rn+2,rn,rn+2,rn+3,rn+4,rn+5,rn+1,rn+4,rn+1,rn];rn+=6
+        nn=np.array([d[1],-d[0]])/L;e=.14 if tuile else .22;sf=max(.42,b['deb']+.12);I0=(*(A[:2]-nn*sf),A[2]-e);I1=(*(B_[:2]-nn*sf),B_[2]-e);V=[(*A[:2],A[2]-e),(*B_[:2],B_[2]-e),tuple(B_),tuple(A),I0,I1];rp+=V;co=[col[2]*.82,col[1]*.8,col[0]*.8] if tuile else [mur[2]*.94,mur[1]*.94,mur[0]*.94];so=[mur[2]*.9,mur[1]*.88,mur[0]*.86];rc+=[co]*4+[so]*2;ri+=[rn,rn+1,rn+2,rn,rn+2,rn+3,rn+4,rn+5,rn+1,rn+4,rn+1,rn];rn+=6
 # cheminées et édicules, relevés dans le LiDAR
 CH=0
 for ib,b in enumerate(F.BAT):
@@ -143,6 +140,21 @@ for ib,b in enumerate(F.BAT):
             w=len(V);V+=[(*A,zb) for A in q];I+=[(w,w+1,w+2),(w,w+2,w+3)];return np.array(V),np.array(I),np.tile([coul[2],coul[1],coul[0],al],(len(V),1))
         for V,I,K_ in(boite(c['a'],c['b'],z0,z1,mur,0),boite(c['a']+.12,c['b']+.12,z1,z1+.09,(96,122,178) if TUI[ib] else mur*.9,0)):p.append(V);cc.append(K_);tt.append(np.zeros((len(V),2)));ix.append(I+n);bb+=[ib]*len(V);n+=len(V)
         CH+=1
+    for m in b['murs']:          # fronton : son épaisseur et son dos, et la croix
+        if 'fronton' not in m:continue
+        u=(m['c']-m['a'])/m['L'];e_=-.3*m['n'];Q_=[(m['a']+u*m['L']*t,h) for t,h in zip(m['t'],m['haut'])];V,I,K_=[],[],[]
+        def quad(q,c):
+            w=len(V);V.extend(q);I.extend([(w,w+1,w+2),(w,w+2,w+3)]);K_.extend([[c[2],c[1],c[0],0]]*4)
+        for (A,za),(B_,zb) in zip(Q_[:-1],Q_[1:]):
+            quad([(*A,za),(*B_,zb),(*(B_+e_),zb),(*(A+e_),za)],mur)
+            if np.hypot(*(B_-A))>.01:quad([(*(B_+e_),zb),(*(A+e_),za),(*(A+e_),m['zsol']+3.5),(*(B_+e_),m['zsol']+3.5)],mur)
+        if m['fronton']:
+            x_,h_=m['fronton'];o=m['a']+u*x_+e_/2;z_=m['zsol']+h_-.05
+            for l_,z0,z1 in((.07,z_,z_+.8),(.46,z_+.5,z_+.57)):
+                q=[o+u*l_/2*s_+m['n']*.035*t_ for s_,t_ in((-1,1),(1,1),(1,-1),(-1,-1))]
+                for k in range(4):A,B_=q[k],q[(k+1)%4];quad([(*A,z0),(*B_,z0),(*B_,z1),(*A,z1)],(74,72,70))
+                quad([(*A,z1) for A in q],(74,72,70))
+        p.append(np.array(V));cc.append(np.array(K_,'f8'));tt.append(np.zeros((len(V),2)));ix.append(np.array(I)+n);bb+=[ib]*len(V);n+=len(V)
 print('cheminées',CH)
 met('t_p',cm(np.concatenate(p)),'<i2');met('t_c',np.concatenate(cc),'<u1');met('t_t',np.round(np.concatenate(tt)*65535).clip(0,65535),'<u2');met('t_i',np.concatenate(ix),'<u4');met('t_b',bb,'<u2');met('r_p',cm(rp),'<i2');met('r_c',np.clip(rc,0,255),'<u1');met('r_i',ri,'<u4')
 # sol
@@ -156,7 +168,7 @@ def rem(M,g,v):
     for q in shapely.get_parts(g):
         if q.geom_type!='Polygon':continue
         f=lambda r:np.c_[(np.array(r.coords)[:,0]+R)*4,(np.array(r.coords)[:,1]+R)*4].round().astype('i4');cv2.fillPoly(M,[f(q.exterior)]+[f(r) for r in q.interiors],v)
-rem(ob,shapely.unary_union([b['pol'] for b in F.BAT]).buffer(.28),1);rem(tc,ch,1);met('ob',np.packbits(ob|0,axis=1),'<u1');IDX['ob']['w']=w;met('ch',np.packbits(tc,axis=1),'<u1');IDX['ch']['w']=w
+rem(ob,TO.emprise(F.BAT,.28),1);rem(tc,ch,1);met('ob',np.packbits(ob|0,axis=1),'<u1');IDX['ob']['w']=w;met('ch',np.packbits(tc,axis=1),'<u1');IDX['ch']['w']=w
 # lointain : relief 3 km et volumes simples
 ml=np.load('data/mnt_loin.npy');s=ml[::4,::4].copy();met('l',cm(np.maximum(s,-1)/ 1.6),'<i2');IDX['l'].update(w=int(s.shape[1]),pas=20.,x0=-1500+2.5,y0=1500-2.5,k=1.6)
 ol=cv2.imread('data/ortho_loin.jpg');cv2.imwrite(OUT+'/loin.webp',cv2.resize(cv2.bilateralFilter(ol,7,40,5),(2048,2048),interpolation=cv2.INTER_AREA),[cv2.IMWRITE_WEBP_QUALITY,72]);
@@ -164,7 +176,7 @@ ol=cv2.imread('data/ortho_loin.jpg');cv2.imwrite(OUT+'/loin.webp',cv2.resize(cv2
 import sols as SO,classes as CL
 Z_=np.load('data/sols.npz');MT=SO.masque(S['geo']['trottoir']);RF=SO.masque(SO.REFAIT);CH=SO.masque(S['geo']['chaussee'],.34);NEUF=MT&RF;q5=lambda a:cv2.resize(a.astype('f4'),(2200,2200),interpolation=cv2.INTER_AREA);r2=lambda a:q5(a)[...,None]
 C_=np.load('data/classes.npz')['c'];TC=cv2.resize(cv2.imread('data/thr_clair.png'),(2200,2200),interpolation=cv2.INTER_AREA).astype('f4');LB=cv2.cvtColor(TC/255,cv2.COLOR_BGR2LAB)
-hv=cv2.resize((np.load('data/mns.npy')-np.load('data/mnt.npy'))[40:920,40:920],(2200,2200),interpolation=cv2.INTER_LINEAR);BA=q5(SO.masque(shapely.unary_union([b['pol'] for b in F.BAT]),.15))>.1;libre=(hv<1.6)&~BA
+hv=cv2.resize((np.load('data/mns.npy')-np.load('data/mnt.npy'))[40:920,40:920],(2200,2200),interpolation=cv2.INTER_LINEAR);BA=q5(SO.masque(TO.emprise(F.BAT),.15))>.1;libre=(hv<1.6)&~BA
 g_=lambda a,s_:cv2.GaussianBlur(a,(0,0),s_*5);moy_=lambda w,s_:(g_(TC*w[...,None],s_)/np.maximum(g_(w,s_),1e-4)[...,None],g_(w,s_))
 def nappe(k,ecart,fins):
     """couleur d'une nature de sol : moyenne locale des pixels qui lui ressemblent, de la plus fine à la plus large"""
@@ -212,6 +224,8 @@ PHO={i for c in set(UV)|set(RR) if c in X for i in X[c][4]}
 for c in RR:
     b_=INF[c[0]]
     if c in X and not b_['ph']:b_['ph']=sorted(X[c][4],key=lambda i:F.D[i]['t'])[-1:]
-mob=json.load(open('data/mobilier.json'));json.dump(dict(index=IDX,pages=len(pages),bati=INF,mobilier=mob,origine=dict(x=F.Q.CX,y=F.Q.CY,epsg=2154),stats=dict(facades=len(UV),releves=sum(1 for c,l,_ in ELEM if l),elements=NR,photos=len(PHO),batiments=len(F.BAT))),open(OUT+'/scene.json','w'),ensure_ascii=False,separators=(',',':'))
+# marque des murs : un relevé fait sur d'autres murs (relais/maillage) ne se pose pas sur ceux-ci
+import hashlib;MODELE=hashlib.md5(json.dumps([[round(float(v),2)+0. for q in(m['a'],m['c']) for v in q] for b in F.BAT for m in b['murs'] if m['L']>.6]).encode()).hexdigest()[:8]
+mob=json.load(open('data/mobilier.json'));json.dump(dict(modele=MODELE,index=IDX,pages=len(pages),bati=INF,mobilier=mob,origine=dict(x=F.Q.CX,y=F.Q.CY,epsg=2154),stats=dict(facades=len(UV),releves=sum(1 for c,l,_ in ELEM if l),elements=NR,photos=len(PHO),batiments=len(F.BAT))),open(OUT+'/scene.json','w'),ensure_ascii=False,separators=(',',':'))
 print('json %.0f ko'%(os.path.getsize(OUT+'/scene.json')/1e3),'photos utilisees',len({i for c in UV for i in X[c][4]}));tl=sum(m['L']*(np.median(m['haut'])-m['zsol']) for b in F.BAT for m in b['murs'] if m['libre'] and np.median(m['haut'])-m['zsol']>1.9)
 print('part de surface lue sur tout le secteur : %.1f %%'%(100*sum(F.BAT[c[0]]['murs'][c[1]]['L']*(np.median(F.BAT[c[0]]['murs'][c[1]]['haut'])-F.BAT[c[0]]['murs'][c[1]]['zsol'])*OK[c][3]['ok'] for c in UV)/tl))

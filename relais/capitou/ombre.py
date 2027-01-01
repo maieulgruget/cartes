@@ -18,7 +18,7 @@ if __name__=='__main__':
     # relief sans les arbres, nus sur la photo : bâtiments seuls
     B=np.zeros((960,960),'u1');BAT=pickle.load(open('data/bati_3d.pkl','rb'))
     for b in BAT:
-        e=np.array(b['pol'].exterior.coords);cv2.fillPoly(B,[np.stack([(e[:,0]+240)*2-.5,(240-e[:,1])*2-.5],1).round().astype('i4')],1)
+        e=np.array(b['contour'].exterior.coords);cv2.fillPoly(B,[np.stack([(e[:,0]+240)*2-.5,(240-e[:,1])*2-.5],1).round().astype('i4')],1)
     mnt=np.load('data/mnt.npy').astype('f4');mns=np.where(cv2.dilate(B,np.ones((3,3)))>0,mns,mnt)
     print('soleil azimut %d hauteur %d écart de clarté %.1f'%best[1:]);_,az,el,_=best;m=portee(mns,az,el)[40:920,40:920];m=cv2.resize(m,(N,N),interpolation=cv2.INTER_LINEAR);np.save('data/ombre_portee.npy',m.astype('f2'))
     # sur l'image, une ombre se reconnaît à deux choses : plus sombre que ses voisines éclairées, et nettement plus bleue (elle ne reçoit que le ciel)

@@ -8,7 +8,7 @@ def decal(m):return DEC.get((round(m['a'][0],2),round(m['a'][1],2),round(m['n'][
 O=[dict(id=i,p=PP[k].tolist(),med=float(HZ[k,0]),n=int(HZ[k,1]),liens=int(DEG[k]),acc=float(ME[k])) for k,i in enumerate(ID) if (np.isfinite(ME[k]) and ME[k]<.3 and QE[k]>=.5 and HZ[k,0]<1.6) or (not np.isfinite(ME[k]) and HZ[k,0]<.5 and HZ[k,1]>120)]
 C=np.array([[o['p'][0],o['p'][1],Q.sol(o['p'][0],o['p'][1])+o['p'][2]] for o in O])
 RO=[Q.rot(*o['p'][3:6]) for o in O];QUAL=np.array([1/(1+(o['med']/.7)**2)*(1/(1+(o['acc']/.2)**2) if np.isfinite(o['acc']) else .4) for o in O])
-VOL=[b['pol'].buffer(-.25) for b in BAT];TV=STRtree(VOL)
+VOL=[b['pol'].buffer(-.25) for b in BAT if not b.get('auvent')];TV=STRtree(VOL)
 def murs():
     for ib,b in enumerate(BAT):
         for im,m in enumerate(b['murs']):

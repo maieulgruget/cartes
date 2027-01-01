@@ -1,7 +1,7 @@
 """Photos 360° du secteur (Panoramax, licence ouverte, agglomération Cannes Lérins) : poses et téléchargement."""
 import json,numpy as np,urllib.request,os,concurrent.futures as cf
 from pyproj import Transformer
-CX,CY=1018260.,6280820.
+CX,CY=1018259.75,6280820.25
 FIN='2026-12-30'          # les objets relevés à la main citent les photos par leur rang : on s'arrête aux photos du relevé
 T=Transformer.from_crs(4326,2154,always_xy=True)
 F=json.load(open('data/panoramax_commune.json'));out=[]

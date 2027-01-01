@@ -1,16 +1,18 @@
 """Recalage des photos 360° : la ligne d'horizon des toits vue sur la photo est comparée à celle calculée sur le MNS LiDAR HD."""
-import numpy as np,cv2,json,pickle,shapely,sys,os
+import numpy as np,cv2,json,pickle,shapely,shapely.affinity,sys,os
 from scipy.optimize import least_squares
 from scipy import ndimage as nd
 from concurrent.futures import ProcessPoolExecutor
-CX,CY=1018260.,6280820.;P=.5;R0=240.
+CX,CY=1018259.75,6280820.25;P=.5;R0=240.
 mnt,mns=np.load('data/mnt.npy'),np.load('data/mns.npy')
 G,H,I,W,vis=pickle.load(open('data/murs.pkl','rb'))
+BT=pickle.load(open('data/bati_3d.pkl','rb')) if os.path.exists('data/bati_3d.pkl') else []
 def masque_bati(buf):
+    """bâtiments à leur vraie place dans le secteur, ceux de la BD TOPO autour"""
     m=np.zeros(mnt.shape,'u1');f=lambda r:np.c_[(r[:,0]-CX+R0)/P-.5,(R0-(r[:,1]-CY))/P-.5]
-    for g in G:
-        c=g.centroid
-        if abs(c.x-CX)<R0+30 and abs(c.y-CY)<R0+30:
+    autour=lambda g:max(abs(g.centroid.x-CX),abs(g.centroid.y-CY))
+    for g in [shapely.affinity.translate(b['pol'],CX,CY) for b in BT]+[g for g in G if not BT or autour(g)>222]:
+        if autour(g)<R0+30:
             for q in shapely.get_parts(g.buffer(buf)):cv2.fillPoly(m,[(f(np.array(q.exterior.coords))*16).round().astype('i4')],1,shift=4)
     return m>0
 BAT=masque_bati(.9)

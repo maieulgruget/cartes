@@ -1,16 +1,16 @@
 """Sol dessiné : chaussées, trottoirs, place, jardins. Limites lues sur la mosaïque des photos de rue ; ailleurs, BD TOPO et cadastre."""
-import numpy as np,json,pickle,os,shapely
+import numpy as np,json,pickle,os,shapely,toiture as TO
 from shapely.geometry import Polygon,LineString,shape,box,Point
 from shapely import affinity
 from scipy import ndimage as nd
 from scipy.spatial import Delaunay
 from wfs import wfs
-CX,CY=1018260.,6280820.;R=218.;SECT=box(-R,-R,R,R)
+CX,CY=1018259.75,6280820.25;R=218.;SECT=box(-R,-R,R,R)
 mnt=np.load('data/mnt.npy');BAT=pickle.load(open('data/bati_3d.pkl','rb'))
 if not os.path.exists('data/parcelles.json'):json.dump(wfs('CADASTRALPARCELS.PARCELLAIRE_EXPRESS:parcelle',f"BBOX(geom,{CX-R},{CY-R},{CX+R},{CY+R},'EPSG:2154')"),open('data/parcelles.json','w'))
 loc=lambda g:affinity.translate(shapely.force_2d(shape(g)),-CX,-CY)
 PAR=shapely.make_valid(shapely.unary_union([shapely.make_valid(loc(f['geometry'])) for f in json.load(open('data/parcelles.json'))]))
-BATU=shapely.unary_union([b['pol'] for b in BAT])
+BATU=TO.emprise(BAT)
 def bande(P,w=None):
     """axe (x,y[,largeur]) -> surface"""
     P=np.array(P,float);L=[]

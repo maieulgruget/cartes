@@ -1,4 +1,5 @@
-"""Toits en pans : chaque pan est un polygone aux bords droits, lu dans le LiDAR ; entre deux pans à des hauteurs différentes, un petit mur vertical."""
+"""Toits montés ici, pour les bâtiments où c'est meilleur que le calcul fait sur les points (voir bati.py) : chaque pan est un polygone aux bords droits, lu dans le modèle de surface ;
+entre deux pans à des hauteurs différentes, un petit mur vertical."""
 import numpy as np,shapely,mapbox_earcut as ec
 from shapely.geometry import Polygon,box
 from shapely.geometry.polygon import orient
@@ -88,14 +89,12 @@ def maille(b,mns):
         o=len(V);V+=[(*a,z[0]),(*c_,z[1]),(*c_,z[2]),(*a,z[3])];T+=[(o,o+1,o+2),(o,o+2,o+3)]
     return np.array(V),np.array(T),libres,n
 if __name__=='__main__':
-    # contrôle : écart au LiDAR, et ruptures dessinées sur la photo
-    import pickle,cv2
+    # contrôle de tous les toits, calculés sur les points ou montés ici : écart au modèle de surface, et ruptures dessinées sur la photo
+    import pickle,cv2,toiture as TO
     B=pickle.load(open('data/bati_3d.pkl','rb'));mns=np.load('data/mns.npy').astype('f8');im=cv2.imread('data/thr_440.png');p=im.shape[0]/440;E=[];q=lambda a:tuple(int(v) for v in((a[0]+220)*p,(220-a[1])*p))
     for b in B:
-        V,T,L,n=maille(b,mns);t=V[T[T[:,0]<n]];x0,y0,x1,y1=b['pol'].bounds;X,Y=[a.ravel() for a in np.meshgrid(np.arange(x0,x1,.5),np.arange(y0,y1,.5))];m=shapely.contains_xy(b['pol'].buffer(-.7),X,Y);X,Y=X[m],Y[m]
+        V,T,L,n=b['maille'];x0,y0,x1,y1=b['pol'].bounds;X,Y=[a.ravel() for a in np.meshgrid(np.arange(x0,x1,.5),np.arange(y0,y1,.5))];m=shapely.contains_xy(b['pol'].buffer(-.7),X,Y);X,Y=X[m],Y[m]
         for a,c in L:cv2.line(im,q(a),q(c),(255,200,0),4)
         for u in T[T[:,0]>=n][::2]:cv2.line(im,q(V[u[0]]),q(V[u[1]]),(0,0,255),5)
-        if len(X)<8:continue
-        a,b_,c=t[:,0],t[:,1],t[:,2];d=(b_[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b_[:,1]-a[:,1])*(c[:,0]-a[:,0]);v=((X[:,None]-a[:,0])*(c[:,1]-a[:,1])-(Y[:,None]-a[:,1])*(c[:,0]-a[:,0]))/d;w=((b_[:,0]-a[:,0])*(Y[:,None]-a[:,1])-(b_[:,1]-a[:,1])*(X[:,None]-a[:,0]))/d
-        z=np.where((v>-1e-6)&(w>-1e-6)&(v+w<1+1e-6),a[:,2]+v*(b_[:,2]-a[:,2])+w*(c[:,2]-a[:,2]),-1e9).max(1);e=np.abs(z-nd.map_coordinates(mns,[(240-Y)/.5-.5,(X+240)/.5-.5],order=1));E.append((np.median(e),np.percentile(e,90)))
-    E=np.array(E);print('écart au LiDAR par bâtiment : médiane %.2f m, neuf points sur dix sous %.2f m (médiane des bâtiments)'%(np.median(E[:,0]),np.median(E[:,1])),len(E));cv2.imwrite('controle/pans.jpg',im)
+        if len(X)>7:e=np.abs(TO.hauteur(b['maille'],X,Y)-nd.map_coordinates(mns,[(240-Y)/.5-.5,(X+240)/.5-.5],order=1));E.append((np.median(e),np.percentile(e,90)))
+    E=np.array(E);print('écart au modèle de surface par bâtiment : médiane %.2f m, neuf points sur dix sous %.2f m (médiane des bâtiments)'%(np.median(E[:,0]),np.median(E[:,1])),len(E));cv2.imwrite('controle/pans.jpg',im)

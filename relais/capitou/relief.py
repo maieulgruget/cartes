@@ -1,6 +1,6 @@
 """Relief et photo du secteur : MNT, MNS LiDAR HD (0,5 m) et BD ORTHO, depuis la Géoplateforme."""
 import numpy as np,urllib.request,urllib.parse,time,cv2
-CX,CY=1018260.,6280820.
+CX,CY=1018259.75,6280820.25      # centre du secteur, choisi pour que ses mailles de 50 cm soient celles de l'IGN : sinon le relief est lu entre deux mailles, et tout se décale de 25 cm
 def req(q):
     for k in range(4):
         try:return urllib.request.urlopen(urllib.request.Request('https://data.geopf.fr/wms-r/wms?'+urllib.parse.urlencode(q),headers={'User-Agent':'maquette-capitou/1.0'}),timeout=120).read()
@@ -19,7 +19,7 @@ def photo(couche,x0,y0,x1,y1,pas,fmt='image/jpeg'):
     return out
 if __name__=='__main__':
     R=240
-    for n,c in dict(mnt='IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',mns='IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93').items():
+    for n,c in dict(mnt_ign='IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',mns='IGNF_LIDAR-HD_MNS_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93').items():
         a=grille(c,CX-R,CY-R,CX+R,CY+R,.5);np.save(f'data/{n}.npy',a);print(n,a.shape,a[a>-50].min(),a.max(),(a<-50).sum())
     a=grille('IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93',CX-1500,CY-1500,CX+1500,CY+1500,5);np.save('data/mnt_loin.npy',a);print('loin',a.min(),a.max(),(a<-50).sum())
     for n,r,p in[('ortho',240,.2),('ortho_loin',1500,1.)]:

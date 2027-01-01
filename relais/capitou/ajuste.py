@@ -29,7 +29,7 @@ def rots(p):
     R[:,0,0]=ca*cc-sa*sb*sc;R[:,0,1]=-sa*cb;R[:,0,2]=ca*sc+sa*sb*cc
     R[:,1,0]=sa*cc+ca*sb*sc;R[:,1,1]=ca*cb;R[:,1,2]=sa*sc-ca*sb*cc
     R[:,2,0]=-cb*sc;R[:,2,1]=sb;R[:,2,2]=cb*cc;return R
-VOL=[b['pol'].buffer(-.3) for b in BAT];TV=STRtree(VOL);IM={}
+VOL=[b['pol'].buffer(-.3) for b in BAT if not b.get('auvent')];TV=STRtree(VOL);IM={}
 def img(k):
     if k not in IM:IM[k]=cv2.imread(f"sd/{ID[k]}.jpg")
     return IM[k]
