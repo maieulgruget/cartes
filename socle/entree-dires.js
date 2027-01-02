@@ -82,15 +82,19 @@
     return { texte: `Avalanche : risque ${n} sur 5, ${NIVEAUX[n] || ''}`, note: [`${b.nom}${deux && b.risque1 !== b.risque2 ? `, ${b.risque1} sous ${m(b.altitude)} m` : ''}`, e && e.limiteNord ? `neige dès ${m(e.limiteNord)} m au nord, ${m(e.limiteSud || e.limiteNord)} m au sud` : ''].filter(Boolean).join(' · ') };
   };
   // Skier en station : l'épaisseur que le bulletin donne à l'altitude des villages (une estimation, pas un relevé), et le temps là-haut.
-  const station = ({ bulletin, stations }) => async J => {
+  // Avec les hauteurs mesurées (mesures, voir socle/neige.js), ce sont elles qu'on dit, à l'altitude de leur poste.
+  const station = ({ bulletin, stations, mesures }) => async J => {
+    const o = J.a(Math.max(J.de, J.minuit + 11 * H)), ciel = o ? ` · ${J.ciel(o.code, o.nuages)}, ${force(o.vent)}` : '';
+    const R = mesures && await mesures(), lues = R && Date.now() - R.fraiche < 36 * H ? stations.map(s => [s, R.stations.find(x => x.nom === s.poste)]).filter(x => x[1]) : [];
+    if (lues.length) return { texte: lues.map(([s, r]) => `${s.nom} ${r.cm} cm à ${r.alti.toLocaleString('fr-FR')} m`).join(', '), note: `Neige mesurée, dernier relevé ${S.neige.quand(new Date(Math.max(...lues.map(x => +x[1].date))))}${ciel}` };
     const l = []; for (const s of stations) {
       const b = valable(await bulletin(s.massif)), e = b && b.enneigement, N = e && e.niveaux ? e.niveaux.filter(x => x.alti != null).sort((p, q) => p.alti - q.alti) : []; if (!N.length) continue;
       const z = s.village, v = N.map(x => [x.alti, ((x.n || 0) + (x.s || 0)) / 2]), lim = ((e.limiteNord || 0) + (e.limiteSud || 0)) / 2; let cm;
       if (z < lim) cm = 0; else if (z <= v[0][0]) cm = v[0][1] * (v[0][0] > lim ? (z - lim) / (v[0][0] - lim) : 1); else { const i = v.findIndex(x => x[0] >= z); cm = i < 0 ? v[v.length - 1][1] : v[i - 1][1] + (v[i][1] - v[i - 1][1]) * (z - v[i - 1][0]) / (v[i][0] - v[i - 1][0]); }
       l.push(`${s.nom} ${cm < 5 ? 'sans neige' : cm < 10 ? 'moins de 10 cm' : '≈ ' + Math.round(cm / 10) * 10 + ' cm'}`);
     }
-    if (!l.length) return null; const o = J.a(Math.max(J.de, J.minuit + 11 * H));
-    return { texte: `Au village : ${l.join(', ')}`, note: `Estimé d'après le bulletin${o ? ` · ${J.ciel(o.code, o.nuages)}, ${force(o.vent)}` : ''}` };
+    if (!l.length) return null;
+    return { texte: `Au village : ${l.join(', ')}`, note: `Estimé d'après le bulletin${ciel}` };
   };
   /* Chercher le soleil : de quand à quand il atteint le village, crêtes comprises. horizon : hauteur de la crête tous les 3 degrés
      (relais/horizon.py) ; ou : le village, en mots (« à Montgirod »). */

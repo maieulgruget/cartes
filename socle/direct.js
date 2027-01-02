@@ -16,8 +16,8 @@
      bas, quand il précipite). Pour la montagne.
    - ombres : les ombres portées par le relief à l'heure présente, légères, sur la grille de la vue. Pour la montagne.
    - neige : le manteau neigeux du jour, peint sur le relief de la vue comme on le verrait d'en face. La carte fournit
-     l'épaisseur probable (neige: async () => ({ en(z, expo, pente) → cm }), sur la Tarentaise le bulletin d'avalanche
-     ou le modèle météo) ; ici on en fait un couvert : blanc au soleil, bleuté sur les versants qui tournent le dos à
+     l'épaisseur probable (neige: async () => ({ en(z, expo, pente, X, Y) → cm }), X et Y en Mercator ; sur la
+     Tarentaise, le bulletin d'avalanche recalé sur les stations, ou le modèle météo) ; ici on en fait un couvert : blanc au soleil, bleuté sur les versants qui tournent le dos à
      la lumière, clairsemé près de la limite d'enneigement, absent des parois raides, à demi caché sous la forêt
      (couvert de plus de 3 m, différence entre surface et sol du LiDAR HD). Une estimation, pas une image satellite.
      Seulement sur le Plan IGN HD : le fond gris, la photo et les autres fonds restent tels quels.
@@ -206,7 +206,7 @@
       const alpha = new Float32Array(n), teinte = new Float32Array(n);
       for (let k = 0; k < n; k++) {
         const zk = z[k], p = a.pente[k], e = a.expo[k]; if (!(zk === zk)) continue;
-        let cm = manteau.en(zk, e, p); if (!(cm > 0)) continue;
+        let cm = manteau.en(zk, e, p, g.x0 + (k % w + 0.5) * (g.x1 - g.x0) / w, g.y1 - (((k / w) | 0) + 0.5) * (g.y1 - g.y0) / h); if (!(cm > 0)) continue;
         // Près de la limite, la neige tient par plaques : un grain fixe (il ne dépend que du lieu) décale l'épaisseur de quelques centimètres.
         const gr = Math.sin((g.x0 + (k % w + 0.5) * (g.x1 - g.x0) / w) * 0.0091 + Math.sin((g.y1 - (((k / w) | 0) + 0.5) * (g.y1 - g.y0) / h) * 0.0121) * 2.1) * 0.5 + 0.5;
         cm += (gr - 0.5) * 7;
@@ -236,7 +236,7 @@
     async function neigeAu(ll) {
       const g = grilleRelief, k = g && pentesRelief ? app.indice(g, ll.lng, ll.lat) : -1;
       if (k < 0 || !manteau || !(g.z[k] === g.z[k])) return null;
-      return Math.max(0, manteau.en(g.z[k], pentesRelief.expo[k], pentesRelief.pente[k]));
+      return Math.max(0, manteau.en(g.z[k], pentesRelief.expo[k], pentesRelief.pente[k], ...app.versMerc(ll.lng, ll.lat)));
     }
     function ombresDuMoment(g) {
       const c = map.getCenter(), s = S.soleil(new Date(), c.lat, c.lng);

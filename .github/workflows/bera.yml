@@ -1,12 +1,20 @@
 name: Bulletin d'avalanche
-# Lit le bulletin de Météo-France deux fois par jour (il paraît vers 16 h) et le dépose à côté de chaque carte (Tarentaise, Annecy).
+# Dépose à côté des cartes de montagne le bulletin d'avalanche de Météo-France (Tarentaise, Annecy) et, pour la Tarentaise, les
+# hauteurs de neige mesurées par les stations. Le bulletin paraît vers 16 h, les mesures vers 7 h 45 pour la nuit passée.
+# GitHub lance les tâches planifiées avec six à huit heures de retard (relevé fin décembre 2026 : le bulletin de 16 h
+# n'arrivait que vers 22 h 45). D'où plusieurs passages dans la journée, et un de plus après chaque lecture de la
+# vigilance, qui tourne plus souvent. Un passage sans rien de neuf n'écrit rien.
 on:
   schedule:
-    - cron: "40 15 * * *"   # 16 h 40 en hiver (heure de Paris)
-    - cron: "10 6 * * *"    # 7 h 10, pour une éventuelle mise à jour du matin
+    - cron: "40 1,3,6,9,12,15,17 * * *"   # heures UTC
+  workflow_run:
+    workflows: ["Vigilance"]
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: bera
 jobs:
   bera:
     runs-on: ubuntu-latest
@@ -19,10 +27,13 @@ jobs:
         env:
           METEOFRANCE_BRA: ${{ secrets.METEOFRANCE_BRA }}
         run: python relais/bera.py
-      - name: Déposer le fichier
-        if: success()
+      - name: Lire les hauteurs mesurées
+        if: ${{ !cancelled() }}   # l'un peut manquer sans priver la carte de l'autre
+        run: python relais/neige.py
+      - name: Déposer les fichiers
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "relais-bera"
           git config user.email "actions@users.noreply.github.com"
-          git add tarentaise/bera.json annecy/bera.json 2>/dev/null || git add tarentaise/bera.json || true
-          git diff --cached --quiet || (git commit -m "Bulletin d'avalanche du jour" && git pull --rebase origin main && git push origin HEAD:main)
+          for f in tarentaise/bera.json annecy/bera.json tarentaise/neige.json; do if [ -f "$f" ]; then git add "$f"; fi; done
+          git diff --cached --quiet || (git commit -m "Bulletin d'avalanche et neige mesurée" && git pull --rebase origin main && git push origin HEAD:main)

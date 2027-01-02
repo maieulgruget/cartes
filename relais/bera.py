@@ -57,6 +57,7 @@ def main():
         try:
             with open(fichier, encoding="utf-8") as f: sortie["massifs"] = json.load(f).get("massifs", {})
         except (OSError, ValueError): pass
+        avant = dict(sortie["massifs"])
         for idm in massifs:
             try:
                 sortie["massifs"][str(idm)] = lire(idm, cle); lus_ici += 1
@@ -66,8 +67,8 @@ def main():
                 erreurs += 1; print("ÉCHEC", MASSIFS[idm], e.code, e.read()[:300].decode("utf-8", "replace"))
             except Exception as e:
                 erreurs += 1; print("ÉCHEC", MASSIFS[idm], repr(e))
-        # Une carte dont aucun massif n'a été lu garde son fichier précédent, tel quel.
-        if lus_ici:
+        # Une carte dont aucun massif n'a été lu, ou dont rien n'a changé, garde son fichier précédent, tel quel.
+        if lus_ici and sortie["massifs"] != avant:
             with open(fichier, "w", encoding="utf-8") as f: json.dump(sortie, f, ensure_ascii=False, indent=1)
         lus += lus_ici
     if not lus: sys.exit("Aucun bulletin lu : les fichiers précédents sont gardés.")
