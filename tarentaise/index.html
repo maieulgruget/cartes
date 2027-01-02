@@ -27,6 +27,7 @@
 <script src="../socle/entree-dires.js"></script>
 <script src="../socle/vent.js"></script>
 <script src="../socle/direct.js"></script>
+<script src="../socle/neige.js"></script>
 <script src="../socle/previsions.js"></script>
 <script src="../socle/soleil.js"></script>
 <script src="../socle/foret.js"></script>
@@ -217,10 +218,12 @@
   };
 
   // ---------- Neige : manteau probable, peint sur le relief ----------
-  /* Deux sources. Le bulletin d'avalanche, quand le relais l'a déposé : limite de la neige en versant nord et sud,
-     épaisseur par altitude. Sinon le modèle météo : épaisseur de neige de quelques mailles autour de la vue, d'où l'on
-     tire une relation épaisseur-altitude, décalée selon l'orientation. Dans les deux cas, c'est le relief LiDAR qui
-     répartit la neige : chaque pente reçoit l'épaisseur de son altitude et de son orientation. */
+  /* Trois sources. Le bulletin d'avalanche, quand le relais l'a déposé : limite de la neige en versant nord et sud,
+     épaisseur par altitude ; celui du Beaufortain au nord de l'Isère, celui de Haute-Tarentaise au sud. Sinon le modèle
+     météo : épaisseur de neige de quelques mailles autour de la vue, d'où l'on tire une relation épaisseur-altitude,
+     décalée selon l'orientation. Par-dessus, les hauteurs mesurées par les stations de Météo-France (neige.json, écrit par
+     relais/neige.py) décalent l'estimation vers ce qui a été relevé (socle/neige.js). C'est le relief LiDAR qui répartit
+     la neige : chaque pente reçoit l'épaisseur de son altitude, de son orientation et de son secteur. */
   const memoN = {}, masquesNeige = new Set(), modeleNeige = new Map();
   const CLN = [['a', '#dfeaf2', 'moins de 10 cm', [240, 246, 251, 60]], ['b', '#ffffff', '10 à 30 cm', [255, 255, 255, 105]], ['c', '#cfe6fb', '30 à 60 cm', [205, 230, 252, 140]], ['d', '#8fc1f0', '60 cm à 1 m', [150, 198, 242, 165]], ['e', '#4f86d6', 'plus d\'1 m', [88, 142, 218, 190]]];   // d'autant plus couvrante que la neige est épaisse : le plan reste lisible dessous
   const classeN = cm => cm < 10 ? 0 : cm < 30 ? 1 : cm < 60 ? 2 : cm < 100 ? 3 : 4;
@@ -249,43 +252,66 @@
      - Avec le bulletin : la neige part de zéro à la limite d'enneigement du versant et rejoint l'épaisseur du premier
        niveau du bulletin (au lieu de valoir d'emblée celle de 1 500 m dès la limite). */
   const partNord = (e, p) => e === e ? 0.5 + 0.5 * Math.cos(e * Math.PI / 180) * Math.min(1, (p === p ? p : 0) / 25) : 0.5;
-  async function manteauNeige() {
-    await lireBera(); const b = bera && bera.massifs[massif], enn = b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
-    const courbe = enn ? null : await neigeModele();
-    if (!enn && !courbe) return null;
-    const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
-    const cN = N ? N.map(n => [n.alti, n.n || 0]) : null, cS = N ? N.map(n => [n.alti, n.s || 0]) : null;
-    // épaisseur en un point : altitude z, part de nord dans l'orientation (1 = plein nord, 0 = plein sud)
-    const epaisseur = (z, nord) => {
-      if (enn) {
-        const lim = (enn.limiteSud || 0) + ((enn.limiteNord || 0) - (enn.limiteSud || 0)) * nord; if (z < lim) return 0;
-        const cm = lireCourbe(cN, z) * nord + lireCourbe(cS, z) * (1 - nord), bas = N[0].alti;
-        return Math.max(1, z < bas && bas > lim ? cm * (z - lim) / (bas - lim) : cm);
-      }
-      return lireCourbe(courbe, z + (nord - 0.5) * 300);
-    };
-    return { enn, courbe, b, epaisseur, en: (z, e, p) => epaisseur(z, partNord(e, p)) };
+  /* La limite entre les deux bulletins : l'Isère jusqu'à Bourg-Saint-Maurice, puis le Versoyen et le torrent des Glaciers
+     (BD TOPO, simplifiée à 300 m). Une approximation du découpage de Météo-France, qui n'est pas publié en données ouvertes. */
+  const LIMITE = [[6.3997, 45.6623], [6.4284, 45.6582], [6.4362, 45.649], [6.4351, 45.6266], [6.449, 45.6138], [6.4434, 45.5965], [6.4685, 45.5644], [6.4654, 45.5597], [6.4685, 45.536], [6.4876, 45.5118], [6.4988, 45.511], [6.519, 45.4881], [6.5368, 45.4826], [6.5663, 45.499], [6.5716, 45.5182], [6.6209, 45.5482], [6.6487, 45.5506], [6.6816, 45.5639], [6.7226, 45.5691], [6.7406, 45.5771], [6.7524, 45.596], [6.7762, 45.6125], [6.7781, 45.6207], [6.7878, 45.6294], [6.7868, 45.6533], [6.7773, 45.664], [6.745, 45.6772], [6.7354, 45.695], [6.7813, 45.7393], [6.7831, 45.7472], [6.7698, 45.7571]]
+    .concat([[6.80, 45.95], [6.20, 45.95], [6.20, 45.6623]]).map(p => Socle.versMerc(p[0], p[1]));
+  const auNord = (X, Y) => { let d = false; for (let i = 0, j = LIMITE.length - 1; i < LIMITE.length; j = i++) { const a = LIMITE[i], b = LIMITE[j]; if ((a[1] > Y) !== (b[1] > Y) && X < (b[0] - a[0]) * (Y - a[1]) / (b[1] - a[1]) + a[0]) d = !d; } return d; };
+  const NOM_MASSIF = { 5: 'Beaufortain', 6: 'Haute-Tarentaise' };
+  let releves = null, relevesLus = null;   // les stations, relues toutes les heures
+  const lireReleves = async () => { if (!relevesLus || Date.now() - relevesLus.t > 36e5) relevesLus = { t: Date.now(), p: Socle.neige.lire('neige.json') }; return releves = await relevesLus.p; };
+  // Le manteau d'un massif d'après son bulletin : épaisseur(z, nord), et part(z, nord), la part d'un écart positif qui revient à ce versant.
+  function manteauDe(id) {
+    const b = bera && bera.massifs[id], enn = b && b.enneigement, N = enn && (enn.niveaux || []).filter(n => n.alti != null).sort((x, y) => x.alti - y.alti);
+    if (!N || !N.length || Date.now() - new Date(b.valable || b.redige) > 3 * 864e5) return null;   // hors saison, le dernier bulletin reste dans le fichier : il ne dit plus rien
+    const cN = N.map(n => [n.alti, n.n || 0]), cS = N.map(n => [n.alti, n.s || 0]), bas = N[0].alti;
+    const limite = nord => (enn.limiteSud || 0) + ((enn.limiteNord || 0) - (enn.limiteSud || 0)) * nord, niveau = (z, nord) => lireCourbe(cN, z) * nord + lireCourbe(cS, z) * (1 - nord);
+    return { b, enn,
+      epaisseur: (z, nord) => { const lim = limite(nord); if (z < lim) return 0; const cm = niveau(z, nord); return Math.max(1, z < bas && bas > lim ? cm * (z - lim) / (bas - lim) : cm); },
+      // De la neige en plus se répartit entre les versants comme le bulletin la répartit, et s'éteint sur 150 m sous la limite d'enneigement.
+      part: (z, nord) => Math.min(1, Math.max(0, (z - limite(nord)) / 150 + 1)) * Math.min(1, niveau(z, nord) / Math.max(1, niveau(z, 0.5))) };
   }
+  async function manteauNeige() {
+    const [, R] = await Promise.all([lireBera(), lireReleves()]), M = { 5: manteauDe('5'), 6: manteauDe('6') }, seul = M[5] || M[6];
+    const courbe = seul ? null : await neigeModele(); if (!seul && !courbe) return null;
+    const modele = { epaisseur: (z, nord) => lireCourbe(courbe, z + (nord - 0.5) * 300), part: () => 1 };
+    const de = (X, Y) => seul ? M[auNord(X, Y) ? 5 : 6] || seul : modele;
+    const bulletinSeul = s => de(...app.versMerc(s.ll[0], s.ll[1])).epaisseur(s.alti, 0.5);
+    const ecart = R && Socle.neige.recaler(R.stations, bulletinSeul);
+    // épaisseur en un point : altitude z, part de nord dans l'orientation (1 = plein nord, 0 = plein sud), place X, Y (Mercator)
+    const epaisseur = (z, nord, X, Y) => { const m = de(X, Y), e = m.epaisseur(z, nord); if (!ecart) return e; const d = ecart(X, Y, z); return Math.max(0, e + (d > 0 ? d * m.part(z, nord) : d)); };
+    return { M, seul, courbe, releves: R, recale: !!ecart, bulletinSeul, epaisseur, en: (z, e, p, X, Y) => epaisseur(z, partNord(e, p), X, Y), a: (ll, z) => epaisseur(z, 0.5, ...app.versMerc(ll[0], ll[1])) };
+  }
+  // De quand date ce que la carte affiche : les mesures si elles ont servi, sinon le bulletin, sinon le modèle de l'heure.
+  const redige = b => new Date(b.redige);
+  const datee = m => m.recale ? 'mesures ' + Socle.neige.deQuand(m.releves.fraiche) : m.seul ? 'bulletin ' + Socle.neige.deQuand(redige(m.seul.b)) : 'modèle météo';
+  let dernier = null;   // le manteau du fond en direct, pour dater la bulle du point touché
   const qNeige = {
     theme: 'Épaisseur', libelle: 'Où y a-t-il de la neige ?',
-    aide: 'La carte répartit sur le relief une épaisseur de neige probable. Avec le bulletin d\'avalanche du jour, elle reprend sa limite d\'enneigement en versant nord et en versant sud et ses épaisseurs par altitude, puis donne à chaque pente la valeur de son altitude et de son orientation. Sans bulletin, elle part du modèle météo, dont les mailles font un à deux kilomètres : elle en tire une épaisseur selon l\'altitude, et remonte la limite de 150 m en versant sud, la descend d\'autant en versant nord. La bulle au point touché donne un ordre de grandeur, à quelques dizaines de centimètres près en altitude. Dans les deux cas, c\'est une estimation : ni la neige soufflée par le vent, ni une combe restée pleine, ni un versant déjà purgé ne sont vus. À comparer avec ce qu\'on voit de la vallée.',
+    aide: 'La carte répartit sur le relief une épaisseur de neige probable. Elle part du bulletin d\'avalanche du jour (Beaufortain au nord de l\'Isère, Haute-Tarentaise au sud) : sa limite d\'enneigement en versant nord et en versant sud, ses épaisseurs par altitude. Elle la décale ensuite vers les hauteurs réellement mesurées par les stations de Météo-France, d\'autant plus qu\'une station est proche et à une altitude voisine. Les pastilles sur la carte sont ces mesures : touche-les pour leur heure et ce qui est tombé en 24 heures. Météo-France les publie une fois par jour, vers 7 h 45, avec les relevés jusqu\'à 5 h : une chute de la matinée n\'y est pas encore. Sans bulletin, la carte part du modèle météo, dont les mailles font un à deux kilomètres. Loin d\'une station, compte une dizaine de centimètres d\'erreur en moyenne, davantage juste après une grosse chute ou en haute altitude. Ni la neige soufflée par le vent, ni une combe restée pleine, ni un versant déjà purgé ne sont vus. À comparer avec ce qu\'on voit de la vallée.',
     async ouvrir(app) {
       app.occupe(true, 'Lecture de l\'enneigement…'); const m = await manteauNeige(); app.occupe(false); if (app.active !== qNeige) return;
       if (!m) { app.repondre(qNeige.libelle, '<p>Ni le bulletin d\'avalanche ni le modèle météo ne répondent pour l\'instant. Réessaie dans un moment.</p>'); return; }
-      const { enn, courbe, b, epaisseur } = m;
-      const c = app.repondre(qNeige.libelle, `<p class="source"></p><p class="etat">Touche la carte pour l'épaisseur probable en un point.</p><div class="legende"></div>`);
-      qNeige.epaisseur = epaisseur;
-      c.querySelector('.source').innerHTML = enn
-        ? `Source : <span class="fort">bulletin d'avalanche</span> (${app.propre(b.nom.toLowerCase())}). Limite de la neige : ${enn.limiteNord || '?'} m au nord, ${enn.limiteSud || '?'} m au sud.`
-        : (() => { const seuil = courbe.find(p => p[1] >= 5); return `Source : <span class="fort">modèle météo</span> (mailles d'un à deux kilomètres). ${seuil ? `Neige au sol à partir d'environ <span class="fort">${Math.round(seuil[0] / 50) * 50} m</span>` : 'Pas de neige au sol dans le secteur'}, jusqu'à ${Math.round(courbe[courbe.length - 1][1])} cm vers ${Math.round(courbe[courbe.length - 1][0] / 50) * 50} m.`; })();
+      const { courbe, epaisseur, releves: R } = m, q = Socle.neige.quand;
+      const bsm = R && R.stations.find(x => x.id === '73054001'), une = bsm || (R && R.stations[0]);
+      const c = app.repondre(qNeige.libelle, `<p class="etat">${une ? `<span class="fort">${une.cm} cm</span> mesurés à ${app.propre(une.nom)} (${une.alti} m) ${q(une.date)}.` : 'Touche la carte pour l\'épaisseur probable en un point.'}</p><p class="source"></p><div class="legende"></div>`);
+      qNeige.m = m;
+      const bulletins = [5, 6].filter(id => m.M[id]), lim = id => { const e = m.M[id].enn; return e.limiteNord === e.limiteSud ? `${e.limiteNord || '?'} m` : `${e.limiteNord || '?'} m au nord, ${e.limiteSud || '?'} m au sud`; };
+      c.querySelector('.source').innerHTML = (m.seul
+        ? `Estimation d'après le <span class="fort">bulletin d'avalanche</span> écrit ${q(redige(m.seul.b))}. Limite de la neige : ${bulletins.map(id => `${lim(id)} (${NOM_MASSIF[id]})`).join(', ')}.`
+        : (() => { const seuil = courbe.find(p => p[1] >= 5); return `Estimation d'après le <span class="fort">modèle météo</span> (mailles d'un à deux kilomètres). ${seuil ? `Neige au sol à partir d'environ <span class="fort">${Math.round(seuil[0] / 50) * 50} m</span>` : 'Pas de neige au sol dans le secteur'}, jusqu'à ${Math.round(courbe[courbe.length - 1][1])} cm vers ${Math.round(courbe[courbe.length - 1][0] / 50) * 50} m.`; })())
+        + (m.recale ? ` Recalée sur les <span class="fort">hauteurs mesurées</span> par les stations de Météo-France, les plus récentes ${q(R.fraiche)}.` : R ? ` Dernières mesures ${q(R.fraiche)}, trop anciennes pour recaler l'estimation.` : '');
       const dessiner = () => {
         const g = memoN.g, a = memoN.a; if (!g || app.active !== qNeige) return;
+        const px = (g.x1 - g.x0) / g.w, py = (g.y1 - g.y0) / g.h;
         app.poser('neige', g, app.peindre(g, k => {
-          const z = g.z[k]; if (!(z === z)) return null; const e = a.expo[k], cm = epaisseur(z, partNord(e, a.pente[k]));
+          const z = g.z[k]; if (!(z === z)) return null; const e = a.expo[k], cm = epaisseur(z, partNord(e, a.pente[k]), g.x0 + (k % g.w + 0.5) * px, g.y1 - (((k / g.w) | 0) + 0.5) * py);
           if (cm < 2) return null; const q = classeN(cm); return masquesNeige.has(CLN[q][0]) ? null : CLN[q][3];
         }));
+        if (map.getLayer('neige-releves')) map.moveLayer('neige-releves');
       };
       app.legende(c, CLN.map(x => ({ cle: x[0], couleur: x[1], texte: x[2] })), dessiner, masquesNeige);
+      if (R) poserReleves(R);
       const recharger = async () => {
         const bb = app.emprise(0), cle = bb.map(v => v.toFixed(4)).join();
         if (memoN.cle !== cle) { app.occupe(true, 'Lecture du relief…'); memoN.g = await app.grille(bb, 460); memoN.a = app.pentes(memoN.g); memoN.cle = cle; app.occupe(false); }
@@ -294,32 +320,51 @@
       app.suivre(qNeige, recharger); await recharger();
     },
     async toucher(app, ll) {
-      const g = memoN.g, k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !qNeige.epaisseur) return;
+      const s = releveTouche(ll); if (s) { bulleReleve(s, qNeige.m); return; }
+      const g = memoN.g, k = g ? app.indice(g, ll.lng, ll.lat) : -1; if (k < 0 || !qNeige.m) return;
       // L'état de la neige avec son épaisseur : gèle-t-il ici en ce moment ? (isotherme 0 °C du modèle, comme dans « Gel »)
       let gel = ''; try { const p = await chargerPrevis(), hh = p && p.village.hourly; if (hh) { let i = hh.time.findIndex(t => new Date(t).getTime() >= Date.now()); if (i < 0) i = 0; const iso = hh.freezing_level_height[i]; if (iso != null) gel = g.z[k] >= iso ? `il gèle ici (0 °C à ${Math.round(iso / 50) * 50} m)` : `il dégèle ici (0 °C à ${Math.round(iso / 50) * 50} m)`; } } catch (e) { gel = ''; }
       if (app.active !== qNeige) return;
-      const e = memoN.a.expo[k], cm = qNeige.epaisseur(g.z[k], partNord(e, memoN.a.pente[k]));
+      const m = qNeige.m, e = memoN.a.expo[k], cm = m.epaisseur(g.z[k], partNord(e, memoN.a.pente[k]), ...app.versMerc(ll.lng, ll.lat));
       const texte = cm < 2 ? '<span class="fort">pas de neige</span> probable' : `environ <span class="fort">${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm</span> de neige`;
-      document.querySelector('.reponse .etat').innerHTML = `Ici, à <span class="fort">${Math.round(g.z[k])} m</span>, versant ${ROSE[Math.round(e / 45) % 8]} : ${texte}.`;
-      app.bulle(ll, `${texte}${gel ? '<br>' + gel : ''}<small>${Math.round(g.z[k])} m, versant ${ROSE[Math.round(e / 45) % 8]} · ordre de grandeur : la neige soufflée ou fondue localement n'est pas vue</small>`);
+      document.querySelector('.reponse .etat').innerHTML = `Ici, à <span class="fort">${Math.round(g.z[k])} m</span>, versant ${ROSE[Math.round(e / 45) % 8]} : ${texte} (${datee(m)}).`;
+      app.bulle(ll, `${texte}${gel ? '<br>' + gel : ''}<small>${Math.round(g.z[k])} m, versant ${ROSE[Math.round(e / 45) % 8]} · estimation, ${datee(m)} : la neige soufflée ou fondue localement n'est pas vue</small>`);
     },
-    fermer(app) { app.retirer('neige'); }
+    fermer(app) { app.retirer('neige', 'neige-releves'); app.sansBulle(); }
   };
+  // Les stations de mesure sur la carte : une pastille « 35 cm » par poste, commune aux thèmes « Épaisseur » et « Stations et cols ».
+  function poserReleves(R) {
+    if (!map.hasImage('plaque-neige')) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d');
+      g.beginPath(); g.roundRect(3, 3, 42, 42, 14); g.fillStyle = '#1a2e4a'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.stroke();
+      map.addImage('plaque-neige', g.getImageData(0, 0, 48, 48), { pixelRatio: 2, stretchX: [[17, 31]], stretchY: [[17, 31]], content: [8, 6, 40, 42] });
+    }
+    const data = { type: 'FeatureCollection', features: R.stations.map((s, i) => ({ type: 'Feature', properties: { i, cm: s.cm + ' cm', rang: i }, geometry: { type: 'Point', coordinates: s.ll } })) };
+    if (map.getSource('neige-releves')) map.getSource('neige-releves').setData(data); else map.addSource('neige-releves', { type: 'geojson', data });
+    if (!map.getLayer('neige-releves')) map.addLayer({ id: 'neige-releves', type: 'symbol', source: 'neige-releves', layout: { 'icon-image': 'plaque-neige', 'icon-text-fit': 'both', 'icon-text-fit-padding': [1, 3, 1, 3],
+      'text-field': ['get', 'cm'], 'text-font': ['Source Sans Pro Regular'], 'text-size': 13, 'symbol-sort-key': ['get', 'rang'], 'icon-padding': 4 }, paint: { 'text-color': '#ffffff' } });
+  }
+  const releveTouche = ll => { if (!releves || !map.getLayer('neige-releves')) return null; const pt = map.project(ll), f = map.queryRenderedFeatures([[pt.x - 14, pt.y - 14], [pt.x + 14, pt.y + 14]], { layers: ['neige-releves'] })[0]; return f ? releves.stations[f.properties.i] : null; };
+  function bulleReleve(s, m) {
+    const d = s.veille == null ? null : s.cm - s.veille, seul = m && m.seul ? Math.round(m.bulletinSeul(s) / 5) * 5 : null;
+    const html = `<span class="fort">${s.cm} cm</span> mesurés${d == null ? '' : d === 0 ? ', comme la veille' : `, ${d > 0 ? '+' : '−'}${Math.abs(d)} cm en 24 h`}`;
+    app.bulle({ lng: s.ll[0], lat: s.ll[1] }, `${html}<small>${app.propre(s.nom)}, ${s.alti.toLocaleString('fr-FR')} m, ${Socle.neige.quand(s.date)}</small><small>Station Météo-France${seul == null ? '' : ` · le bulletin seul donnerait ${seul < 5 ? 'presque rien' : seul + ' cm'}`}</small>`);
+    const et = document.querySelector('.reponse .etat'); if (et && app.active === qNeige) et.innerHTML = `${app.propre(s.nom)}, ${s.alti} m : ${html}, ${Socle.neige.quand(s.date)}.`;
+  }
 
   // ---------- Stations et cols : la neige au pied et en haut des domaines, les routes fermées l'hiver ----------
-  /* Aucune donnée ouverte ne dit aujourd'hui l'enneigement mesuré des stations (les relevés publiés par SkiRadar sont
-     vides ou anciens pour la vallée), ni l'état des cols au jour le jour (savoie-route.fr ne publie pas de flux).
-     Le thème dit donc ce qu'on sait : l'épaisseur que le bulletin d'avalanche donne aux altitudes du village et du
-     sommet de chaque domaine (une estimation à l'échelle du massif, pas un relevé de la station), le lien vers la
-     station, et pour les cols leur fermeture d'hiver, avec la date de réouverture annoncée au printemps 2026.
+  /* L'épaisseur estimée au village et vers le haut de chaque domaine (le même manteau que le thème « Épaisseur »), et la
+     hauteur mesurée au poste de Météo-France de la station (poste), avec son altitude : ce n'est ni celle du village ni
+     celle du sommet. L'état des cols au jour le jour n'est pas publié (savoie-route.fr n'a pas de flux) : le thème dit leur
+     fermeture d'hiver, avec la date de réouverture annoncée au printemps 2026.
      Altitudes et domaines : skiradar.fr (données factuelles, réutilisables en citant la source). Cols : IGN. */
   const STATIONS = [
-    { nom: 'Les Arcs', id: 'les-arcs', ll: [6.8078, 45.5717], village: 1600, sommet: 3226, domaine: 'Paradiski', site: 'https://www.lesarcs.com/' },
-    { nom: 'La Rosière', id: 'la-rosiere', ll: [6.8492, 45.6272], village: 1850, sommet: 2800, domaine: 'Espace San Bernardo', site: 'https://www.larosiere.net/' },
-    { nom: 'Sainte-Foy', id: 'sainte-foy-tarentaise', ll: [6.8972, 45.5761], village: 1550, sommet: 2620, domaine: 'Sainte-Foy-Tarentaise', site: 'https://www.saintefoy-ski.com/' },
-    { nom: 'Tignes', id: 'tignes', ll: [6.9094, 45.4697], village: 2100, sommet: 3456, domaine: 'Tignes – Val d\'Isère', site: 'https://www.tignes.net/' },
-    { nom: 'Val d\'Isère (La Daille)', id: 'la-daille', ll: [6.9638, 45.4612], village: 1800, sommet: 3455, domaine: 'Tignes – Val d\'Isère', site: 'https://www.valdisere.com/' },
-    { nom: 'La Plagne', id: 'la-plagne-centre', ll: [6.6784, 45.5058], village: 1981, sommet: 3250, domaine: 'Paradiski', site: 'https://www.la-plagne.com/', voisin: true }
+    { nom: 'Les Arcs', poste: 'Les Arcs', id: 'les-arcs', ll: [6.8078, 45.5717], village: 1600, sommet: 3226, domaine: 'Paradiski', site: 'https://www.lesarcs.com/' },
+    { nom: 'La Rosière', poste: 'La Rosière', id: 'la-rosiere', ll: [6.8492, 45.6272], village: 1850, sommet: 2800, domaine: 'Espace San Bernardo', site: 'https://www.larosiere.net/' },
+    { nom: 'Sainte-Foy', poste: 'Sainte-Foy', id: 'sainte-foy-tarentaise', ll: [6.8972, 45.5761], village: 1550, sommet: 2620, domaine: 'Sainte-Foy-Tarentaise', site: 'https://www.saintefoy-ski.com/' },
+    { nom: 'Tignes', poste: 'Tignes', id: 'tignes', ll: [6.9094, 45.4697], village: 2100, sommet: 3456, domaine: 'Tignes – Val d\'Isère', site: 'https://www.tignes.net/' },
+    { nom: 'Val d\'Isère (La Daille)', poste: 'Val d\'Isère', id: 'la-daille', ll: [6.9638, 45.4612], village: 1800, sommet: 3455, domaine: 'Tignes – Val d\'Isère', site: 'https://www.valdisere.com/' },
+    { nom: 'La Plagne', poste: 'La Plagne', id: 'la-plagne-centre', ll: [6.6784, 45.5058], village: 1981, sommet: 3250, domaine: 'Paradiski', site: 'https://www.la-plagne.com/', voisin: true }
   ];
   const COLS = [
     { nom: 'Col du Petit-Saint-Bernard', ll: [6.8839, 45.6804], alt: 2188, route: 'RD 1090, vers l\'Italie', rouvre: '22 mai 2026' },
@@ -329,22 +374,23 @@
   const qStations = {
     lieux: () => STATIONS.map(s => ({ nom: s.nom, genre: 'station', ou: s.domaine || '', ll: s.ll })).concat(COLS.map(k => ({ nom: k.nom, genre: 'col', ou: k.route, ll: k.ll }))),   // pour la recherche
     theme: 'Stations et cols', libelle: 'Combien de neige en station, et les cols ?',
-    aide: 'Pour chaque domaine, l\'épaisseur de neige que le bulletin d\'avalanche du jour donne à l\'altitude du village et à celle du sommet, moyenne des versants nord et sud. C\'est une estimation à l\'échelle du massif : elle ne voit ni la neige de culture, ni le damage, ni ce que le vent a soufflé. Le bulletin d\'enneigement de chaque station, quand elle l\'a ouvert, se lit sur son site. Aucune donnée ouverte ne publie aujourd\'hui ces relevés pour la vallée. Les cols de la Route des Grandes Alpes et du Petit-Saint-Bernard ferment l\'hiver : ils ferment aux premières neiges de l\'automne, et le Département annonce leur réouverture au printemps, après déneigement. L\'état du jour est sur savoie-route.fr. Altitudes des domaines : skiradar.fr ; cols : IGN.',
+    aide: 'Pour chaque domaine, la hauteur de neige mesurée par le poste Météo-France de la station, à l\'altitude indiquée, et l\'épaisseur estimée au village et vers le haut. La mesure vient d\'un appareil ou d\'un observateur, sur un replat hors des pistes ; elle est publiée une fois par jour, vers 7 h 45, et peut dater de la veille. L\'estimation part du bulletin d\'avalanche de Haute-Tarentaise, recalé sur ces mesures : elle ne voit ni la neige de culture, ni le damage, ni ce que le vent a soufflé. Le bulletin d\'enneigement de chaque station, quand elle l\'a ouvert, se lit sur son site. Les cols de la Route des Grandes Alpes et du Petit-Saint-Bernard ferment l\'hiver : ils ferment aux premières neiges de l\'automne, et le Département annonce leur réouverture au printemps, après déneigement. L\'état du jour est sur savoie-route.fr. Altitudes des domaines : skiradar.fr ; cols : IGN.',
     async ouvrir(app) {
-      await lireBera(); const b = bera && bera.massifs['6'], enn = b && b.enneigement && b.enneigement.niveaux && b.enneigement.niveaux.length ? b.enneigement : null;
-      const N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null;
-      // épaisseur moyenne nord-sud à l'altitude z ; rien sous la limite moyenne de la neige
-      const cm = z => { if (!enn) return null; const lim = ((enn.limiteNord || 0) + (enn.limiteSud || 0)) / 2; return z < lim ? 0 : lireCourbe(N.map(n => [n.alti, ((n.n || 0) + (n.s || 0)) / 2]), z); };
+      const m = await manteauNeige(); if (app.active !== qStations) return;
+      const M6 = m && m.M[6], enn = M6 && M6.enn, N = enn ? enn.niveaux.filter(n => n.alti != null).sort((x, y) => x.alti - y.alti) : null, R = m && m.releves;
+      // épaisseur estimée sur un replat, au lieu de la station et à l'altitude z
+      const cm = (s, z) => enn ? m.a(s.ll, z) : null, mesure = s => R && R.stations.find(x => x.nom === s.poste && m.recale);
       const dire = v => v == null ? '?' : v < 5 ? 'pas de neige' : v < 10 ? 'moins de 10 cm' : `≈ ${Math.round(v / 10) * 10} cm`;
       // Le bulletin donne ses épaisseurs jusqu'à une altitude (souvent 2 500 m) : au-dessus, on le dit plutôt que d'extrapoler.
       const haut = N && N.length ? N[N.length - 1].alti : null, fr = n => n.toLocaleString('fr-FR');
-      const direSommet = z => haut && z > haut + 100 ? `${dire(cm(haut))} à ${fr(haut)} m` : dire(cm(z));
-      qStations.cm = cm; qStations.dire = dire; qStations.direSommet = direSommet; qStations.b = b;
-      const c = app.repondre(qStations.libelle, `<p class="etat">${enn ? `Bulletin d'avalanche de Haute-Tarentaise : limite de la neige vers ${Math.round(((enn.limiteNord || 0) + (enn.limiteSud || 0)) / 2 / 50) * 50} m.` : 'Pas de bulletin d\'avalanche du jour : les épaisseurs ne sont pas estimées.'}</p>
-        <div style="display:grid;grid-template-columns:1fr auto auto;gap:3px 10px;font-size:13px;margin:4px 0">${'<span class="petit2">domaine</span><span class="petit2">au village</span><span class="petit2">en haut</span>' + STATIONS.map(s => `<span>${app.propre(s.nom)}</span><span>${dire(cm(s.village))}</span><span>${direSommet(s.sommet)}</span>`).join('')}</div>
-        <p class="petit2" style="margin:4px 0 6px">Estimation tirée du bulletin, pas un relevé de station. Fermés l'hiver : Petit-Saint-Bernard, Cormet de Roselend, Iseran. <a href="https://www.savoie-route.fr/" target="_blank" rel="noopener">État des routes du jour</a></p>
+      const direSommet = s => haut && s.sommet > haut + 100 ? `${dire(cm(s, haut))} à ${fr(haut)} m` : dire(cm(s, s.sommet));
+      Object.assign(qStations, { cm, dire, direSommet, mesure, enn });
+      const mesures = STATIONS.some(mesure);
+      const c = app.repondre(qStations.libelle, `<p class="etat">${mesures ? STATIONS.slice(0, 2).map(s => [s, mesure(s)]).filter(x => x[1]).map(([s, r]) => `${app.propre(s.nom)} <span class="fort">${r.cm} cm</span> à ${fr(r.alti)} m (${Socle.neige.quand(r.date)})`).join(', ') + '.' : enn ? `Bulletin d'avalanche de Haute-Tarentaise : limite de la neige vers ${Math.round(((enn.limiteNord || 0) + (enn.limiteSud || 0)) / 2 / 50) * 50} m.` : 'Pas de bulletin d\'avalanche du jour : les épaisseurs ne sont pas estimées.'}</p>
+        <div style="display:grid;grid-template-columns:auto auto auto auto;gap:5px 9px;font-size:13px;line-height:1.25;margin:4px 0">${'<span class="petit2">domaine</span><span class="petit2">mesuré</span><span class="petit2">au village</span><span class="petit2">en haut</span>' + STATIONS.map(s => { const r = mesure(s); return `<span>${app.propre(s.nom.replace(/ \(.*/, ''))}</span><span>${r ? `<span class="fort">${r.cm} cm</span><br><span class="petit2">${fr(r.alti)} m, ${Socle.neige.quand(r.date).replace(/ à .*/, '').replace(/^aujourd'hui$/, 'ce jour')}</span>` : '–'}</span><span>${dire(cm(s, s.village))}</span><span>${direSommet(s)}</span>`; }).join('')}</div>
+        <p class="petit2" style="margin:4px 0 6px">Mesuré : poste Météo-France. Au village et en haut : estimé${enn ? ` d'après le bulletin écrit ${Socle.neige.quand(redige(M6.b))}${m.recale ? ', recalé sur les mesures' : ''}` : ''}. Fermés l'hiver : Petit-Saint-Bernard, Cormet de Roselend, Iseran. <a href="https://www.savoie-route.fr/" target="_blank" rel="noopener">État des routes du jour</a></p>
         <div class="legende"><span><i style="background:#ffffff;border-radius:50%"></i>station</span><span><i style="background:#d8432f"></i>col fermé l'hiver</span></div>
-        <p class="petit">Touche une station pour ses altitudes et le lien vers son bulletin, ou un col pour sa fermeture d'hiver.</p>`);
+        <p class="petit">Touche une station pour ses altitudes, sa mesure et le lien vers son bulletin, ou un col pour sa fermeture d'hiver.</p>`);
       if (!map.hasImage('picto-station')) {
         const dessin = (nom, f) => { const cv = document.createElement('canvas'); cv.width = cv.height = 48; const g = cv.getContext('2d'); f(g); map.addImage(nom, g.getImageData(0, 0, 48, 48), { pixelRatio: 2 }); };
         dessin('picto-station', g => { g.beginPath(); g.arc(24, 24, 21, 0, 7); g.fillStyle = '#ffffff'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#1a2e4a'; g.stroke(); g.strokeStyle = '#2f6db3'; g.lineWidth = 2.6; g.lineCap = 'round';
@@ -363,9 +409,10 @@
       if (!f) { app.bullePoint(ll); return; }   // ni station ni col : la bulle du fond
       const fr = n => n.toLocaleString('fr-FR');
       if (f.properties.k === 's') {
-        const s = STATIONS[f.properties.i], cm = qStations.cm, dire = qStations.dire;
+        const s = STATIONS[f.properties.i], { cm, dire, direSommet, enn } = qStations, r = qStations.mesure(s), d = r && r.veille != null ? r.cm - r.veille : null;
         app.bulle(ll, `<span class="fort">${app.propre(s.nom)}</span><small>${app.propre(s.domaine)} · village ${fr(s.village)} m, sommet ${fr(s.sommet)} m</small>`
-          + (qStations.b ? `<small>D'après le bulletin d'avalanche${s.voisin ? ' de Haute-Tarentaise (La Plagne relève du massif voisin de la Vanoise)' : ''} : au village, ${dire(cm(s.village))} ; vers le haut, ${qStations.direSommet(s.sommet)}. Une estimation, pas un relevé.</small>` : '')
+          + (r ? `<small><span class="fort">${r.cm} cm</span> mesurés à ${fr(r.alti)} m ${Socle.neige.quand(r.date)}${d ? `, ${d > 0 ? '+' : '−'}${Math.abs(d)} cm en 24 h` : ''}</small>` : '')
+          + (enn ? `<small>Estimé : au village, ${dire(cm(s, s.village))} ; vers le haut, ${direSommet(s)}${s.voisin ? ' (La Plagne relève du massif voisin de la Vanoise)' : ''}.</small>` : '')
           + `<small><a href="${s.site}" target="_blank" rel="noopener">Bulletin neige de la station</a> · <a href="https://skiradar.fr/stations/${s.id}" target="_blank" rel="noopener">skiradar.fr</a></small>`);
       } else {
         const c = COLS[f.properties.i];
@@ -432,14 +479,14 @@
   // Le fond en direct, sans thème ouvert : sur le Plan IGN HD, le manteau neigeux du jour ; la pluie au radar ; l'ombrage
   // éclairé depuis le soleil de l'heure. La bulle du point touché dit la neige probable. Ni la courbe du 0 °C (thème
   // « Gel ») ni les ombres portées (thème « Ombres ») : elles chargeaient le fond.
-  const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: manteauNeige });
-  app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation)`; };
+  const direct = Socle.direct.installer(app, { vent: 'discret', pluie: true, neige: async () => dernier = await manteauNeige() });
+  app.point = async ll => { const cm = await direct.neigeAu(ll); return cm == null ? null : cm < 2 ? 'pas de neige probable ici' : `neige : environ ${cm < 10 ? 'moins de 10' : Math.round(cm / 5) * 5} cm (estimation, ${datee(dernier)})`; };
 
   // ---------- L'entrée : ce que chaque activité garde de la carte, et ce qu'elle répond d'avance (socle/entree-dires.js) ----------
   const { dires } = Socle.entree, bulletin = async id => { await lireBera(); return bera && bera.massifs[id || massif]; };
   app.entree.regler('ski', { themes: [qPentes, qTrace, 'Épaisseur', 'Gel', 'Refuges', 'Prévisions'], dire: dires.ski({ bulletin }),
     ouvrir() { Socle.entree.vue(app, 'Dôme de Vaugelaz'); return app.choisir(qPentes); } });
-  app.entree.regler('station', { themes: [qStations, 'Prévisions', 'Vent', 'Ensoleillement', 'Bus'], dire: dires.station({ bulletin, stations: [Object.assign({ massif: '6' }, STATIONS[0]), Object.assign({ massif: '6' }, STATIONS[1])] }),
+  app.entree.regler('station', { themes: [qStations, 'Prévisions', 'Vent', 'Ensoleillement', 'Bus'], dire: dires.station({ bulletin, mesures: lireReleves, stations: [Object.assign({ massif: '6' }, STATIONS[0]), Object.assign({ massif: '6' }, STATIONS[1])] }),
     ouvrir() { map.jumpTo({ center: [6.845, 45.56], zoom: 10.8, pitch: 30, bearing: 0 }); return app.choisir(qStations); } });
   app.entree.regler('marche', { themes: [qTrace, 'Prévisions', 'Ensoleillement', 'Refuges', 'Bus'], dire: dires.dehors({ ventMax: 38, froid: -8, ciel: .3 }) });
   app.entree.regler('soleil', { themes: ['Ensoleillement', 'Ombres', 'Voir d\'ici', 'Prévisions'], dire: dires.soleil({ app, point: [6.7368, 45.5923], ou: 'à Montgirod',
